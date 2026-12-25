@@ -1,0 +1,90 @@
+// Teclado, pantalla táctil y mandos. Cada fotograma dice qué pide cada persona: { x, z, corre, golpe }.
+(function (P) {
+  const DIR_A = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }, DIR_B = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const GOLPE_A = { Space: 'plano', KeyN: 'dejada', KeyM: 'globo' }, GOLPE_B = { Enter: 'plano', Semicolon: 'dejada', Quote: 'globo' };
+  // Jugando solo valen las letras y las flechas. Si sois dos, cada uno tiene su parte del teclado.
+  const TECLAS = { 1: [{ dir: { ...DIR_A, ...DIR_B }, golpe: GOLPE_A }], 2: [{ dir: DIR_A, golpe: GOLPE_A, shift: 'ShiftLeft' }, { dir: DIR_B, golpe: GOLPE_B, shift: 'ShiftRight' }] };
+  // Botones de un mando corriente, por su número: 0 abajo, 1 derecha, 2 izquierda, 3 arriba.
+  const BOTON = { 0: 'plano', 2: 'dejada', 1: 'globo', 3: 'globo' }, CORRE = [4, 5, 6, 7];
+  const limitar = (v) => Math.max(-1, Math.min(1, v));
+
+  // jugando(): si las teclas mueven a alguien ahora. alMando(orden): 'pausa', 'aceptar', 'atras', 'arriba', 'abajo', 'izquierda' o 'derecha', fuera del juego.
+  P.crearEntrada = function ({ $, jugando, alMando }) {
+    const teclas = new Set(), palanca = { x: 0, z: 0, corre: false };
+    let personas = 1, botones = [], pulso = [null, null], shift = false, usa = ['teclas', 'teclas'], antes = []; // pulso: una pulsación más corta que un fotograma
+
+    addEventListener('keydown', (e) => {
+      shift = e.shiftKey; if (e.ctrlKey || e.metaKey || e.altKey || !jugando()) return;
+      TECLAS[personas].forEach((t, i) => {
+        if (e.code === t.shift) teclas.add(e.code);
+        if (!(e.code in t.dir || e.code in t.golpe)) return;
+        e.preventDefault(); usa[i] = 'teclas';
+        if (!e.repeat && t.golpe[e.code]) { botones.push(e.code); pulso[i] = t.golpe[e.code]; }
+        teclas.add(e.code);
+      });
+    });
+    addEventListener('keyup', (e) => { shift = e.shiftKey; if (e.code === 'Space' && jugando()) e.preventDefault(); teclas.delete(e.code); if (!shift) { teclas.delete('ShiftLeft'); teclas.delete('ShiftRight'); } botones = botones.filter((c) => c !== e.code); });
+    const soltarPalanca = () => { palanca.x = palanca.z = 0; palanca.corre = false; $('pomo').style.transform = ''; $('palanca').classList.remove('corre'); };
+    const soltar = () => { teclas.clear(); botones = []; pulso = [null, null]; shift = false; soltarPalanca(); };
+    addEventListener('blur', soltar);
+
+    // ---- Táctil: siempre la primera persona --------------------------------------------------
+    const tactil = () => { document.body.classList.add('tactil'); usa[0] = 'tactil'; };
+    if (matchMedia('(pointer: coarse)').matches) tactil();
+    addEventListener('touchstart', tactil, { passive: true });
+    {
+      const zona = $('palanca'); let dedo = null;
+      const mover = (e) => {
+        const r = zona.getBoundingClientRect(), R = r.width / 2;
+        let x = (e.clientX - r.left - R) / (R * 0.75), y = (e.clientY - r.top - R) / (R * 0.75);
+        const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
+        palanca.x = d < 0.18 ? 0 : x; palanca.z = d < 0.18 ? 0 : y;
+        palanca.corre = d > (palanca.corre ? 1.05 : 1.2); zona.classList.toggle('corre', palanca.corre); // con el dedo en el borde o más allá, corre
+        $('pomo').style.transform = `translate(${x * R * 0.55}px, ${y * R * 0.55}px)`;
+      };
+      zona.addEventListener('pointerdown', (e) => { dedo = e.pointerId; zona.setPointerCapture(dedo); mover(e); });
+      zona.addEventListener('pointermove', (e) => { if (e.pointerId === dedo) mover(e); });
+      for (const t of ['pointerup', 'pointercancel']) zona.addEventListener(t, () => { dedo = null; soltarPalanca(); });
+      document.querySelectorAll('#golpes button').forEach((b) => {
+        const c = 'boton-' + b.dataset.golpe;
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); botones.push(c); pulso[0] = b.dataset.golpe; });
+        for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { botones = botones.filter((x) => x !== c); });
+        b.addEventListener('contextmenu', (e) => e.preventDefault());
+      });
+    }
+
+    // ---- Mandos ------------------------------------------------------------------------------
+    const mandos = () => { try { return [...(navigator.getGamepads?.() || [])].filter((g) => g?.connected && g.axes.length >= 2 && g.buttons.length >= 4); } catch { return []; } };
+    const apretado = (g, i) => !!g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.4);
+    // De quién es cada mando: con uno solo y dos personas, de la segunda, que la primera ya tiene el teclado.
+    const mandoDe = (i, lista) => (personas === 1 ? lista[0] : lista.length > 1 ? lista[i] : i === 1 ? lista[0] : null);
+    function leerMando(g) {
+      const muerto = (v) => (Math.abs(v) < 0.22 ? 0 : v), x = muerto(g.axes[0]) + (apretado(g, 15) ? 1 : 0) - (apretado(g, 14) ? 1 : 0), z = muerto(g.axes[1]) + (apretado(g, 13) ? 1 : 0) - (apretado(g, 12) ? 1 : 0);
+      const b = Object.keys(BOTON).find((i) => apretado(g, i)); return { x, z, corre: CORRE.some((i) => apretado(g, i)), golpe: b ? BOTON[b] : null };
+    }
+    // Botones recién apretados para pausar y moverse por los menús. Se llama en cada fotograma.
+    function mirarMandos() {
+      const ORDEN = { 9: 'pausa', 0: 'aceptar', 1: 'atras', 12: 'arriba', 13: 'abajo', 14: 'izquierda', 15: 'derecha' };
+      mandos().forEach((g, k) => { const a = (antes[k] ??= {}); for (const i in ORDEN) { const v = apretado(g, i); if (v && !a[i] && (i === '9' || !jugando())) alMando(ORDEN[i]); a[i] = v; } });
+    }
+
+    function leer() {
+      const lista = mandos();
+      return TECLAS[personas].map((t, i) => {
+        let { x, z, corre } = i ? { x: 0, z: 0, corre: false } : palanca;
+        for (const c of teclas) if (t.dir[c]) { x += t.dir[c][0]; z += t.dir[c][1]; }
+        const u = botones.filter((c) => t.golpe[c] || (!i && c.startsWith('boton-'))).at(-1); let golpe = u ? t.golpe[u] || u.slice(6) : pulso[i];
+        corre ||= personas === 1 ? shift : teclas.has(t.shift);
+        const g = mandoDe(i, lista);
+        if (g) { const m = leerMando(g); if (m.x || m.z || m.golpe) usa[i] = 'mando'; x += m.x; z += m.z; corre ||= m.corre; golpe ||= m.golpe; }
+        pulso[i] = null; return { x: limitar(x), z: limitar(z), corre, golpe };
+      });
+    }
+
+    // Cómo se llama cada botón para esa persona, según lo que esté usando.
+    const NOMBRES = { teclas: [{ plano: 'Espacio', corre: 'Mantén Shift' }, { plano: 'Enter', corre: 'Mantén Shift derecho' }], mando: { plano: 'A', corre: 'Mantén el gatillo' }, tactil: { plano: 'Plano', corre: 'Palanca hasta el borde' } };
+    const rotulos = (i) => ({ ...(usa[i] === 'teclas' ? NOMBRES.teclas[i] : NOMBRES[usa[i]]), flechas: usa[i] !== 'teclas' || i === 1 });
+
+    return { leer, soltar, mirarMandos, rotulos, cuantosMandos: () => mandos().length, ponerPersonas(n) { personas = n; if (n === 2 && usa[0] === 'tactil') usa[0] = 'teclas'; if (n === 2) usa[1] = mandos().length ? 'mando' : 'teclas'; soltar(); } };
+  };
+})((globalThis.Padel ??= {}));

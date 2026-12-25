@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pádel 2 contra 2</title>
+<meta name="claude:search" content="Videojuego de pádel en 3D para el navegador, dos contra dos, para una persona, dos en el mismo ordenador o hasta cuatro online con un enlace. Se corre por una pista azul con paredes de cristal y se golpea plano, de globo o dejada, con teclado, mando o táctil. Tiene partidos sueltos, torneo contra parejas con estilo propio, entrenamientos, editor de tu jugador, repeticiones a cámara lenta y tres dificultades. Juego de tenis o pádel arcade, padel game.">
+<meta name="description" content="Pádel en 3D, dos contra dos, en el navegador. Juega contra el ordenador o con tus amigos online: crea una sala y pásales el enlace.">
+<meta property="og:title" content="Pádel 2 contra 2">
+<meta property="og:description" content="Pádel en 3D en el navegador. Abre el enlace y juega con tus amigos, sin cuentas ni instalar nada.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--cal:#fdf4e6;--tinta:#12304a;--suave:#4d6377;--teja:#bd4420;--bola:#dcf511;--linea:#e4d3b8;--azul:#1f63c6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#b9e2e0;color:var(--tinta);font:16px/1.5 Barlow,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#lienzo{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;opacity:0;transition:opacity .6s}
+.lista #lienzo{opacity:1}
+h1,h2,#aviso strong,.puntos,.juegos,.sets{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.02}
+button{font:600 17px/1 Barlow,"Segoe UI",system-ui,sans-serif;min-height:46px;padding:0 20px;border:0;border-radius:8px;background:#fff;color:var(--tinta);cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--linea)}
+button:hover{background:#fffaf2}
+button.fuerte{background:var(--teja);color:#fff;box-shadow:none}
+button.fuerte:hover{background:#a63a1a}
+button:disabled{opacity:.7;cursor:progress}
+:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+#lienzo:focus-visible{outline:0}
+
+.panel{position:fixed;display:none;background:var(--cal);max-height:100%;overflow-y:auto}
+[data-estado=menu] #menu{display:block;inset:0 auto 0 0;width:min(420px,46vw);padding:clamp(16px,3vh,34px) max(26px,env(safe-area-inset-left)) 24px}
+h1{margin:0 0 clamp(10px,1.8vh,18px);font-size:clamp(40px,6vh,56px);letter-spacing:-.01em}
+#menu{scrollbar-gutter:stable}
+#menu>.nota,#toque{margin:14px 0 0;font-size:15px;line-height:1.35}
+#hojas{display:flex;margin:0 0 clamp(14px,2.2vh,22px);border-bottom:2px solid var(--linea)}
+#hojas button{flex:1 1 auto;min-height:46px;padding:0 3px;border-radius:0;background:none;box-shadow:none;font-size:16px;color:var(--suave)}
+#hojas button:hover{color:var(--tinta)}
+#hojas [aria-selected=true]{color:var(--tinta);box-shadow:0 2px 0 var(--teja)}
+#menu [data-en]{display:none}[data-hoja] #menu [data-en][hidden]{display:none!important}
+[data-hoja=partido] [data-en~=partido],[data-hoja=torneo] [data-en~=torneo],[data-hoja=entreno] [data-en~=entreno],[data-hoja=jugador] [data-en~=jugador],[data-hoja=online] [data-en~=online]{display:block!important}
+.codigo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;margin:0 0 14px;padding:12px 12px 12px 16px;border-radius:10px;background:var(--tinta);color:#fff}
+.codigo span{font-size:15px;line-height:1.3}.codigo b{font:700 38px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.08em;-webkit-user-select:text;user-select:text}.codigo button{grid-area:1/2/3/3;background:var(--bola);box-shadow:none}.codigo input{grid-column:1/-1;margin-top:8px}
+.pareja{display:grid;grid-template-columns:1fr 1fr;gap:8px}#puestos p{margin:5px 0;text-align:center;font-size:15px;color:var(--suave)}
+.pareja button{display:grid;gap:4px;align-content:center;min-height:62px;padding:8px 12px;text-align:left;line-height:1.15}.pareja button:disabled{opacity:1;cursor:default}
+.pareja small{font-size:14px;font-weight:500;color:var(--suave)}.pareja b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pareja button:not([class]) b,.pareja [class=""] b{font-weight:500;color:var(--suave)}
+.pareja .mio{background:var(--azul);color:#fff}.pareja .mio small{color:#fff}.pareja .lleno{box-shadow:inset 0 0 0 2px var(--tinta)}
+.dato{display:grid;gap:6px;margin:0 0 14px;font-weight:600}.junto{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#o-codigo{text-transform:uppercase}
+#o-aviso{margin:0 0 14px;color:#8f2a0c;line-height:1.4}#o-salir{width:100%}#no-online a{color:var(--azul);font-weight:600}
+#medias{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;margin:0 0 16px;padding:12px 12px 12px 16px;border-radius:10px;background:var(--tinta);color:#fff}
+#medias b,#medias span{grid-column:1}#medias span{font-size:15px;line-height:1.3}#medias button{grid-area:1/2/3/3;background:var(--bola);box-shadow:none}
+.texto{margin:0 0 14px;line-height:1.4}
+#rival{margin:0 0 14px;padding:14px 16px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea)}
+#rival h2{font-size:27px;margin:2px 0 6px}#rival p{margin:0;line-height:1.4}#rival i{display:inline-block;width:15px;height:15px;margin-right:7px;border-radius:4px;vertical-align:-2px;box-shadow:inset 0 0 0 1px #0003}
+#cuadro{margin:16px 0 0;font-size:15px;line-height:1.3}
+#cuadro h3{margin:12px 0 4px;font-size:15px}
+#cuadro div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;padding:6px 0;border-top:1.5px solid var(--linea)}
+#cuadro div>:first-child{text-align:right}#cuadro .gana{font-weight:600}#cuadro .pierde{color:var(--suave);text-decoration:line-through;text-decoration-thickness:1px}
+#cuadro .mio{background:#fff}
+.lista-op{display:grid;gap:8px}
+.lista-op label{position:relative;display:grid;gap:2px;padding:11px 14px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea);cursor:pointer;line-height:1.35}
+.lista-op input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.lista-op b{font-weight:600;font-size:17px}.lista-op span{font-size:15px;color:var(--suave)}.lista-op small{font-size:14px;font-weight:600}.lista-op small:empty{display:none}
+.lista-op label:has(:checked){background:var(--azul);color:#fff}.lista-op label:has(:checked) span{color:#fff}
+.lista-op label:has(:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
+.par{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:12px;margin-bottom:clamp(12px,2vh,18px)}
+.par label{display:grid;gap:6px;font-weight:600}
+input[type=text]{width:100%;height:46px;padding:0 12px;border:0;border-radius:8px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea);font:500 16px/1 Barlow,"Segoe UI",sans-serif;color:var(--tinta);-webkit-user-select:text;user-select:text}
+.muestras{display:flex;flex-wrap:wrap;gap:4px}
+.muestras label{position:relative;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
+.muestras input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.muestras i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #0003}
+.muestras :checked+i{box-shadow:0 0 0 3px var(--cal),0 0 0 6px var(--azul)}
+.muestras :focus-visible+i{outline:3px solid var(--tinta);outline-offset:7px}
+.fuerte-n{display:grid;grid-template-columns:104px 44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin-bottom:6px}
+.fuerte-n button{min-height:44px;padding:0;font-size:22px}.fuerte-n button:disabled{cursor:default;opacity:.35}
+.fuerte-n u{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-decoration:none}.fuerte-n u i{height:12px;border-radius:3px;background:var(--linea)}.fuerte-n u .si{background:var(--azul)}
+#sobran{margin:4px 0 16px;color:var(--suave);font-size:15px}
+fieldset{border:0;padding:0;margin:0 0 clamp(12px,2vh,18px)}
+legend{padding:0;margin-bottom:6px;font-weight:600}
+.opciones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--linea)}
+.opciones.dos{grid-template-columns:1fr 1fr}
+.opciones label{position:relative;display:grid;place-items:center;min-height:46px;padding:4px;text-align:center;line-height:1.15;border-radius:8px;cursor:pointer}
+.opciones input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.opciones label:has(:checked){background:var(--azul);color:#fff;font-weight:600}
+.opciones label:has(:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
+.grande{width:100%;min-height:54px;font-size:20px;margin:4px 0 clamp(14px,2.4vh,24px)}
+#error{color:#8f2a0c;margin:0 0 16px}
+#menu dl{grid-template-columns:auto minmax(0,1fr)}[data-hoja=partido] #menu dl,[data-hoja=online] #menu dl{display:grid!important}
+dl{grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0;font-size:15px;line-height:1.35}
+dt{display:flex;gap:4px;align-items:start}
+dd{margin:0;padding-top:2px}
+kbd{font:600 13px/1 Barlow,sans-serif;min-width:25px;padding:6px 6px;text-align:center;background:#fff;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--linea),0 2px 0 var(--linea)}
+
+.ajustes{display:flex;flex-wrap:wrap;gap:8px}
+.ajustes button{flex:1 1 auto;min-height:44px;padding:0 12px;font-size:15px;font-weight:500}
+#pausa,#final{left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100vw - 32px));padding:28px;border-radius:14px}
+[data-estado=pausa] #pausa,[data-estado=final] #final{display:grid;gap:12px}
+[data-estado=pausa]::after,[data-estado=final]::after{content:"";position:fixed;inset:0;background:#0e2a4666}
+.panel{z-index:3}
+h2{margin:0;font-size:40px}
+#final-sets{font:700 30px/1 "Barlow Condensed","Arial Narrow",sans-serif;white-space:pre}
+#final-datos div{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;padding:9px 0;border-top:1.5px solid var(--linea);text-align:center}
+#final-datos span:first-child{text-align:left;font-weight:600}#final-datos span:last-child{text-align:right;font-weight:600}
+#final p,#pausa p{margin:0;color:var(--suave);font-size:15px;line-height:1.35}#final #final-torneo{color:var(--tinta);font-size:17px}
+
+#hud{display:none}
+[data-estado=juego] #hud,[data-estado=pausa] #hud,[data-estado=final] #hud{display:block}
+#repeticion{display:none}
+[data-estado=repeticion] #repeticion{display:block;position:fixed;inset:0;border:0;padding:0;background:none;border-radius:0;box-shadow:none;cursor:pointer;color:#fff}
+#repeticion::before,#repeticion::after{content:"";position:absolute;left:0;right:0;height:9vh;background:#0b1d30}#repeticion::before{top:0}#repeticion::after{bottom:0}
+#repeticion b{position:absolute;z-index:1;top:0;left:max(20px,env(safe-area-inset-left));height:9vh;display:flex;align-items:center;gap:10px;font:700 clamp(20px,4.4vh,34px)/1 "Barlow Condensed","Arial Narrow",sans-serif}
+#repeticion b::before{content:"";width:.6em;height:.6em;border-radius:50%;background:#e5432e}
+#repeticion span{position:absolute;z-index:1;bottom:0;right:max(20px,env(safe-area-inset-right));height:9vh;display:flex;align-items:center;font-size:16px}
+@media(min-width:761px){.online .fila span:nth-child(2){max-width:230px}}
+#hud.contra::before{content:"";position:fixed;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;background:var(--cal)}
+#marcador{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));background:var(--cal);border-radius:9px;overflow:hidden;box-shadow:0 3px 14px #0e2a4640}
+.fila{display:grid;grid-template-columns:16px minmax(78px,1fr) 0 34px 48px;align-items:center;height:36px;padding-left:10px;font-weight:600}
+.con-sets .fila{grid-template-columns:16px minmax(78px,1fr) 30px 34px 48px}
+.fila+.fila{border-top:1.5px solid var(--linea)}
+.fila span:nth-child(2){max-width:150px;padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila i{width:9px;height:9px;border-radius:50%}
+.saca i{background:#a9be00;box-shadow:0 0 0 2px var(--bola)}
+.sets,.juegos,.puntos{font-size:23px;text-align:center;font-variant-numeric:tabular-nums;overflow:hidden}
+.sets{color:var(--suave)}
+.puntos{align-self:stretch;display:grid;place-items:center;background:var(--azul);color:#fff}
+#extra:not(:empty){padding:5px 10px;background:var(--bola);font-weight:600;font-size:14px;text-align:center}
+.energia{position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 80px);left:max(14px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr auto;gap:4px 6px;width:186px;box-sizing:border-box;padding:8px 10px 10px;background:var(--cal);border-radius:9px;box-shadow:0 3px 14px #0e2a4640;font-size:15px;line-height:1.15;font-weight:600}
+#marcador:has(#extra:not(:empty))+.energia{margin-top:31px}
+.energia b{font-weight:600;font-variant-numeric:tabular-nums}
+.energia u{grid-column:1/-1;height:8px;border-radius:4px;background:var(--linea);overflow:hidden;text-decoration:none}
+.energia i{display:block;height:100%;border-radius:inherit;background:#3f9d45}
+.energia.media i{background:#f09a1c}.energia.baja i{background:#d6492a}
+#botonera{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;gap:8px}
+#botonera button{min-height:44px;padding:0 14px;font-size:15px;background:var(--cal);box-shadow:0 3px 14px #0e2a4633}
+#aviso{position:fixed;left:50%;top:21%;transform:translate(-50%,-8px);display:grid;justify-items:center;width:max-content;max-width:calc(100vw - 32px);padding:12px 26px 14px;text-align:center;background:var(--tinta);color:#fff;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+#aviso.ver{opacity:1;transform:translate(-50%,0)}
+#aviso.bien{background:var(--bola);color:var(--tinta)}
+#aviso strong{font-size:clamp(28px,5vw,42px)}
+#aviso span{font-size:17px}
+#practica{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));padding:10px 16px 12px;background:var(--cal);border-radius:9px;box-shadow:0 3px 14px #0e2a4640;line-height:1.3}
+#practica b{display:block;font:700 27px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+.entreno #marcador,.entreno .energia{display:none}
+.indica{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:grid;justify-items:center;gap:10px;width:min(440px,calc(100vw - 32px));pointer-events:none}
+.pista{background:var(--cal);padding:8px 16px;border-radius:8px;font-weight:600;text-align:center}
+.elige{display:flex;gap:6px;white-space:nowrap}
+.elige span{display:flex;align-items:center;gap:7px;min-height:38px;padding:4px 12px 4px 6px;border-radius:8px;background:var(--cal);font-weight:600}
+.elige .elegido{background:#ffab2e}
+.elige .no{opacity:.45}
+.elige i{display:none;font-style:normal;padding-left:6px}
+.flechas .elige kbd{display:none}.flechas .elige i{display:inline}
+.elige kbd+kbd{margin-left:-4px}
+.fuerza{position:relative;width:100%;height:22px;border-radius:8px;background:var(--cal);box-shadow:0 0 0 3px var(--cal);overflow:hidden}
+.zona{position:absolute;inset:0 20% 0 50%;background:#57b45c}
+.pasada{position:absolute;inset:0 0 0 87%;background:#e0623c}
+.aguja{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--tinta)}
+#tactil{display:none}
+[data-estado=juego].tactil #tactil{display:block}
+#palanca{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#fdf4e659;box-shadow:inset 0 0 0 2px #fdf4e6cc;touch-action:none}
+#palanca.corre{box-shadow:inset 0 0 0 4px var(--bola)}#palanca.corre #pomo{background:var(--bola)}
+#pomo{position:absolute;inset:36px;border-radius:50%;background:var(--cal);pointer-events:none}
+#golpes{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:grid;grid-template-columns:72px 72px;gap:10px}
+#golpes button{height:72px;padding:0;border-radius:50%;font-size:15px;background:var(--cal);touch-action:none}
+#golpes button:active{transform:scale(.94)}
+#golpes button:first-child{grid-column:1/-1;justify-self:center;background:var(--teja);color:#fff;width:84px;height:84px}
+@media(max-width:900px) and (min-height:481px){.indica{top:calc(max(14px,env(safe-area-inset-top)) + 86px)}#aviso{top:30%}}
+/* Dos personas: juntas comparten vista, cada una con sus avisos a un lado; en contra, media pantalla cada una. */
+.dos .indica{width:min(350px,36vw)}.dos .pista{border-left:7px solid var(--bola)}.dos .indica[data-de="1"] .pista{border-left-color:#ff8fcf}
+.dos .energia{border-left:7px solid var(--bola)}.dos .energia[data-de="1"]{border-left-color:#ff8fcf}
+.juntos .indica{left:36%}.juntos .indica[data-de="1"]{left:66%}.juntos .energia[data-de="1"]{margin-top:62px}.juntos #marcador:has(#extra:not(:empty))~.energia[data-de="1"]{margin-top:93px}
+.contra .indica{left:25%;top:max(86px,13vh)}.contra .indica[data-de="1"]{left:75%}.contra .energia[data-de="1"]{left:calc(50% + 14px);top:max(14px,env(safe-area-inset-top));margin:0}
+.contra #marcador:has(#extra:not(:empty))~.indica{margin:0}.contra #aviso{top:34%}
+@media(max-width:1100px){.dos .indica{top:calc(max(14px,env(safe-area-inset-top)) + 150px)}}
+/* En pantallas estrechas la barra va bajo el botón de pausa, a la derecha del marcador; el sonido se cambia en la pausa. */
+@media(max-width:760px) and (min-height:481px){.energia,#marcador:has(#extra:not(:empty))+.energia{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin:0;width:116px;gap:3px 4px;padding:5px 8px 6px;font-size:12px;white-space:nowrap}.energia u{height:6px}#hud #botonera [data-ajuste]{display:none}.fila span:nth-child(2){max-width:calc(100vw - 246px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.con-sets .fila span:nth-child(2){max-width:calc(100vw - 276px)}.contra .energia[data-de="1"]{left:auto;top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin-top:62px}#marcador:has(#extra:not(:empty))~.indica{margin-top:31px}}
+@media(max-height:480px){.indica{width:min(340px,calc(100vw - 440px))}#aviso{top:30%}.pista{font-size:14px;line-height:1.25;padding:6px 12px}[data-estado=menu] #menu{width:min(440px,60vw)}#menu>#jugar{position:sticky;bottom:0;z-index:2;box-shadow:0 10px 0 10px var(--cal)}#practica{padding:6px 12px 8px}}
+.tactil #menu dl,.tactil .dedos-no{display:none!important}
+#menu #toque{display:none}.tactil[data-hoja=partido] #menu #toque,.tactil[data-hoja=online] #menu #toque{display:block;margin:14px 0 0;color:var(--suave)}
+@media(max-width:760px){
+  [data-estado=menu] #menu{inset:auto 0 0 0;width:auto;padding:18px max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-bottom));max-height:74%}
+  h1{font-size:36px;margin-bottom:8px}
+  #practica{top:calc(max(14px,env(safe-area-inset-top)) + 50px)}
+  #botonera button{padding:0 11px}
+  .fila{grid-template-columns:14px minmax(68px,1fr) 0 26px 40px}.con-sets .fila{grid-template-columns:14px minmax(68px,1fr) 22px 26px 40px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-estado="menu" data-hoja="partido">
+<canvas id="lienzo" tabindex="-1" aria-label="Pista de pádel en 3D"></canvas>
+
+<section id="menu" class="panel">
+  <h1>Pádel</h1>
+  <div id="medias" hidden><b></b><span></span><button id="continuar">Seguir</button></div>
+  <div id="hojas" role="tablist" aria-label="Qué quieres hacer"><button role="tab" data-hoja="partido" aria-selected="true">Partido</button><button role="tab" data-hoja="torneo">Torneo</button><button role="tab" data-hoja="entreno">Entrenar</button><button role="tab" data-hoja="online">Online</button><button role="tab" data-hoja="jugador">Jugador</button></div>
+
+  <p class="texto" data-en="torneo" id="torneo-intro">Ocho parejas, tres rondas y cada rival con su manera de jugar. Si perdéis, estáis fuera. Se guarda solo y sigues cuando quieras.</p>
+  <div data-en="torneo"><div id="rival" hidden></div></div>
+  <div data-en="partido torneo" class="dedos-no" id="gente"><fieldset><legend>Quién juega</legend><div class="opciones">
+    <label><input type="radio" id="modo-una" name="modo" value="una" checked>Una persona</label>
+    <label><input type="radio" id="modo-juntos" name="modo" value="juntos">Dos, juntos</label>
+    <label><input type="radio" id="modo-contra" name="modo" value="contra">Dos, en contra</label>
+  </div></fieldset><p class="texto" id="segundo" hidden></p></div>
+  <div data-en="entreno"><fieldset><legend>Qué practicas</legend><div class="lista-op">
+    <label><input type="radio" id="entreno-remate" name="ejercicio" value="remate" checked><b>Remates</b><span>Te tiran globos cerca de la red. Sácala por 3, por 4 o tráetela.</span><small></small></label>
+    <label><input type="radio" id="entreno-globo" name="ejercicio" value="globo"><b>Globos</b><span>Dos rivales en la red. Pásalos por alto y que bote al fondo.</span><small></small></label>
+    <label><input type="radio" id="entreno-puerta" name="ejercicio" value="puerta"><b>Salir por la puerta</b><span>La bola se va por el lateral. Sal a buscarla y devuélvela.</span><small></small></label>
+  </div></fieldset></div>
+  <div data-en="partido torneo" class="previo"><fieldset><legend id="lado-leyenda">Tu lado</legend><div class="opciones dos">
+    <label><input type="radio" id="puesto-drive" name="puesto" value="drive" checked>Drive (derecha)</label>
+    <label><input type="radio" id="puesto-reves" name="puesto" value="reves">Revés (izquierda)</label>
+  </div></fieldset></div>
+  <div data-en="online">
+    <div id="no-online" hidden><p class="texto">Para jugar con amigos hay que abrir el juego en su página pública, porque aquí dentro no se puede conectar con otros ordenadores.</p><p class="texto"><a target="_blank" rel="noopener" href="#">Abrir la página del juego</a></p></div>
+    <p id="o-aviso" role="alert" hidden></p>
+    <div id="sala" hidden>
+      <div class="codigo"><span>Código de la sala</span><b id="sala-codigo"></b><button id="copiar">Copiar enlace</button><input type="text" id="o-enlace" readonly aria-label="Enlace de la sala" hidden></div>
+      <p class="texto" id="sala-nota" role="status"></p>
+      <fieldset><legend>Puestos</legend><div id="puestos"><div class="pareja"><button id="puesto-0"><small></small><b></b></button><button id="puesto-1"><small></small><b></b></button></div><p>contra</p><div class="pareja"><button id="puesto-2"><small></small><b></b></button><button id="puesto-3"><small></small><b></b></button></div></div></fieldset>
+    </div>
+    <p class="texto" id="online-intro">Juega con tus amigos, cada uno en su ordenador o su móvil. Crea una sala y pásales el enlace: entran sin cuenta. Podéis ser de dos a cuatro, y los puestos libres los juega el ordenador.</p>
+    <label class="dato" id="mi-nombre">Tu nombre<input type="text" id="o-nombre" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Cómo te llamas"></label>
+  </div>
+  <div data-en="partido torneo online" class="previo"><fieldset><legend>Nivel</legend><div class="opciones">
+    <label><input type="radio" id="nivel-facil" name="nivel" value="facil">Fácil</label>
+    <label><input type="radio" id="nivel-normal" name="nivel" value="normal" checked>Normal</label>
+    <label><input type="radio" id="nivel-dificil" name="nivel" value="dificil">Difícil</label>
+  </div></fieldset>
+  <fieldset><legend>Duración</legend><div class="opciones">
+    <label><input type="radio" id="formato-rapido" name="formato" value="rapido" checked>A 3 juegos</label>
+    <label><input type="radio" id="formato-set" name="formato" value="set">1 set</label>
+    <label><input type="radio" id="formato-partido" name="formato" value="partido">Mejor de 3</label>
+  </div></fieldset>
+</div>
+  <div data-en="jugador" id="editor">
+    <div class="par"><label>Nombre<input type="text" id="j-nombre" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Cómo te llamas"></label><label>Dorsal<input type="text" id="j-dorsal" maxlength="2" inputmode="numeric" autocomplete="off"></label></div>
+    <fieldset><legend>Mano de la pala</legend><div class="opciones dos"><label><input type="radio" id="mano-d" name="j-mano" value="1">Diestro</label><label><input type="radio" id="mano-z" name="j-mano" value="-1">Zurdo</label></div></fieldset>
+    <fieldset><legend>Puntos fuertes</legend><div id="fuertes"></div><p id="sobran" role="status"></p></fieldset>
+    <fieldset><legend>Figura</legend><div class="opciones dos"><label><input type="radio" id="tipo-h" name="j-tipo" value="hombre">Hombre</label><label><input type="radio" id="tipo-m" name="j-tipo" value="mujer">Mujer</label></div></fieldset>
+    <fieldset><legend>En la cabeza</legend><div class="opciones"><label><input type="radio" id="gorra-n" name="j-gorra" value="">Nada</label><label><input type="radio" id="gorra-c" name="j-gorra" value="cinta">Cinta</label><label><input type="radio" id="gorra-g" name="j-gorra" value="gorra">Gorra</label></div></fieldset>
+    <div id="colores"></div>
+    <button id="de-serie">Volver al jugador de siempre</button>
+  </div>
+  <button id="jugar" class="fuerte grande" data-en="partido torneo entreno online" disabled>Preparando la pista…</button>
+  <div data-en="online"><div id="sin-sala"><label class="dato" for="o-codigo">¿Te han pasado un código?</label><div class="junto"><input type="text" id="o-codigo" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cinco letras"><button id="o-entrar">Entrar</button></div></div><button id="o-salir" hidden>Salir de la sala</button></div>
+  <p id="error" role="alert" hidden></p>
+  <div data-en="torneo"><button id="otro-torneo" hidden>Dejarlo y empezar otro torneo</button><div id="cuadro"></div></div>
+  <dl data-en="partido online">
+    <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar y apuntar</dd>
+    <dt><kbd>Shift</kbd></dt><dd>Mantenida, corres: llegas antes, pero te cansas mucho más</dd>
+    <dt><kbd>Espacio</kbd></dt><dd>Plano: un toque, suave; mantenida, fuerte. Si viene alta: W por 4, A o D por 3, S te la traes</dd>
+    <dt><kbd>N</kbd></dt><dd>Dejada, corta junto a la red. Con W, cortado al fondo</dd>
+    <dt><kbd>M</kbd></dt><dd>Globo, para subir a la red</dd>
+    <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Al devolverla desde fuera: por encima de la pared o por la puerta</dd>
+    <dt><kbd>P</kbd></dt><dd>Pausa</dd>
+  </dl>
+  <p class="nota" data-en="partido online">Con mando: palanca para moverte, A plano, X dejada, B globo y gatillo para correr.</p>
+  <p class="nota" data-en="partido online">Aro blanco: bola tuya. Aro azul oscuro: va tu compañero, salvo que prepares tú el golpe. Si la bola os da en el cuerpo, perdéis el punto. En el cristal la bola sale limpia; en la malla se queda corta y se tuerce. Los cuatro empezáis al 100 % de energía y no se recupera: cansado se corre menos, se pega más flojo y se falla más.</p>
+  <p id="toque">Muévete con la palanca: un poco, andas; hasta el borde, corres, pero te cansas mucho más. La energía empieza al 100 % y no se recupera: cansado se corre menos, se pega más flojo y se falla más. Un toque corto prepara un golpe suave; mantenlo pulsado para pegar fuerte, y apunta con la palanca. La dejada cae junto a la red; hacia arriba, va cortada al fondo. En el remate, hacia arriba va por 4, a un lado por 3 y hacia abajo te la traes a tu campo. Si la bola se sale por el lateral, mantén Plano y corres por la puerta a buscarla. Desde fuera, hacia arriba la echas por encima de la pared y hacia abajo la metes por la puerta.</p>
+  <div class="ajustes" id="ajustes-menu" style="margin-top:18px"></div>
+</section>
+
+<div id="hud">
+  <div id="marcador">
+    <div class="fila" id="fila-tu"><i></i><span>Vosotros</span><span class="sets"></span><span class="juegos">0</span><span class="puntos">0</span></div>
+    <div class="fila" id="fila-rival"><i></i><span>Rivales</span><span class="sets"></span><span class="juegos">0</span><span class="puntos">0</span></div>
+    <div id="extra"></div>
+  </div>
+  <div class="energia" data-de="0"><span>Tu energía</span><b>100 %</b><u><i></i></u></div>
+  <div id="practica" hidden><b></b><span></span></div>
+  <div id="botonera"><button data-ajuste="sonido">Sonido: sí</button><button id="pausar">Pausa</button></div>
+  <div id="aviso" role="status"><strong></strong><span></span></div>
+  <div class="indica" data-de="0"><div class="pista" hidden></div>
+    <div class="remate elige" hidden><span data-efecto="por4"><kbd>W</kbd><i>↑</i>Por 4</span><span data-efecto="por3"><kbd>A</kbd><kbd>D</kbd><i>←→</i>Por 3</span><span data-efecto="vuelve"><kbd>S</kbd><i>↓</i>Te la traes</span></div>
+    <div class="vuelta elige" hidden><span data-via="encima"><kbd>W</kbd><i>↑</i>Por encima</span><span data-via="puerta"><kbd>S</kbd><i>↓</i>Por la puerta</span></div>
+    <div class="fuerza" hidden><div class="zona"></div><div class="pasada"></div><div class="aguja"></div></div></div>
+  <div id="tactil"><div id="palanca"><div id="pomo"></div></div>
+    <div id="golpes"><button data-golpe="plano">Plano</button><button data-golpe="globo">Globo</button><button data-golpe="dejada">Dejada</button></div></div>
+</div>
+
+<button id="repeticion" aria-label="Saltar la repetición"><b>Repetición</b><span>Pulsa para saltarla</span></button>
+
+<section id="pausa" class="panel"><h2>Pausa</h2><button id="seguir" class="fuerte">Seguir jugando</button><div class="ajustes" id="ajustes-pausa"></div><button class="salir">Volver al menú</button><p id="guardado"></p></section>
+<section id="final" class="panel"><h2 id="final-titulo"></h2><div id="final-sets"></div><div id="final-datos"></div><p id="final-torneo" hidden></p><p id="final-peloteo"></p>
+  <button id="revancha" class="fuerte">Jugar la revancha</button><button class="salir">Volver al menú</button></section>
+
+<script src="js/fisica.js"></script>
+<script src="js/reglas.js"></script>
+<script src="js/partido.js"></script>
+<script src="js/torneo.js"></script>
+<script src="js/espejo.js"></script>
+<script src="js/red.js"></script>
+<script src="js/sala.js"></script>
+<script src="js/gestos.js"></script>
+<script src="js/cuerpo.js"></script>
+<script src="js/entorno.js"></script>
+<script src="js/jugadores.js"></script>
+<script src="js/escena.js"></script>
+<script src="js/entrada.js"></script>
+<script src="js/sonido.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/enlinea.js"></script>
+<script src="js/principal.js"></script>
+</body>
+</html>

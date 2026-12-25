@@ -1,0 +1,93 @@
+// Torneo, tu jugador, juez, entrenamientos, dos personas y partidos guardados. Ejecutar con: node pruebas/modos.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+for (const f of ['fisica', 'reglas', 'partido', 'torneo', 'gestos']) require(`../js/${f}.js`);
+const P = globalThis.Padel;
+const { C, Partido, Marcador, Torneo, PAREJAS, FUERTES, TOTAL } = P;
+function semilla(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const copia = (x) => JSON.parse(JSON.stringify(x));
+
+test('un torneo son tres rondas, se elimina al perder y gana quien gana las tres', () => {
+  for (let s = 1; s <= 60; s++) {
+    const t = new Torneo({ nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', edicion: s, azar: semilla(s) }), vistos = [];
+    assert.equal(t.rondas[0].length, 4); assert.equal(new Set(t.rondas[0].flatMap((p) => [p.a, p.b])).size, 8);
+    for (let r = 0; r < 3; r++) {
+      assert.equal(t.ronda, r); assert.ok(P.parejaDe(t.rival)); assert.ok(!vistos.includes(t.rival)); vistos.push(t.rival);
+      const q = t.anotar(true, [[3, 1]]); assert.equal(q, r < 2 ? 'sigue' : 'campeon');
+    }
+    assert.equal(t.fin, 'campeon');
+    if (s === 1) assert.deepEqual(vistos, ['globos', 'remate', 'incansables']);
+  }
+  const t = new Torneo({ nivel: 'facil', formato: 'rapido', puesto: 'reves', modo: 'juntos', edicion: 2, azar: semilla(5) });
+  assert.equal(t.anotar(false, [[1, 3]]), 'eliminado'); assert.equal(t.fin, 'eliminado');
+});
+
+test('el torneo guardado sigue donde estaba, y uno estropeado se descarta', () => {
+  const t = new Torneo({ nivel: 'dificil', formato: 'set', puesto: 'reves', modo: 'una', edicion: 3, azar: semilla(9) }); t.anotar(true, [[6, 2]]);
+  const u = Torneo.de(copia(t)); assert.equal(u.ronda, 1); assert.equal(u.rival, t.rival); assert.deepEqual(copia(u), copia(t));
+  for (const malo of [null, {}, { ronda: 9 }, { ...copia(t), rondas: [] }, 'hola']) assert.ok(!Torneo.de(malo));
+});
+
+test('cada pareja juega a su manera', () => {
+  const golpes = (id) => {
+    const c = {}; for (let s = 1; s <= 2; s++) {
+      const p = new Partido({ nivel: 'normal', formato: 'partido', demo: true, rasgos: [{}, {}, ...(id ? P.rasgosPareja(id, 'normal', 0) : [])], azar: semilla(40 + s) });
+      for (let t = 0; t < 420; t += 1 / 30) for (const e of p.actualizar(1 / 30, [])) if (e.tipo === 'golpe' && e.quien === -1) c[e.clase] = (c[e.clase] || 0) + 1;
+    }
+    const n = Object.values(c).reduce((a, b) => a + b, 0); return (k) => (c[k] || 0) / n;
+  };
+  const base = golpes(null), globos = golpes('globos'), dejadas = golpes('dejadas'), remate = golpes('remate');
+  assert.ok(globos('globo') > base('globo') * 1.8, `globos ${globos('globo')} y ${base('globo')}`);
+  assert.ok(dejadas('dejada') > base('dejada') * 1.8, `dejadas ${dejadas('dejada')} y ${base('dejada')}`);
+  assert.ok(remate('remate') > base('remate'), `remates ${remate('remate')} y ${base('remate')}`);
+});
+
+test('tu jugador: un guardado raro se corrige y los puntos fuertes no pasan del total', () => {
+  for (const d of [undefined, null, {}, { nombre: 'x'.repeat(50), mano: 7, tipo: 'robot', dorsal: 'abc', potencia: 99, control: 5, velocidad: 5, resistencia: 5, camiseta: 'javascript:1' }]) {
+    const y = P.perfil(d); assert.ok(y.nombre.length <= 12); assert.ok([1, -1].includes(y.mano)); assert.ok(['hombre', 'mujer'].includes(y.tipo)); assert.match(String(y.dorsal), /^\d{1,2}$/);
+    assert.ok(FUERTES.reduce((n, k) => n + y[k], 0) <= TOTAL); for (const c in P.COLORES) assert.ok(Object.values(P.COLORES[c]).includes(y[c]));
+  }
+  const bueno = P.perfil({ nombre: 'Leo', mano: -1, potencia: 5, control: 1, velocidad: 3, resistencia: 3 }); assert.deepEqual(P.perfil(copia(bueno)), bueno);
+  const r = P.rasgosDe(bueno), medio = P.rasgosDe(P.perfil({})); assert.ok(r.pot > medio.pot && r.error > medio.error); assert.equal(r.mano, -1);
+  for (const q of PAREJAS) for (const tuya of Object.values(P.COLORES.camiseta)) for (const ropa of P.ropaPareja(q.id, tuya)) assert.notEqual(ropa.camiseta, tuya);
+});
+
+test('el juez canta primero al que saca', () => {
+  const n = ['Leo y Marta', 'los rivales'], m = new Marcador('rapido'), canta = (q) => { const c = m.punto(q); return P.cantar({ tipo: 'punto', gana: q, cierre: c }, m, n); };
+  const primero = canta(1); assert.match(primero, /quince/i); assert.match(P.cantar({ tipo: 'falta' }, m, n), /falta/i);
+  assert.equal(P.cantar({ tipo: 'suelo' }, m, n) || null, null);
+  canta(1); canta(1); assert.match(canta(1), /juego.*Leo y Marta/i);
+});
+
+test('los entrenamientos se repiten solos, no cansan y se pueden hacer bien', () => {
+  for (const entreno of ['remate', 'globo', 'puerta']) {
+    const p = new Partido({ nivel: 'normal', formato: 'rapido', entreno, azar: semilla(3) }); let listos = 0, puntos = 0;
+    for (let t = 0; t < 40; t += 1 / 60) for (const e of p.actualizar(1 / 60, [{ x: 0, z: 0 }])) { if (e.tipo === 'ensayo') listos++; if (e.tipo === 'punto') puntos++; }
+    assert.ok(listos >= 5, `${entreno}: ${listos} ensayos`); assert.equal(puntos, 0); assert.equal(p.yo.energia, 1); assert.ok(p.ensayos.n >= 5);
+  }
+});
+
+test('dos personas: cada una mueve a su jugador y nadie más', () => {
+  for (const [modo, otro] of [['juntos', 1], ['contra', 2]]) {
+    const p = new Partido({ nivel: 'normal', formato: 'rapido', modo, azar: semilla(8) }); assert.equal(p.personas.length, 2); assert.equal(p.personas[1], p.todos[otro]);
+    p.fase = 'fin'; p.tFase = 0; p.pausa = 99; const x = p.todos.map((j) => (Object.assign(j, { plan: null, tipo: null, vx: 0, vz: 0 }), j.x));
+    for (let t = 0; t < 0.6; t += 1 / 60) p.actualizar(1 / 60, [{ x: -1, z: 0 }, { x: 0, z: 0 }]);
+    assert.ok(p.todos[0].x < x[0] - 0.5); assert.ok(Math.abs(p.todos[otro].x - x[otro]) < 0.05);
+    const y = p.todos[otro].x, z = p.todos[0].x; for (let t = 0; t < 0.6; t += 1 / 60) p.actualizar(1 / 60, [{ x: 0, z: 0 }, { x: 1, z: 0 }]);
+    // Cada uno lo ve desde su lado: la derecha de quien juega enfrente es la otra.
+    assert.ok((p.todos[otro].x - y) * p.todos[otro].id > 0.5); assert.ok(Math.abs(p.todos[0].x - z) < 0.6);
+  }
+});
+
+test('un partido guardado sigue con el mismo marcador, saque y energía', () => {
+  const p = new Partido({ nivel: 'normal', formato: 'set', demo: true, azar: semilla(21) }); for (let t = 0; t < 200; t += 1 / 30) p.actualizar(1 / 30, []);
+  const g = copia({ marcador: { ...p.marcador }, energias: p.todos.map((j) => j.energia), datos: p.datos });
+  const q = new Partido({ nivel: 'normal', formato: 'set', marcador: g.marcador, energias: g.energias, datos: g.datos, azar: semilla(22) });
+  assert.deepEqual([q.marcador.puntos, q.marcador.juegos, q.marcador.sets], [g.marcador.puntos, g.marcador.juegos, g.marcador.sets]); assert.equal(q.marcador.saca, g.marcador.saca);
+  q.todos.forEach((j, i) => assert.ok(Math.abs(j.energia - g.energias[i]) < 1e-9)); assert.deepEqual(copia(q.datos), g.datos);
+});
+
+test('un zurdo golpea igual de bien que un diestro', () => {
+  const gana = (mano) => { let a = 0, n = 0; for (let s = 1; s <= 4; s++) { const p = new Partido({ nivel: 'normal', formato: 'partido', demo: true, rasgos: [{ mano }, { mano }, {}, {}], azar: semilla(70 + s) }); for (let t = 0; t < 500; t += 1 / 30) for (const e of p.actualizar(1 / 30, [])) if (e.tipo === 'punto') { n++; a += e.gana === 1; } } return [a / n, n]; };
+  const [z, nz] = gana(-1), [d] = gana(1); assert.ok(nz > 60); assert.ok(Math.abs(z - d) < 0.2, `zurdos ${z.toFixed(2)}, diestros ${d.toFixed(2)}`);
+});

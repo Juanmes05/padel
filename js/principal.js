@@ -1,0 +1,308 @@
+// Une todo: ajustes y partidos guardados, marcador en pantalla, estados, partidos en línea y bucle del juego.
+(function (P) {
+  const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js';
+  const { Partido, Marcador, Torneo, ELENCO, FORMATOS, NIVELES } = P;
+  const $ = (id) => document.getElementById(id);
+
+  // ---- Lo que se guarda en este navegador ----------------------------------------------------
+  const leer = (k, si) => { try { return JSON.parse(localStorage.getItem('padel-' + k)) ?? si; } catch { return si; } };
+  const guardar = (k, v) => { try { if (v === null) localStorage.removeItem('padel-' + k); else localStorage.setItem('padel-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
+  const ajustes = { nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', ejercicio: 'remate', hoja: 'partido', sonido: true, voz: true, repeticiones: true, torneos: 0, titulos: 0, ...leer('ajustes', {}) };
+  // Una partida guardada: { cfg, marcador, energias, datos }. Hay sitio para una suelta y otra del torneo.
+  const vale = (g) => { const m = g?.marcador, dos = (l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger); return m && NIVELES[g.cfg?.nivel] && FORMATOS[m.formato] && dos(m.puntos) && dos(m.juegos) && dos(m.sets) && !m.ganador ? g : null; };
+  const guardadas = leer('partidas', {}), dato = leer('torneo', null);
+  const datos = { ajustes, yo: P.perfil(leer('jugador', {})), torneo: dato && Torneo.de(dato), medias: { partido: vale(guardadas.partido), torneo: vale(guardadas.torneo) }, marcas: leer('entrenos', {}) };
+  if (!datos.torneo || datos.torneo.fin || datos.medias.torneo?.cfg.rival !== datos.torneo.rival) datos.medias.torneo = null;
+
+  let estado = 'menu', partido = null, cfg = null, escena = null;
+  let llegada = 0, reloj = 0; // cuándo se entró en el estado actual; segundos de juego
+  let enlinea = null; // la sala de los partidos en línea
+  let repite = 0, ultimaRepeticion = -99, luego = null; // cuándo toca la repetición, cuándo fue la última y qué viene cuando acabe el partido
+
+  const sonido = P.crearSonido(ajustes);
+  const entrada = P.crearEntrada({ $, jugando: () => estado === 'juego', alMando });
+  const menu = P.crearMenu({ $, datos, al: {
+    mandos: () => entrada.cuantosMandos(),
+    cambia(que) {
+      if (que === 'jugador') { guardar('jugador', datos.yo); vestir(); enlinea?.perfil(); return; }
+      guardar('ajustes', ajustes); if (que === 'ajustes') { sonido.poner(); enlinea?.opciones(); }
+    },
+  } });
+  addEventListener('gamepadconnected', () => menu.pintar()); addEventListener('gamepaddisconnected', () => { menu.pintar(); if (estado === 'juego' && cfg.modo !== 'una') pausar(); });
+
+  // ---- En línea --------------------------------------------------------------------------------
+  // Quien crea la sala lleva el partido de verdad (`casa`); los demás ven su espejo y le piden las pausas.
+  const enRed = () => (estado !== 'menu' && cfg?.tipo === 'online' ? enlinea.sala : null);
+  enlinea = datos.online = P.crearEnLinea({ $, datos, al: {
+    cambia: () => menu.pintar(),
+    nombre(n) { datos.yo.nombre = n; guardar('jugador', datos.yo); menu.pintarEditor(); enlinea.perfil(); },
+    invitado(codigo) { if (estado === 'menu' && escena) { menu.hoja('online'); enlinea.entrar(codigo); } },
+    empieza(p) { const s = enlinea.sala; comenzar({ tipo: 'online', nivel: s.nivel, formato: s.formato, puesto: p.yo.puesto, modo: 'una' }, p); },
+    equipos(texto) { if (enRed()) { vestir(); pintarMarcador(); avisar(texto, '', 1800); } },
+    pausa(quien) { const s = enRed(); if (!s || estado === 'final' || (s.casa && estado === 'pausa')) return; dejarRepeticion(); parar(quien === s.nombre(s.mio.asiento) ? '' : quien); if (s.casa) s.pausar(quien); },
+    sigue() { const s = enRed(); if (!s) return; if (s.casa) { if (!document.hidden) { if (estado === 'pausa') seguir(); else acabarRepeticion(); } } else if (estado === 'pausa' || estado === 'repeticion') { dejarRepeticion(); jugar(); } },
+    repite() { if (enRed() && estado === 'juego') repetirJugada(); },
+    vuelve() { if (cfg?.tipo === 'online') salir('online'); },
+    fuera() { if (estado !== 'menu' && cfg?.tipo === 'online') salir('online'); else menu.pintar(); },
+  } });
+
+  // ---- Ropa ----------------------------------------------------------------------------------
+  // Tu figura puede no ser ninguna de las cuatro de siempre: se hace aparte y, mientras tanto, se ve la más parecida.
+  const hechos = new Map(), PARECIDO = { 'hombre-cinta': 0, 'mujer-cinta': 1, 'hombre-gorra': 2, 'hombre-null': 3, 'mujer-gorra': 1, 'mujer-null': 1 };
+  function cuerpoDe({ tipo, gorra }) {
+    const k = `${tipo}-${gorra}`; if (PARECIDO[k] < 2 && gorra === 'cinta') return PARECIDO[k];
+    if (!hechos.has(k)) { hechos.set(k, null); P.cuerpo.fabricar([{ tipo, gorra, pelo: tipo === 'mujer' ? 'coleta' : 'corto', escala: 1.6 }]).then(([c]) => { hechos.set(k, c); vestir(); }); }
+    return hechos.get(k) || PARECIDO[k];
+  }
+  function vestir() {
+    if (!escena) return;
+    const { yo } = datos, c = estado === 'menu' ? null : cfg, sala = enRed();
+    if (sala?.mio) { const r = P.vestirSala(sala); P.ordenDe(sala.mio.asiento).forEach((a, i) => { const { ropa, perfil, mano, bot } = r[a]; escena.vestir(i, { ...ropa, cuerpo: perfil ? cuerpoDe(perfil) : bot }, mano); }); return; }
+    const rivales = c?.rival ? P.ropaPareja(c.rival, yo.camiseta) : [2, 3].map((i) => ({ ...ELENCO[i], camiseta: P.distinta(ELENCO[i].camiseta, yo.camiseta, '#e0a32e') }));
+    const manos = c?.rival ? P.rasgosPareja(c.rival, c.nivel).map((r) => r.mano) : [1, 1];
+    escena.vestir(0, { ...P.ropaDe(yo), cuerpo: cuerpoDe(yo) }, yo.mano); escena.vestir(1, { ...ELENCO[1], camiseta: yo.camiseta, cuerpo: 1 });
+    rivales.forEach((r, i) => escena.vestir(2 + i, r, manos[i]));
+  }
+
+  // ---- Marcador y avisos ---------------------------------------------------------------------
+  // Cómo se llama cada pareja en el marcador y cómo la nombra el juez.
+  function nombres() {
+    const { nombre } = datos.yo, sala = enRed();
+    if (sala?.mio) { const e = sala.equipo(), par = (a, b) => `${a.nombre} ${/^h?[ií](?![aeo])/i.test(b.nombre) ? 'e' : 'y'} ${b.nombre}`, hay = e[2].perfil || e[3].perfil; return { pantalla: [par(e[0], e[1]), hay ? par(e[2], e[3]) : 'Rivales'], voz: [par(e[0], e[1]), hay ? par(e[2], e[3]) : 'los rivales'] }; }
+    if (cfg.modo === 'contra') return { pantalla: [nombre || 'Jugador 1', 'Jugador 2'], voz: [nombre || 'el jugador uno', 'el jugador dos'] };
+    const r = cfg.rival && menu.llamar(cfg.rival); return { pantalla: [menu.llamar('tu'), r || 'Rivales'], voz: [nombre ? menu.llamar('tu') : 'vosotros', r || 'los rivales'] };
+  }
+  function pintarMarcador() {
+    const m = partido.marcador, sets = m.f.sets > 1, juegos = m.ganador ? m.historial.at(-1) : m.juegos, n = nombres().pantalla;
+    for (const [id, i] of [['tu', 0], ['rival', 1]]) {
+      const q = i ? -1 : 1, fila = $('fila-' + id);
+      fila.classList.toggle('saca', partido.sacador.id === q); fila.children[1].textContent = n[i];
+      fila.querySelector('.sets').textContent = sets ? m.sets[i] : '';
+      fila.querySelector('.juegos').textContent = juegos[i];
+      fila.querySelector('.puntos').textContent = m.ganador ? '' : m.texto(q);
+    }
+    $('marcador').classList.toggle('con-sets', sets);
+    $('extra').textContent = m.desempate ? 'Desempate' : m.oro ? 'Punto de oro' : '';
+  }
+  const EJERCICIO = { remate: 'Remates', globo: 'Globos', puerta: 'Salir por la puerta' };
+  function pintarPractica() { const q = partido.ensayos; $('practica').querySelector('b').textContent = !q.n ? EJERCICIO[partido.entreno] : q.racha > 1 ? `${q.racha} seguidas` : `${q.bien} de ${q.n}`; $('practica').querySelector('span').textContent = q.racha > 1 ? `${q.bien} de ${q.n} bien` : `Mejor racha: ${datos.marcas[partido.entreno] || 0}`; }
+
+  // Cada persona tiene su barra de energía y su columna de avisos; la segunda se copia de la primera. La energía de quien lleva el ordenador no se enseña.
+  const paneles = ['.energia', '.indica'].map((c) => { const a = document.querySelector(c), b = a.cloneNode(true); b.dataset.de = 1; b.hidden = true; a.after(b); return [a, b]; }), vistas = [-1, -1];
+  function pintarEnergia() {
+    partido.personas.forEach((j, i) => {
+      const n = Math.round(j.energia * 100), barra = paneles[0][i]; if (vistas[i] === n) return;
+      vistas[i] = n; barra.querySelector('b').textContent = n + ' %'; barra.querySelector('u i').style.width = n + '%'; barra.classList.toggle('baja', n < 30); barra.classList.toggle('media', n >= 30 && n < 60);
+    });
+  }
+  let finAviso = 0;
+  function avisar(titulo, detalle, ms = 1700, clase = '') {
+    const a = $('aviso'); a.querySelector('strong').textContent = titulo; a.querySelector('span').textContent = detalle || '';
+    a.className = 'ver ' + clase; clearTimeout(finAviso); finAviso = setTimeout(() => { a.className = ''; }, ms);
+  }
+
+  const EFECTO = { por3: ['¡Por 3!', '¡Por 3!'], por4: ['¡Por 4!', '¡Por 4!'], vuelve: ['¡Os la habéis traído!', '¡Se la han traído!'] };
+  function narrar(e) {
+    const tuyo = e.gana === 1, contra = cfg.modo === 'contra', sala = enRed();
+    if (e.tipo === 'ensayo') {
+      const q = partido.ensayos, k = partido.entreno; if (q.mejor > (datos.marcas[k] || 0)) { datos.marcas[k] = q.mejor; guardar('entrenos', datos.marcas); }
+      avisar(e.titulo || (e.efecto === 'vuelve' ? '¡Te la has traído!' : EFECTO[e.efecto][0]), e.detalle, 1300, e.bien ? 'bien' : ''); pintarPractica(); return;
+    }
+    if (cfg.tipo !== 'entreno') sonido.decir(P.cantar(e, partido.marcador, nombres().voz), e.tipo === 'punto' ? 900 : 350);
+    if (e.tipo === 'punto') {
+      const que = e.cierre === 'juego' ? 'Juego' : e.cierre === 'set' ? 'Set' : 'Punto', n = nombres().pantalla[tuyo ? 0 : 1];
+      const quien = `${que} ${contra || cfg.rival || (sala && !tuyo && n !== 'Rivales') ? 'para ' + (n === 'Vosotros' ? 'vosotros' : n) : tuyo ? 'para vosotros' : 'de los rivales'}`, ef = e.puerta ? '¡Por la puerta!' : e.efecto && EFECTO[e.efecto][tuyo || contra ? 0 : 1].replace(...(contra ? ['Os la habéis traído', 'Se la ha traído'] : ['', '']));
+      if (e.cierre !== 'partido') avisar(ef || quien, ef ? quien : e.motivo, e.cierre ? 2400 : 1700, tuyo || contra ? 'bien' : '');
+      pintarMarcador(); guardarPartida();
+      // Lo mejor se repite a cámara lenta en cuanto acaba la jugada. Los remates por 3 son más corrientes: solo de vez en cuando.
+      const hace = reloj - ultimaRepeticion; if (ajustes.repeticiones && (!sala || sala.casa) && ((hace > 12 && (e.efecto === 'por4' || e.efecto === 'vuelve' || e.puerta || e.golpes >= 18)) || (hace > 45 && e.efecto === 'por3'))) repite = reloj + 1.05;
+    } else if (e.tipo === 'falta') avisar('Falta', `${e.motivo}. Segundo saque`, 1500);
+    else if (e.tipo === 'let') avisar('Se repite el saque', e.motivo, 1500);
+    else if (e.tipo === 'listo' && !e.ensayo) { pintarMarcador(); if (partido.marcador.oro) avisar('Punto de oro', 'La pareja que lo gane se lleva el juego', 1500); }
+    else if (e.tipo === 'final') terminar(e.gana);
+  }
+
+  // ---- Partidos --------------------------------------------------------------------------------
+  const deFondo = () => new Partido({ nivel: 'normal', formato: 'partido', demo: true });
+  // Para el editor: tu jugador quieto en la pista, mirando a la red.
+  const posando = () => { const p = deFondo(); p.fase = 'fin'; p.pausa = Infinity; Object.assign(p.yo, { x: 0, z: 5.2, vx: 0, vz: 0 }); Object.assign(p.bola, { x: 0, y: 1.5, z: -4, vx: 0, vy: 0, vz: 0 }); return p; };
+  const pose = posando(); partido = deFondo();
+
+  const poner = (nuevo) => { estado = nuevo; llegada = performance.now(); document.body.dataset.estado = nuevo; entrada.soltar(); if (nuevo !== 'juego' && nuevo !== 'repeticion') sonido.callar(); };
+  // tipo: 'partido', 'torneo' o 'entreno'. `resto`: marcador, energías y datos, si se sigue uno guardado.
+  function empezar(c, resto = {}) {
+    const rasgos = [P.rasgosDe(datos.yo), {}, ...(c.rival ? P.rasgosPareja(c.rival, c.nivel, c.ronda) : [])];
+    comenzar(c, new Partido({ nivel: c.nivel, formato: c.formato, puesto: c.puesto, modo: c.modo, entreno: c.entreno || null, rasgos, marcador: resto.marcador, energias: resto.energias, datos: resto.datos }));
+  }
+  function comenzar(c, nuevo) {
+    cfg = c; partido = nuevo; const n = partido.personas.length, hud = $('hud'); entrada.ponerPersonas(n); hud.className = [n > 1 ? 'dos ' + c.modo : '', c.entreno ? 'entreno' : '', c.tipo === 'online' ? 'online' : ''].join(' ').trim();
+    for (const p of paneles) p[1].hidden = n < 2; vistas.fill(-1); $('practica').hidden = !c.entreno;
+    paneles[0].forEach((b, i) => { b.querySelector('span').textContent = n < 2 ? 'Tu energía' : i ? 'Jugador 2' : datos.yo.nombre || 'Jugador 1'; });
+    $('aviso').className = ''; repite = 0; luego = null; ultimaRepeticion = -99; escena.dejarRepeticion(); poner('juego'); vestir(); pintarMarcador(); pintarEnergia(); if (c.entreno) pintarPractica();
+    guardarPartida(); $('lienzo').focus({ preventScroll: true });
+  }
+  const deAjustes = (tipo) => ({ tipo, nivel: ajustes.nivel, formato: ajustes.formato, puesto: ajustes.puesto, modo: ajustes.modo });
+  const deTorneo = () => { const t = datos.torneo; return { tipo: 'torneo', nivel: t.nivel, formato: t.formato, puesto: t.puesto, modo: t.modo, rival: t.rival, ronda: t.ronda }; };
+  const seSigue = (tipo) => tipo === 'partido' || tipo === 'torneo'; // los que se guardan para otro día
+  const seguirGuardado = (g) => empezar({ ...g.cfg, formato: g.marcador.formato }, g);
+
+  // Se guarda tras cada punto, al pausar y al cerrar: se vuelve al último punto jugado.
+  const foto = () => ({ cfg, marcador: { ...partido.marcador }, energias: partido.todos.map((j) => j.energia), datos: partido.datos });
+  function guardarPartida() {
+    if (!cfg || !seSigue(cfg.tipo) || estado === 'menu') return;
+    datos.medias[cfg.tipo] = partido.marcador.ganador ? null : structuredClone(foto()); guardar('partidas', datos.medias);
+  }
+  addEventListener('pagehide', guardarPartida);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (estado === 'juego' || estado === 'repeticion')) { acabarRepeticion(); pausar(); } });
+
+  // `quien`: quién ha parado un partido en línea, si no has sido tú.
+  function parar(quien) {
+    guardarPartida(); const s = enRed(); $('guardado').textContent = s ? (quien ? `Ha parado ${quien}. ` : '') + 'La pausa es para todos.' : 'El partido queda guardado: puedes seguirlo otro día.'; $('guardado').hidden = cfg.tipo === 'entreno';
+    rotularSalida(s); poner('pausa'); $('seguir').focus({ preventScroll: true });
+  }
+  const rotularSalida = (s) => document.querySelectorAll('.salir').forEach((b) => { b.textContent = !s ? 'Volver al menú' : s.casa ? 'Volver todos a la sala' : 'Salir de la sala'; });
+  function pausar() { if (estado !== 'juego') return; parar(); enRed()?.pausar(); }
+  const jugar = () => { poner('juego'); $('lienzo').focus({ preventScroll: true }); };
+  function seguir() { const s = enRed(); s?.seguir(); if (!s || s.casa) jugar(); else $('guardado').textContent = `Esperando a ${s.nombre(s.gente[0].asiento)}…`; } // desde fuera se pide y se espera a que siga el partido de verdad
+  function salir(hoja) { guardarPartida(); partido = deFondo(); entrada.ponerPersonas(1); escena.dejarRepeticion(); poner('menu'); vestir(); if (typeof hoja === 'string') menu.hoja(hoja); else menu.pintar(); }
+
+  function terminar(gana) {
+    const m = partido.marcador, d = partido.datos, gano = gana === 1, n = nombres().pantalla; let titulo = gano ? '¡Habéis ganado!' : 'Ganan los rivales', sigue = 'Jugar la revancha', texto = '';
+    if (cfg.modo === 'contra') titulo = `Gana ${n[gano ? 0 : 1]}`;
+    if (cfg.tipo === 'torneo') {
+      const t = datos.torneo, r = t.anotar(gano, m.historial); if (r === 'campeon') ajustes.titulos++; guardar('torneo', t); guardar('ajustes', ajustes);
+      titulo = r === 'campeon' ? '¡Campeones!' : r === 'sigue' ? `¡A ${menu.LA_RONDA[t.ronda]}!` : `Eliminados en ${menu.LA_RONDA[t.ronda]}`; sigue = r === 'sigue' ? `Jugar ${menu.LA_RONDA[t.ronda]}` : 'Ver el cuadro';
+      texto = r === 'sigue' ? `Os toca ${menu.llamar(t.rival)}: ${P.parejaDe(t.rival).lema.toLowerCase()}.` : r === 'campeon' ? 'Tres partidos, tres victorias. El torneo es vuestro.' : `${n[1]} siguen adelante.`;
+    }
+    const s = enRed(); if (s && !gano && n[1] !== 'Rivales') titulo = `Ganan ${n[1]}`;
+    if (s && !s.casa) texto = `Si ${s.nombre(s.gente[0].asiento)} pone la revancha, empieza sola.`;
+    guardarPartida(); rotularSalida(s); $('revancha').hidden = !!s && !s.casa;
+    $('final-titulo').textContent = titulo; $('revancha').textContent = sigue; $('final-torneo').textContent = texto; $('final-torneo').hidden = !texto;
+    $('final-sets').textContent = m.historial.map(([a, b]) => `${a}-${b}`).join('   ');
+    const filas = [['Puntos ganados', d.ganados[0], d.ganados[1]], ['Saques directos', d.directos[0], d.directos[1]], ['Remates por 3, por 4 o traídos', d.efectos[0], d.efectos[1]]];
+    $('final-datos').replaceChildren(...filas.map(([n, a, b]) => {
+      const f = document.createElement('div');
+      for (const t of [a, n, b]) { const s = document.createElement('span'); s.textContent = t; f.append(s); }
+      return f;
+    }));
+    const e = partido.personas.map((j) => Math.round(j.energia * 100) + ' %');
+    $('final-peloteo').textContent = `Peloteo más largo: ${d.peloteoMax} golpes. ${e.length > 1 ? `Energía al acabar: ${e.join(' y ')}` : `Acabas con el ${e[0]} de energía`}`;
+    luego = { en: reloj + 1.6, hacer() { poner('final'); if (!$('revancha').hidden) $('revancha').focus({ preventScroll: true }); } };
+  }
+
+  // ---- Repeticiones ------------------------------------------------------------------------------
+  function repetirJugada() { repite = 0; ultimaRepeticion = reloj; if (escena.repetir()) { $('aviso').className = ''; const s = enRed(); if (s?.casa) s.repetir(); poner('repeticion'); } }
+  function dejarRepeticion() { if (estado !== 'repeticion') return; escena.dejarRepeticion(); jugar(); if (luego) luego.en = reloj; }
+  // En línea se repite a la vez para todos, y se sigue cuando sigue quien lleva el partido.
+  function acabarRepeticion() { if (estado !== 'repeticion') return; dejarRepeticion(); const s = enRed(); if (s?.casa) s.seguir(); }
+  const saltar = () => { if (performance.now() - llegada > 350) { acabarRepeticion(); const s = enRed(); if (s && !s.casa) s.seguir(); } };
+  $('repeticion').addEventListener('click', saltar);
+
+  // ---- Botones y teclas --------------------------------------------------------------------------
+  $('jugar').addEventListener('click', () => {
+    sonido.abrir(); const h = ajustes.hoja;
+    if (h === 'online') enlinea.pulsar();
+    else if (h === 'entreno') empezar({ ...deAjustes('entreno'), modo: 'una', entreno: ajustes.ejercicio });
+    else if (h !== 'torneo') empezar(deAjustes('partido'));
+    else if (datos.torneo && !datos.torneo.fin) { if (datos.medias.torneo) seguirGuardado(datos.medias.torneo); else empezar(deTorneo()); }
+    else { datos.torneo = new Torneo({ ...deAjustes('torneo'), edicion: ++ajustes.torneos }); guardar('torneo', datos.torneo); guardar('ajustes', ajustes); menu.pintar(); $('menu').scrollTop = 0; }
+  });
+  $('continuar').addEventListener('click', () => { sonido.abrir(); seguirGuardado(datos.medias.partido); });
+  $('otro-torneo').addEventListener('click', () => { datos.torneo = null; datos.medias.torneo = null; guardar('torneo', null); guardar('partidas', datos.medias); menu.pintar(); $('menu').scrollTop = 0; });
+  $('revancha').addEventListener('click', () => { sonido.abrir(); if (cfg.tipo === 'online') enlinea.pulsar(); else if (cfg.tipo !== 'torneo') empezar(cfg); else if (datos.torneo.fin) salir('torneo'); else empezar(deTorneo()); });
+  $('seguir').addEventListener('click', () => { sonido.abrir(); seguir(); });
+  $('pausar').addEventListener('click', () => pausar());
+  document.querySelectorAll('.salir').forEach((b) => b.addEventListener('click', () => { const s = enRed(); if (s && !s.casa) { enlinea.dejar(); return; } salir(s ? 'online' : undefined); s?.volver(); }));
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => sonido.abrir(), { once: true }); // quien entra por un enlace no pulsa «Jugar», y sin un gesto suyo el navegador no deja sonar nada
+  $('botonera').addEventListener('click', () => { if (estado === 'juego') $('lienzo').focus({ preventScroll: true }); });
+
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // Quien aún aporrea el espacio al acabar el partido no debe lanzar la revancha sin ver el resultado.
+    if ((e.code === 'Space' || e.code === 'Enter') && estado === 'final' && performance.now() - llegada < 900) e.preventDefault();
+    if (estado === 'repeticion') { if (!e.repeat && ['Space', 'Enter', 'Escape', 'KeyP'].includes(e.code)) { e.preventDefault(); saltar(); } return; }
+    if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (estado === 'juego') pausar(); else if (estado === 'pausa') seguir(); }
+  });
+  function alMando(orden) {
+    if (estado === 'juego') { if (orden === 'pausa') pausar(); return; }
+    if (estado === 'repeticion') { saltar(); return; }
+    if (estado === 'pausa' && (orden === 'pausa' || orden === 'atras')) { seguir(); return; }
+    if (estado === 'final' && performance.now() - llegada < 900) return;
+    menu.navegar(orden === 'pausa' ? 'aceptar' : orden, $(estado === 'menu' ? 'menu' : estado));
+  }
+
+  // ---- Bucle ---------------------------------------------------------------------------------------
+  const AYUDA = { remate: (r) => `Prepara ${r.plano} y apunta: arriba por 4, a un lado por 3, abajo te la traes`, globo: () => 'Prepara un globo antes de que llegue', puerta: (r) => `Mantén ${r.plano}: sales solo a por ella` };
+  const pon = (n, texto) => { if (n.textContent !== texto) n.textContent = texto; n.hidden = !texto; };
+  function indicaciones(j, i) {
+    const p = partido, panel = paneles[1][i], q = (c) => panel.querySelector(c), r = entrada.rotulos(i), sacas = p.sacador === j, saque = sacas && ['saque', 'cargando'].includes(p.fase), viene = p.vieneAlHumano(j), facil = p.nivel !== 'dificil', socio = p.companero(j);
+    panel.classList.toggle('flechas', r.flechas); q('.fuerza').hidden = !saque;
+    if (saque) q('.aguja').style.left = p.carga * 100 + '%';
+    let t = '';
+    if (p.entreno && p.fase !== 'juego') t = p.fase === 'fin' ? '' : AYUDA[p.entreno](r);
+    else if (saque) t = p.fase === 'saque' ? `Tu saque: mantén ${r.plano} y suelta en la zona verde` : 'Apunta a un lado y suelta';
+    else if (['colocar', 'saque', 'cargando', 'bota'].includes(p.fase)) t = p.sacador === socio ? 'Saca tu compañero: espera en la red' : sacas ? '' : p.restador === j ? 'Restas tú' : p.restador === socio ? 'Resta tu compañero' : '';
+    else if (viene && facil && p.arb.botes === 0 && p.prediccion().sale) t = '¡Déjala, va fuera!';
+    else if (viene && j.plan?.fuera && j.plan.llega) t = `${Math.abs(j.x) > P.C.MX ? '¡Devuélvela!' : '¡Sal por la puerta!'} Mantén ${r.plano}`;
+    else if (viene && facil && j.plan?.corriendo && !j.corre) t = `¡Corre! ${r.corre}`;
+    pon(q('.pista'), t);
+    // Qué remates salen desde donde estás: encendidos los posibles, resaltado el que apuntas. Y si hay que devolverla desde fuera, por dónde puede entrar.
+    for (const [caja, v, campo] of [[q('.remate'), viene ? p.remates(j) : null, 'efecto'], [q('.vuelta'), p.vueltas(j), 'via']]) {
+      caja.hidden = !v; if (v) for (const f of caja.children) { const k = f.dataset[campo]; f.className = !v[k] ? 'no' : v.elegido === k ? 'elegido' : ''; }
+    }
+  }
+
+  // Un paso del partido, sea de este ordenador o de una sala.
+  function avanzar(dt) {
+    if (estado === 'menu') return partido.actualizar(dt, []);
+    const e = entrada.leer(), s = enRed(); if (!s) return partido.actualizar(dt, e);
+    if (!s.casa) { s.mandar(e[0]); return partido.actualizar(dt, e); }
+    s.atender(); const ev = partido.actualizar(dt, e); s.difundir(ev); return ev;
+  }
+
+  async function arrancar(guardado) {
+    try {
+      const cuerpos = P.pedirCuerpos(), THREE = await import(THREE_URL);
+      await Promise.race([document.fonts?.load?.('700 40px "Barlow Condensed"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+      escena = await P.crearEscena(THREE, $('lienzo'), cuerpos);
+    } catch (e) {
+      console.error(e);
+      $('jugar').textContent = 'No se ha podido cargar';
+      $('error').textContent = navigator.onLine === false ? 'Hace falta conexión a internet la primera vez, para descargar Three.js.' : 'El navegador no ha podido iniciar los gráficos 3D. Prueba con la aceleración por hardware activada.';
+      $('error').hidden = false;
+      return;
+    }
+    document.body.classList.add('lista'); vestir(); menu.pintar();
+    // Si la página se actualiza a medio partido, vuelve a él en pausa. Las versiones anteriores guardaban el nivel y el puesto sueltos.
+    const g = vale(guardado?.cfg ? guardado : guardado?.marcador ? { ...guardado, cfg: { tipo: 'partido', modo: 'una', nivel: guardado.nivel, formato: guardado.marcador.formato, puesto: guardado.puesto || 'drive' } } : null);
+    if (g && (g.cfg.tipo !== 'torneo' || g.cfg.rival === datos.torneo?.rival)) { seguirGuardado(g); pausar(); }
+    else if (enlinea.delEnlace) { menu.hoja('online'); enlinea.entrar(enlinea.delEnlace); }
+    P.juego = { get partido() { return partido; }, get estado() { return estado; }, get cfg() { return cfg; }, datos, escena, empezar, sonido, enlinea };
+
+    let antes = performance.now();
+    const cuadro = (ahora) => {
+      requestAnimationFrame(cuadro);
+      const dt = Math.min(0.05, (ahora - antes) / 1000); antes = ahora; entrada.mirarMandos();
+      if (estado === 'repeticion') { sonido.ambiente(partido, true); if (!escena.dibujarRepeticion(dt, reloj, (e) => sonido.evento(e, partido, 0.45))) acabarRepeticion(); return; }
+      const enMenu = estado === 'menu', activo = estado === 'juego' || enMenu, retrato = enMenu && ajustes.hoja === 'jugador';
+      if (activo) {
+        reloj += dt;
+        if (!retrato) for (const e of avanzar(dt)) {
+          escena.evento(e, enMenu ? null : partido); if (!enMenu) { sonido.evento(e, partido); narrar(e); } else if (e.tipo === 'final') partido = deFondo();
+        }
+        if (!enMenu) {
+          pintarEnergia(); partido.personas.forEach(indicaciones);
+          if (repite && reloj >= repite) { repetirJugada(); return; }
+          if (!repite && luego && reloj >= luego.en) { const { hacer } = luego; luego = null; hacer(); }
+        }
+      }
+      sonido.ambiente(partido, estado === 'juego');
+      escena.dibujar(retrato ? pose : partido, activo ? dt : 0.0001, reloj, { demo: enMenu, ayudas: !enMenu, retrato, hueco: $('menu').offsetWidth / innerWidth });
+    };
+    requestAnimationFrame(cuadro);
+  }
+
+  const hot = window.claude?.hot;
+  hot?.snapshot?.(() => (estado === 'menu' || !seSigue(cfg?.tipo) ? {} : foto()));
+  if (hot?.ready) hot.ready(arrancar); else arrancar(hot?.data);
+})((globalThis.Padel ??= {}));
