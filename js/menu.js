@@ -95,12 +95,12 @@
       $('modo-contra').parentNode.hidden = h === 'torneo'; $('modo-contra').closest('.opciones').classList.toggle('dos', h === 'torneo');
       $('lado-leyenda').textContent = ajustes.modo === 'una' ? 'Tu lado' : 'Lado del jugador 1';
       const mando = al.mandos(); $('segundo').hidden = ajustes.modo === 'una';
-      $('segundo').textContent = mando > 1 ? 'Dos mandos conectados: uno para cada uno.' : mando ? 'Jugador 1, teclado: WASD, Espacio, N y M. Jugador 2, el mando.' : 'Jugador 1: WASD, Shift izquierdo, Espacio, N y M. Jugador 2: flechas, Shift derecho, Enter (plano), Ñ (dejada) y ´ (globo). Si conectáis un mando, será del 2.';
+      $('segundo').textContent = mando > 1 ? 'Dos mandos conectados: uno para cada uno.' : mando ? 'Jugador 1, teclado: WASD, Espacio, B, N y M. Jugador 2, el mando.' : 'Jugador 1: WASD, Shift izquierdo, Espacio, B, N y M. Jugador 2: flechas, Shift derecho, Enter (plano), Ç (remate), Ñ (dejada) y ´ (globo). Si conectáis un mando, será del 2.';
       const p = medias.partido; $('medias').hidden = h !== 'partido' || !p; if (p) { $('medias').querySelector('b').textContent = 'Partido a medias'; $('medias').querySelector('span').textContent = `${resumen(p)}. ${NIVEL[p.cfg.nivel]}`; }
       for (const b of pestanas) b.hidden = enSala && !['online', 'jugador'].includes(b.dataset.hoja); // dentro de una sala no se empieza otra cosa
       const o = h === 'online' ? datos.online?.boton() : { puede: true }; $('jugar').hidden = !o; $('jugar').disabled = !listo || !o?.puede;
       if (listo) $('jugar').textContent = h === 'online' ? o?.texto || '' : h === 'entreno' ? 'Entrenar' : h !== 'torneo' ? (p ? 'Empezar otro partido' : 'Jugar') : !vivo ? 'Empezar el torneo' : medias.torneo ? `Seguir ${LA_RONDA[t.ronda]}: ${resumen(medias.torneo)}` : `Jugar ${LA_RONDA[t.ronda]}`;
-      for (const l of document.querySelectorAll('.lista-op label')) { const n = datos.marcas[l.querySelector('input').value]; l.querySelector('small').textContent = n ? `Mejor racha: ${n}` : ''; }
+      for (const l of document.querySelectorAll('.lista-op label')) { const n = datos.marcas[l.querySelector('input').value]; l.querySelector('small').textContent = n ? `Mejor racha: ${n}` : ''; if (l.querySelector('input').checked) $('ejercicio-como').textContent = l.querySelector('span').textContent; }
       pintarTorneo(); pintarEditor(); pintarAjustes(); datos.online?.pintar();
     }
     $('hojas').querySelector(`[data-hoja="${ajustes.hoja}"]`) || (ajustes.hoja = 'partido');

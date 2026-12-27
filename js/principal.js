@@ -84,7 +84,7 @@
     $('marcador').classList.toggle('con-sets', sets);
     $('extra').textContent = m.desempate ? 'Desempate' : m.oro ? 'Punto de oro' : '';
   }
-  const EJERCICIO = { remate: 'Remates', globo: 'Globos', puerta: 'Salir por la puerta' };
+  const EJERCICIO = { remate: 'Remates', bandeja: 'Bandejas', vibora: 'Víboras', globo: 'Globos', dejada: 'Dejadas', cristal: 'Salida de cristal', contrapared: 'Contrapared', puerta: 'Salir por la puerta' };
   function pintarPractica() { const q = partido.ensayos; $('practica').querySelector('b').textContent = !q.n ? EJERCICIO[partido.entreno] : q.racha > 1 ? `${q.racha} seguidas` : `${q.bien} de ${q.n}`; $('practica').querySelector('span').textContent = q.racha > 1 ? `${q.bien} de ${q.n} bien` : `Mejor racha: ${datos.marcas[partido.entreno] || 0}`; }
 
   // Cada persona tiene su barra de energía y su columna de avisos; la segunda se copia de la primera. La energía de quien lleva el ordenador no se enseña.
@@ -101,24 +101,20 @@
     a.className = 'ver ' + clase; clearTimeout(finAviso); finAviso = setTimeout(() => { a.className = ''; }, ms);
   }
 
-  const EFECTO = { por3: ['¡Por 3!', '¡Por 3!'], por4: ['¡Por 4!', '¡Por 4!'], vuelve: ['¡Os la habéis traído!', '¡Se la han traído!'] };
+  const EFECTO = { por3: '¡Por 3!', por4: '¡Por 4!', vuelve: '¡Te la has traído!' };
+  // Durante un partido no sale ningún cartel: el tanteo lo llevan el marcador y la voz del juez. Los carteles son de los entrenamientos.
   function narrar(e) {
-    const tuyo = e.gana === 1, contra = cfg.modo === 'contra', sala = enRed();
+    const sala = enRed();
     if (e.tipo === 'ensayo') {
       const q = partido.ensayos, k = partido.entreno; if (q.mejor > (datos.marcas[k] || 0)) { datos.marcas[k] = q.mejor; guardar('entrenos', datos.marcas); }
-      avisar(e.titulo || (e.efecto === 'vuelve' ? '¡Te la has traído!' : EFECTO[e.efecto][0]), e.detalle, 1300, e.bien ? 'bien' : ''); pintarPractica(); return;
+      avisar(e.titulo || EFECTO[e.efecto], e.detalle, 1300, e.bien ? 'bien' : ''); pintarPractica(); return;
     }
     if (cfg.tipo !== 'entreno') sonido.decir(P.cantar(e, partido.marcador, nombres().voz), e.tipo === 'punto' ? 900 : 350);
     if (e.tipo === 'punto') {
-      const que = e.cierre === 'juego' ? 'Juego' : e.cierre === 'set' ? 'Set' : 'Punto', n = nombres().pantalla[tuyo ? 0 : 1];
-      const quien = `${que} ${contra || cfg.rival || (sala && !tuyo && n !== 'Rivales') ? 'para ' + (n === 'Vosotros' ? 'vosotros' : n) : tuyo ? 'para vosotros' : 'de los rivales'}`, ef = e.puerta ? '¡Por la puerta!' : e.efecto && EFECTO[e.efecto][tuyo || contra ? 0 : 1].replace(...(contra ? ['Os la habéis traído', 'Se la ha traído'] : ['', '']));
-      if (e.cierre !== 'partido') avisar(ef || quien, ef ? quien : e.motivo, e.cierre ? 2400 : 1700, tuyo || contra ? 'bien' : '');
       pintarMarcador(); guardarPartida();
       // Lo mejor se repite a cámara lenta en cuanto acaba la jugada. Los remates por 3 son más corrientes: solo de vez en cuando.
       const hace = reloj - ultimaRepeticion; if (ajustes.repeticiones && (!sala || sala.casa) && ((hace > 12 && (e.efecto === 'por4' || e.efecto === 'vuelve' || e.puerta || e.golpes >= 18)) || (hace > 45 && e.efecto === 'por3'))) repite = reloj + 1.05;
-    } else if (e.tipo === 'falta') avisar('Falta', `${e.motivo}. Segundo saque`, 1500);
-    else if (e.tipo === 'let') avisar('Se repite el saque', e.motivo, 1500);
-    else if (e.tipo === 'listo' && !e.ensayo) { pintarMarcador(); if (partido.marcador.oro) avisar('Punto de oro', 'La pareja que lo gane se lleva el juego', 1500); }
+    } else if (e.tipo === 'listo' && !e.ensayo) pintarMarcador();
     else if (e.tipo === 'final') terminar(e.gana);
   }
 
@@ -232,23 +228,24 @@
   }
 
   // ---- Bucle ---------------------------------------------------------------------------------------
-  const AYUDA = { remate: (r) => `Prepara ${r.plano} y apunta: arriba por 4, a un lado por 3, abajo te la traes`, globo: () => 'Prepara un globo antes de que llegue', puerta: (r) => `Mantén ${r.plano}: sales solo a por ella` };
+  const AYUDA = { remate: (r) => `Mantén ${r.remate} y apunta: arriba por 4, a un lado por 3, abajo te la traes`, bandeja: (r) => `Un toque corto de ${r.plano}: al fondo y sin fuerza`, vibora: (r) => `Mantén ${r.plano} hasta que se encienda «víbora»`, globo: () => 'Prepara un globo: cuanto más mantienes, más alto y más hondo. En rojo, se va', dejada: () => 'Prepara una dejada: que bote pegada a la red',
+    cristal: (r) => `Déjala pasar y prepara el golpe con ${r.plano}: le pega a la vuelta`, contrapared: (r) => `Corre hacia atrás y mantén ${r.plano} con abajo pulsado`, puerta: (r) => `Mantén ${r.plano}: sales solo a por ella` };
   const pon = (n, texto) => { if (n.textContent !== texto) n.textContent = texto; n.hidden = !texto; };
   function indicaciones(j, i) {
-    const p = partido, panel = paneles[1][i], q = (c) => panel.querySelector(c), r = entrada.rotulos(i), sacas = p.sacador === j, saque = sacas && ['saque', 'cargando'].includes(p.fase), viene = p.vieneAlHumano(j), facil = p.nivel !== 'dificil', socio = p.companero(j);
+    const p = partido, panel = paneles[1][i], q = (c) => panel.querySelector(c), r = entrada.rotulos(i), sacas = p.sacador === j, saque = sacas && ['saque', 'cargando'].includes(p.fase), viene = p.vieneAlHumano(j), facil = p.nivel !== 'dificil';
     panel.classList.toggle('flechas', r.flechas); q('.fuerza').hidden = !saque;
     if (saque) q('.aguja').style.left = p.carga * 100 + '%';
+    if (!p.entreno) { for (const c of ['.pista', '.alta', '.remate', '.vuelta']) q(c).hidden = true; return; } // en un partido no sale nada escrito: solo la barra del saque
     let t = '';
-    if (p.entreno && p.fase !== 'juego') t = p.fase === 'fin' ? '' : AYUDA[p.entreno](r);
-    else if (saque) t = p.fase === 'saque' ? `Tu saque: mantén ${r.plano} y suelta en la zona verde` : 'Apunta a un lado y suelta';
-    else if (['colocar', 'saque', 'cargando', 'bota'].includes(p.fase)) t = p.sacador === socio ? 'Saca tu compañero: espera en la red' : sacas ? '' : p.restador === j ? 'Restas tú' : p.restador === socio ? 'Resta tu compañero' : '';
+    if (p.fase !== 'juego') t = p.fase === 'fin' ? '' : AYUDA[p.entreno](r);
     else if (viene && facil && p.arb.botes === 0 && p.prediccion().sale) t = '¡Déjala, va fuera!';
     else if (viene && j.plan?.fuera && j.plan.llega) t = `${Math.abs(j.x) > P.C.MX ? '¡Devuélvela!' : '¡Sal por la puerta!'} Mantén ${r.plano}`;
     else if (viene && facil && j.plan?.corriendo && !j.corre) t = `¡Corre! ${r.corre}`;
     pon(q('.pista'), t);
-    // Qué remates salen desde donde estás: encendidos los posibles, resaltado el que apuntas. Y si hay que devolverla desde fuera, por dónde puede entrar.
-    for (const [caja, v, campo] of [[q('.remate'), viene ? p.remates(j) : null, 'efecto'], [q('.vuelta'), p.vueltas(j), 'via']]) {
-      caja.hidden = !v; if (v) for (const f of caja.children) { const k = f.dataset[campo]; f.className = !v[k] ? 'no' : v.elegido === k ? 'elegido' : ''; }
+    pon(q('.alta .con'), r.plano); pon(q('.remate .con'), r.remate);
+    // Con la bola alta, qué golpe va a salir según lo que mantengas. Qué remates salen desde donde estás: encendidos los posibles, resaltado el que apuntas. Y si hay que devolverla desde fuera, por dónde puede entrar.
+    for (const [caja, v, campo] of [[q('.alta'), viene ? p.porAlto(j) : null, 'alta'], [q('.remate'), viene ? p.remates(j) : null, 'efecto'], [q('.vuelta'), p.vueltas(j), 'via']]) {
+      caja.hidden = !v; if (v) for (const f of caja.querySelectorAll('span')) { const k = f.dataset[campo]; f.className = !v[k] ? 'no' : v.elegido === k ? 'elegido' : ''; }
     }
   }
 
@@ -258,6 +255,27 @@
     const e = entrada.leer(), s = enRed(); if (!s) return partido.actualizar(dt, e);
     if (!s.casa) { s.mandar(e[0]); return partido.actualizar(dt, e); }
     s.atender(); const ev = partido.actualizar(dt, e); s.difundir(ev); return ev;
+  }
+
+  // En pantallas de más de 60 Hz, si el equipo no llega a todos los refrescos, los fotogramas duran unos el doble que otros y se ve a tirones aunque vaya rápido.
+  // Entonces se dibuja uno de cada dos (o de cada tres), siempre igual. De vez en cuando prueba a volver a subir. Si ni así llega y se está dibujando con puntos de más, se quitan.
+  function llevarRitmo() {
+    const l = []; let previo = 0, dibujado = 0, refresco = 0, cada = 1, n = 0, tarde = 0, sube = 0, espera = 20000, malas = 0;
+    return (ahora) => {
+      const d = ahora - previo; previo = ahora; if (d > 250) { dibujado = ahora; n = tarde = 0; return true; } // venía de estar parado
+      if (d > 3) l.push(d); if (l.length >= 90) { refresco = [...l].sort((a, b) => a - b)[9]; l.length = 0; }
+      if (!refresco) { dibujado = ahora; return true; }
+      const van = Math.round((ahora - dibujado) / refresco); if (van < cada) return false;
+      dibujado = ahora; n++; if (van > cada) tarde++;
+      if (n >= 60) {
+        const mal = tarde > (cada > 1 ? 18 : 6); malas = mal ? malas + 1 : 0;
+        if (mal && (cada + 1) * refresco < 21.5) { if (sube) espera = Math.min(espera * 2, 300000); cada++; sube = ahora + espera; malas = 0; }
+        else if (malas > 3 && escena.sobra()) { escena.aliviar(); malas = 0; }
+        else if (cada > 1 && ahora > sube) cada--;
+        n = tarde = 0;
+      }
+      return true;
+    };
   }
 
   async function arrancar(guardado) {
@@ -280,8 +298,9 @@
     P.juego = { get partido() { return partido; }, get estado() { return estado; }, get cfg() { return cfg; }, datos, escena, empezar, sonido, enlinea };
 
     let antes = performance.now();
+    const toca = llevarRitmo();
     const cuadro = (ahora) => {
-      requestAnimationFrame(cuadro);
+      requestAnimationFrame(cuadro); if (!toca(ahora)) return;
       const dt = Math.min(0.05, (ahora - antes) / 1000); antes = ahora; entrada.mirarMandos();
       if (estado === 'repeticion') { sonido.ambiente(partido, true); if (!escena.dibujarRepeticion(dt, reloj, (e) => sonido.evento(e, partido, 0.45))) acabarRepeticion(); return; }
       const enMenu = estado === 'menu', activo = estado === 'juego' || enMenu, retrato = enMenu && ajustes.hoja === 'jugador';

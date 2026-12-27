@@ -1,4 +1,4 @@
-// Lo que se ve en cada fotograma: bola, ayudas, cámaras y repeticiones, sobre el club (entorno.js) y las personas (jugadores.js). Solo lee el estado del partido.
+// Lo que se ve en cada fotograma: bola, ayudas, cámaras y repeticiones, sobre la plaza (entorno.js y plaza.js) y las personas (jugadores.js). Solo lee el estado del partido.
 (function (P) {
   const COLOR = { companero: '#071d4d', bola: '#dcf511', efecto: '#ffab2e', persona: ['#dcf511', '#ff8fcf'] }; // persona: la flecha y el aro de cada una, si juegan dos
 
@@ -12,7 +12,7 @@
     const caja = (w, h, d, m, x, y, z, sombra) => malla(new THREE.BoxGeometry(w, h, d), m, x, y, z, sombra);
     const textura = (w, h, dibuja) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h; dibuja(c.getContext('2d'), w, h);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = potente ? 16 : 8; return t;
     };
     const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
     render.shadowMap.enabled = true;
@@ -20,7 +20,9 @@
     render.toneMapping = THREE.ACESFilmicToneMapping;
     render.toneMappingExposure = 0.92;
     const ligero = matchMedia('(pointer: coarse)').matches; // móviles y tabletas: texturas y sombras más pequeñas
-    let densidad = Math.min(devicePixelRatio || 1, 2);
+    // Con una gráfica de las buenas se dibuja con más puntos de los que tiene la pantalla y con sombras, suelos y árboles más finos.
+    const potente = !ligero && (() => { const gl = render.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /RTX|GTX 1\d{3}|Radeon RX \d{4}|Arc\(TM\) [AB]\d|Apple M\d+ (Pro|Max|Ultra)/.test(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); })();
+    let densidad = Math.min(devicePixelRatio || 1, 2), extra = potente ? 2 : 1;
 
     const escena = new THREE.Scene();
     // Lo que se mueve va en `mundo`. La pista es igual por los dos lados: girarlo media vuelta da la vista de quien juega al otro lado de la red.
@@ -28,7 +30,8 @@
     const crearVista = () => ({ camara: new THREE.PerspectiveCamera(40, 1, 0.2, 700), ojo: V(0, 6, 17), foco: V(0, 0.5, -1), asoma: 0, sube: 0, aparta: 0 });
     const vistas = [crearVista(), crearVista()], camara = vistas[0].camara; let partida = false; // partida: dos personas en contra, una mitad de la pantalla para cada una
 
-    const taller = { escena, render, V, mat, malla, caja, textura, calma, ligero }, entorno = P.crearEntorno(THREE, taller), jugadores = P.crearJugadores(THREE, taller);
+    const taller = { escena, render, V, mat, malla, caja, textura, calma, ligero, potente }, entorno = P.crearEntorno(THREE, taller), jugadores = P.crearJugadores(THREE, taller);
+    escena.updateMatrixWorld(true); for (const o of escena.children) if (o !== mundo) o.traverse((q) => { q.matrixAutoUpdate = false; }); // el decorado no se mueve: no hace falta recolocarlo en cada imagen
     render.compile(escena, camara); // la tarjeta gráfica va preparando el decorado mientras se terminan los cuerpos
     const cuerpos = await pedido;
     const modelos = cuerpos.slice(0, P.ELENCO.length), { animar } = jugadores;
@@ -49,6 +52,9 @@
       g.strokeStyle = '#f7f8ee'; g.lineWidth = 5; g.beginPath(); for (let x = -4; x <= w + 4; x += 4) g.lineTo(x, h / 2 + Math.sin((x / w) * Math.PI * 4) * h * 0.27); g.stroke();
     }) }));
     bola.receiveShadow = false; mundo.add(bola);
+    // Un borde oscuro, de un par de puntos de pantalla a cualquier distancia: sin él se pierde delante de las fachadas claras.
+    const borde = new THREE.Mesh(bola.geometry, new THREE.MeshBasicMaterial({ color: '#10243d', side: THREE.BackSide, fog: false })), agranda = V(), lejosDe = V(), ojoDe = V(); bola.add(borde);
+    borde.onBeforeRender = (r, e, camara) => { const d = lejosDe.setFromMatrixPosition(bola.matrixWorld).distanceTo(ojoDe.setFromMatrixPosition(camara.matrixWorld)); borde.matrixWorld.copy(bola.matrixWorld).scale(agranda.setScalar(1 + Math.min(0.55, 0.021 * d))); };
     const plana = (geo, color, op) => { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, toneMapped: false })); o.rotation.x = -Math.PI / 2; o.visible = false; mundo.add(o); return o; };
     const sombra = plana(new THREE.CircleGeometry(0.09, 20), '#04142e', 0.5); sombra.visible = true;
     // Ayudas de una persona: dónde bota, dónde colocarse, a dónde apunta, su flecha y la fuerza que lleva.
@@ -65,7 +71,7 @@
     const estela = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: '#f4ffa0', transparent: true, opacity: 0.32, depthWrite: false }), 18);
     estela.frustumCulled = false; mundo.add(estela);
     const rastro = [], LENTA = new THREE.Color('#f4ffa0'), RAPIDA = new THREE.Color('#ff6a1f');
-    const marcas = Array.from({ length: 10 }, () => { const o = plana(new THREE.RingGeometry(0.75, 1, 32), '#ffffff', 0); o.material.side = THREE.DoubleSide; o.userData.t = 9; return o; });
+    const marcas = Array.from({ length: 10 }, () => { const o = plana(new THREE.RingGeometry(0.75, 1, 32), '#ffffff', 0); o.material.side = THREE.DoubleSide; o.material.forceSinglePass = true; o.userData.t = 9; return o; });
     let nMarca = 0;
     function marcar(e) {
       const o = marcas[nMarca++ % marcas.length]; o.userData.t = 0; o.userData.k = (e.tipo === 'suelo' ? 0.2 : 0.4) + 0.012 * Math.min(30, e.fuerza || 8); o.visible = true;
@@ -75,10 +81,11 @@
 
     // ---- Cámaras -----------------------------------------------------------------------------
     let sacudida = 0, lento = 0, calidad = 2;
+    const aliviar = () => { extra = 1; tamano(); }; // quita los puntos de más
     const apilado = matchMedia('(max-width: 760px)');
     function tamano() {
       const w = lienzo.clientWidth || innerWidth, h = lienzo.clientHeight || innerHeight;
-      render.setPixelRatio(densidad); render.setSize(w, h, false);
+      render.setPixelRatio(Math.max(densidad, Math.min(densidad * extra, Math.sqrt(9e6 / (w * h))))); render.setSize(w, h, false); // como mucho, unos 9 millones de puntos
       for (const { camara } of vistas) {
         camara.aspect = w / (partida ? 2 : 1) / h;
         // En pantallas estrechas se abre el ángulo para que quepa la pista a lo ancho.
@@ -209,7 +216,7 @@
       diana.visible = dianaF.visible = !!ap;
       ventana.visible = !!ap?.cruce;
       if (ventana.visible) { ventana.position.set(ap.lado * P.C.MX, ap.cruce.y, ap.cruce.z); ventana.quaternion.copy(ve.quaternion); if (id === -1 && partida) ventana.quaternion.premultiply(MEDIA_VUELTA); }
-      if (ap) for (const o of [diana, dianaF]) { o.material.color.set(ap.efecto ? COLOR.efecto : a.color); o.position.x = amortiguar(o.position.x, ap.x, 22, dt); o.position.z = amortiguar(o.position.z, ap.z, 22, dt); o.position.y = 0.022; }
+      if (ap) for (const o of [diana, dianaF]) { o.material.color.set(ap.larga ? '#ff5b3a' : ap.efecto ? COLOR.efecto : a.color); o.position.x = amortiguar(o.position.x, ap.x, 22, dt); o.position.z = amortiguar(o.position.z, ap.larga ? Math.sign(ap.z) * 9.45 : ap.z, 22, dt); o.position.y = 0.022; o.scale.setScalar(ap.larga ? 1.4 : 1); } // si se va, en rojo, más grande y sin meterse bajo el cristal
       flecha.visible = base.visible = true; flecha.position.set(h.x, 2.12 + m.alto + (calma ? 0 : Math.sin(t * 3) * 0.04), h.z); flecha.rotation.y = calma ? 0 : t * 1.5; base.position.set(h.x, 0.018, h.z);
       const c = h.tipo ? Math.max(0.12, h.fuerza) : 0; carga.material.color.copy(a.carga1).lerp(RAPIDA, c * c);
       carga.visible = c > 0.02; carga.position.set(h.x, 0.016, h.z); carga.scale.setScalar(Math.max(0.01, c));
@@ -221,14 +228,14 @@
       // Si el equipo no llega a ~45 fps durante un rato, baja la resolución y luego las sombras.
       lento = dt > 0.022 && document.hasFocus() ? lento + 1 : Math.max(0, lento - 2);
       if (lento > 70 && calidad > 0) {
-        lento = 0; if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) { const s = entorno.sol.shadow; s.mapSize.setScalar(1024); s.map?.dispose(); s.map = null; } else densidad = 0.75;
+        lento = 0; if (extra > 1) extra = 1; else if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) { const s = entorno.sol.shadow; s.mapSize.setScalar(1024); s.map?.dispose(); s.map = null; } else densidad = 0.75;
         tamano();
       }
       const dos = !demo && !retrato && partido.modo === 'contra'; if (dos !== partida) { partida = dos; tamano(); }
 
       const b = partido.bola;
       moverBola(b, dt);
-      bola.visible = !retrato && !(b.fuera && b.z < -12 && b.z > -16.6 && b.y < 0.5 * Math.ceil((-12.05 - b.z) / 1.1) + 0.3); // cae entre el público
+      bola.visible = !retrato && !(b.fuera && b.z < -12 && b.z > -15.4 && Math.abs(b.x) > 1.7 && Math.abs(b.x) < 6.6 && b.y < 0.5 * Math.ceil((-12.05 - b.z) / 1.1) + 0.3); // cae entre el público
       sombra.visible = !retrato; estela.visible = !retrato;
       munecos.forEach((m, i) => { const j = partido.todos[i]; m.g.visible = !j.ausente && !(retrato && i); if (m.g.visible) animar(m, j, partido, dt); });
       if (!demo && !retrato && dt > 0.001) grabar(partido);
@@ -272,6 +279,6 @@
     tamano();
     // Con la tarjeta gráfica ocupada (el juego abierto en varias ventanas) el aviso de que ya está puede no llegar nunca: pasado un rato se sigue igual.
     await Promise.race([render.compileAsync(escena, camara).catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
-    return { dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara };
+    return { dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra: () => extra > 1, aliviar };
   };
 })((globalThis.Padel ??= {}));

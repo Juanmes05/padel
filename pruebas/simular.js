@@ -23,14 +23,18 @@ function bot(p, r) {
     const re = viene ? p.remates() : null, sube = p.base[1] < 5;
     if (re) {
       const t = (solo ? [solo] : ['por4', 'por3', 'vuelve']).find((k) => re[k]);
-      if (Math.hypot(j.plan.x - j.x, j.plan.z - j.z) < 2.4) return { corre: true, golpe: 'plano', x: t === 'por4' || t === 'vuelve' ? 0 : hueco() || 1, z: t === 'por4' ? -1 : t === 'vuelve' ? 1 : 0 };
+      if (Math.hypot(j.plan.x - j.x, j.plan.z - j.z) < 2.4) return { corre: true, golpe: t ? 'remate' : 'plano', x: t === 'por4' || t === 'vuelve' ? 0 : hueco() || 1, z: t === 'por4' ? -1 : t === 'vuelve' ? 1 : 0 };
       return { corre: true, golpe: null, x: Math.sign(j.plan.x - j.x), z: Math.sign(j.plan.z - j.z) };
     }
     const meta = viene && b ? { x: b.x - 0.5, z: Math.min(9, b.z + 2.2) } : { x: j.px * 2.3, z: sube ? 3.4 : 7.2 };
     const dx = meta.x - j.x, dz = meta.z - j.z, d = Math.hypot(dx, dz);
     e.corre = !!(viene ? j.plan?.corriendo || j.corre || d > 2.5 : d > 2.5); // solo corre cuando andando no llega o está muy descolocado
     const alLado = viene && p.bola.z < j.z && Math.hypot(p.bola.x - j.x, p.bola.z - j.z) < 4 && Math.abs(p.bola.x - j.x) < 1.2; // le pasa cerca: la golpea
-    if (viene && (d < 1.4 || alLado)) { e.golpe = p.golpes % 4 === 1 && j.fuerza > 0.15 ? null : r() < (process.env.DEJADA ? +process.env.DEJADA : 0) ? 'dejada' : r() < 0.85 ? 'plano' : 'globo'; e.x = hueco(); e.z = [0, 0, -1][Math.floor(p.golpes / 2) % 3]; }
+    if (viene && (d < 1.4 || alLado)) {
+      if (p.eligio !== p.golpes) { p.eligio = p.golpes; p.toca = r() < (process.env.DEJADA ? +process.env.DEJADA : 0) ? 'dejada' : r() < 0.85 ? 'plano' : 'globo'; } // un golpe por bola
+      const basta = p.toca === 'globo' ? p.apuntado()?.z < -8.5 : p.golpes % 4 === 1 && j.fuerza > 0.15; // el globo lo suelta cuando la marca llega al fondo
+      e.golpe = basta ? null : p.toca; e.x = hueco(); e.z = [0, 0, -1][Math.floor(p.golpes / 2) % 3];
+    }
     else { e.x = Math.abs(dx) > 0.25 ? Math.sign(dx) : 0; e.z = Math.abs(dz) > 0.25 ? Math.sign(dz) : 0; }
   }
   return e;

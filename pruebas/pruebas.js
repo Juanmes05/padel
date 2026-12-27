@@ -80,7 +80,7 @@ test('reglas en juego', () => {
 });
 
 test('por 4 solo cerca de la red, por 3 desde media pista y traerla desde casi cualquier sitio', () => {
-  const sale = (tipo, z, y = 2.9) => !!buscarEfecto({ x: 0.5, y, z }, tipo, tipo === 'por3' ? 1 : 0, 1, 0);
+  const sale = (tipo, z, y = 2.6) => !!buscarEfecto({ x: 0.5, y, z }, tipo, tipo === 'por3' ? 1 : 0, 1, 0);
   assert.deepEqual([2.5, 5, 7].map((z) => sale('por4', z)), [true, false, false]);
   assert.deepEqual([2.5, 5, 7.5].map((z) => sale('por3', z)), [true, true, false]);
   assert.deepEqual([2.5, 5, 7.5].map((z) => sale('vuelve', z)), [true, true, true]);
@@ -88,14 +88,14 @@ test('por 4 solo cerca de la red, por 3 desde media pista y traerla desde casi c
   assert.ok(Math.abs(a.z + b.z) < 1e-9 && Math.abs(a.nota - b.nota) < 1e-6, 'los dos lados son iguales');
 });
 
-test('en el remate la dirección elige: arriba por 4, a un lado por 3, abajo te la traes', () => {
+test('en el remate la dirección elige: arriba por 4, a un lado por 3, abajo te la traes; sin apuntar, el que salga. Con el golpe plano, víbora', () => {
   // Globo corto del rival a un jugador que espera junto a la red, con los dos rivales lejos de la jugada.
-  const remata = (dir) => {
+  const remata = (dir, boton = 'remate') => {
     const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: 4.4 }, { t: 1.8, margen: 1.4 });
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 });
     Object.assign(p.yo, { x: 0, z: 3, bloqueado: false }); const lejos = () => p.parejas[-1].forEach((r) => Object.assign(r, { x: -4.5, z: -9.5 })); lejos();
     let golpe = null;
-    for (let i = 0; i < 300; i++) for (const e of p.actualizar(1 / 60, { x: 0, z: 0, ...dir, golpe: golpe ? null : 'plano' })) {
+    for (let i = 0; i < 300; i++) for (const e of p.actualizar(1 / 60, { x: 0, z: 0, ...dir, golpe: golpe ? null : boton })) {
       if (e.tipo === 'golpe') { golpe ??= e; lejos(); }
       if (e.tipo === 'punto') return [golpe.clase, golpe.efecto, e.efecto, e.gana];
     }
@@ -103,7 +103,8 @@ test('en el remate la dirección elige: arriba por 4, a un lado por 3, abajo te 
   assert.deepEqual(remata({ z: -1 }), ['remate', 'por4', 'por4', 1]);
   assert.deepEqual(remata({ x: 1 }), ['remate', 'por3', 'por3', 1]);
   assert.deepEqual(remata({ z: 1 }), ['remate', 'vuelve', 'vuelve', 1]);
-  assert.deepEqual(remata({}).slice(0, 2), ['remate', null]);
+  assert.deepEqual(remata({}), ['remate', 'por4', 'por4', 1]);
+  for (const dir of [{}, { z: -1 }, { x: 1 }, { z: 1 }]) assert.deepEqual(remata(dir, 'plano').slice(0, 2), ['vibora', null], 'con Espacio no se remata nunca');
 });
 
 test('reglas del saque', () => {
@@ -215,6 +216,166 @@ test('en cada gesto la pala llega a la bola justo en el impacto y se mueve sin s
   }
 });
 
+test('el remate se arma con las dos manos arriba, la pala cae por detrás y se acaba según el efecto', () => {
+  const G = P.gestos, bola = [0.25, 2.4, -0.25];
+  assert.equal(G.elegirGesto('remate', bola), 'A_remate'); assert.equal(G.elegirGesto('remate', bola, 'vuelve'), 'A_traida'); assert.equal(G.elegirGesto('bandeja', bola, 'por3'), 'A_bandeja');
+  assert.equal(G.elegirGesto('remate', bola, 'por3'), 'A_liftado'); assert.equal(G.elegirGesto('remate', bola, 'por4'), 'A_por4');
+  for (const n of ['A_remate', 'A_liftado']) {
+    const c = G.impacto(n, bola), en = (t) => G.pose(n, c, t);
+    assert.ok(en(-0.5).mano[1] > 1.55 && en(-0.5).izq[1] > 1.55, 'las dos manos por encima de los hombros');
+    assert.ok(en(-0.1).dir[1] < -0.5 && en(-0.1).mano[2] > 0.2, 'la pala cae por detrás de la espalda');
+    assert.ok(en(-0.2).giro < -1.3 && en(0.2).giro > en(0).giro, 'se arma de lado y el cuerpo gira hacia la red');
+  }
+  const x = (n) => G.pose(n, G.impacto(n, bola), 0.25).mano[0];
+  assert.ok(x('A_remate') < 0 && x('A_liftado') > 0.3, 'plano acaba cruzado; por 3, en su mismo lado');
+});
+
+test('bola alta: con el golpe plano, bandeja o víbora según la fuerza; con el remate, siempre remate si desde ahí sale', () => {
+  const pega = (seg, dir = {}, hondo = 5.4, boton = 'plano') => {
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: hondo }, { t: 1.8, margen: 1.4 }), dice = [];
+    p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 0, z: hondo - 1.4, bloqueado: false });
+    for (let i = 0; i < 300; i++) { p.remates();
+      for (const e of p.actualizar(1 / 60, { x: 0, z: 0, ...dir, golpe: i > 20 && i < 20 + seg * 60 ? boton : null })) if (e.tipo === 'golpe') return { ...e, dice: dice.at(-1), alLado: e.x - p.yo.x };
+      dice.push(p.porAlto()?.elegido);
+    }
+  };
+  const b = pega(0.08), v = pega(0.24), w = pega(0.7), r = pega(0.7, { x: 1 }, 5.4, 'remate');
+  assert.deepEqual([b.clase, v.clase, w.clase, r.clase], ['bandeja', 'vibora', 'vibora', 'remate']); assert.deepEqual([b.dice, v.dice, w.dice, r.dice], ['bandeja', 'vibora', 'vibora', 'remate'], 'y el letrero lo dice antes');
+  assert.ok(b.fuerza < v.fuerza - 2 && v.fuerza < w.fuerza - 4 && w.fuerza < r.fuerza, `${b.fuerza}, ${v.fuerza}, ${w.fuerza} y ${r.fuerza} m/s`);
+  assert.ok(b.alLado > r.alLado + 0.15 && b.y < r.y, 'la bandeja se pega más a un lado y más baja');
+  assert.equal(pega(0.08, { z: -1 }).clase, 'bandeja'); assert.equal(pega(0.7, { x: 1 }).clase, 'vibora', 'apuntar no la convierte en remate');
+  const toque = pega(0.08, { x: 1 }, 5.4, 'remate'); assert.deepEqual([toque.clase, toque.efecto, toque.dice], ['remate', 'por3', 'remate'], 'al remate le basta un toque'); assert.ok(toque.fuerza < r.fuerza, 'pero mantenido va más fuerte');
+  const libre = pega(0.7, {}, 5.4, 'remate'); assert.equal(libre.clase, 'remate'); assert.ok(libre.efecto, 'sin apuntar, el que salga');
+  const lejos = pega(0.7, { z: -1 }, 7.6, 'remate'); assert.deepEqual([lejos.clase, lejos.efecto, lejos.dice], ['vibora', null, 'vibora'], 'si desde ahí no sale por 4, víbora');
+  // Y los que lleva el ordenador, igual: cuando rematan es para sacarla o traérsela.
+  const p = new Partido({ nivel: 'normal', formato: 'partido', demo: true, azar: semilla(12) }), n = { remate: 0, vibora: 0, bandeja: 0 };
+  for (let t = 0; t < 300; t += 1 / 30) for (const e of p.actualizar(1 / 30, [])) if (e.tipo === 'golpe' && e.clase in n) { n[e.clase]++; assert.ok(e.clase !== 'remate' || e.efecto, 'remate sin efecto'); }
+  assert.ok(n.remate > 5 && n.vibora > 5 && n.bandeja > 5, JSON.stringify(n));
+});
+
+test('contrapared: hacia atrás y golpe, con la bola botada y de espaldas a la red, vuelve desde el cristal y pasa la red', () => {
+  // Globo que le pasa por encima: la bola bota detrás y la persona va hacia atrás a por ella.
+  const juega = (dir, z = 4.6, desde = 1.35) => {
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 1.5, z: 6.6 }, { t: 1.6, margen: 1.4 }), j = p.yo; let golpe = null; const tras = [];
+    p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(j, { x: 1.2, z, bloqueado: false }); Object.assign(p.todos[1], { x: -3.5, z: 4 });
+    p.parejas[-1].forEach((r) => { Object.assign(r, { x: 4.6 * r.px, z: -0.8 }); r.cal.vel = 0.01; }); // que no la vuelen antes de que bote
+    for (let i = 0; i < 400; i++) for (const e of p.actualizar(1 / 60, { x: 0, z: 0, ...(!golpe && i / 60 > desde && { ...dir, corre: true, golpe: 'plano' }) })) {
+      if (e.tipo === 'golpe') { if (golpe) return { golpe, tras }; golpe = { ...e, detras: (e.z - j.z) * j.id }; } else if (golpe) { tras.push(e); if (e.tipo === 'suelo' || e.tipo === 'punto') return { golpe, tras }; }
+    }
+  };
+  const c = juega({ z: 1 }); assert.equal(c.golpe.clase, 'contrapared'); assert.ok(c.golpe.detras > 0, 'con la bola entre él y el cristal');
+  assert.deepEqual(c.tras.map((e) => e.tipo), ['cristal', 'suelo']); assert.ok(c.tras[0].lado === 1 && c.tras[1].lado === -1 && Math.abs(c.tras[1].z) > 5, 'da en su cristal y bota honda en el otro campo');
+  assert.notEqual(juega({ z: 0 }).golpe.clase, 'contrapared', 'sin ir hacia atrás, golpe normal');
+  // Desde casi cualquier punto del fondo cabe, y siempre por encima de la red.
+  for (const id of [1, -1]) for (const z of [5.6, 7, 8.4]) for (const y of [0.5, 1, 1.6]) for (const f of [0, 1]) {
+    const v = P.contraPared({ x: 1, y, z: z * id }, { x: -1.5, z: -7 * id }, 1.95 - 0.55 * f); assert.ok(v, `a ${z} m y ${y} de alto no sale`);
+    const b = { x: 1, y, z: z * id, ...v, ef: 0 }, ev = []; while (!ev.some((e) => e.tipo !== 'cristal')) paso(b, C.DT, ev);
+    assert.deepEqual(ev.map((e) => e.tipo), ['cristal', 'suelo']); assert.ok(Math.hypot(b.x + 1.5, b.z + 7 * id) < 0.4, 'y cae donde se apunta');
+  }
+});
+
+test('antes de sacar se bota la bola, y al empezar a cargar vuelve a la mano', () => {
+  const p = new Partido({ nivel: 'normal', azar: semilla(3) }), alturas = []; let botes = 0; p.sacador = p.yo;
+  for (let i = 0; i < 60 * 4 && p.fase !== 'saque'; i++) p.actualizar(1 / 60, {});
+  for (let i = 0; i < 150; i++) { botes += p.actualizar(1 / 60, {}).filter((e) => e.tipo === 'suelo' && e.saque).length; alturas.push(p.bola.y); }
+  assert.ok(botes >= 2 && Math.min(...alturas) < 0.1 && Math.max(...alturas) > 0.95, `${botes} botes`);
+  for (let i = 0; i < 20; i++) { const y = p.bola.y; p.actualizar(1 / 60, { golpe: 'plano' }); assert.ok(p.bola.y > y - 0.25 && Math.abs(p.bola.y - y) < 0.3, 'sin saltos'); }
+  assert.equal(p.fase, 'cargando'); assert.ok(p.bola.y > 0.95);
+});
+
+test('con un globo se espera a que la bola baje: casi nadie le pega en lo más alto', () => {
+  // La persona contesta a cada bola alta con otro globo o con un remate; los rivales, a su manera. Por encima de 2,35 m hay que saltar.
+  const alturas = { globo: [], remate: [], otros: [] };
+  for (const [golpe, antes] of [['globo', 0.6], ['remate', 0.95]]) { // el remate, por 3: a un lado
+    const azar = semilla(5), otro = () => new P.Partido({ nivel: 'normal', formato: 'partido', azar }); let p = otro();
+    for (let i = 0; i < 60 * 1000; i++) {
+      const y = p.yo;
+      let q = { x: 0, z: 0, corre: false, golpe: null };
+      if (p.sacador === y && ['saque', 'cargando'].includes(p.fase)) q.golpe = !y.bloqueado && !(p.fase === 'cargando' && p.carga > 0.62) ? 'plano' : null;
+      else if (p.vieneAlHumano(y) && y.plan) {
+        const u = y.plan, dx = (u.x - y.x) * y.id, dz = (u.z - y.z) * y.id, d = Math.hypot(dx, dz);
+        if (d > 1.2) q = { x: Math.abs(dx) > 0.4 ? Math.sign(dx) : 0, z: Math.abs(dz) > 0.4 ? Math.sign(dz) : 0, corre: d > 2.5, golpe: null };
+        if (u.t - p.t < antes) { q.golpe = u.alto ? golpe : 'plano'; if (u.alto && golpe === 'remate') Object.assign(q, { x: 1, z: 0 }); }
+      }
+      for (const e of p.actualizar(1 / 60, q)) if (e.tipo === 'golpe' && e.y > 1.95) (alturas[e.n ? 'otros' : e.clase] ?? alturas.otros).push(e.y);
+      if (p.fase === 'partido') p = otro();
+    }
+  }
+  const media = (l) => l.sort((a, b) => a - b)[l.length >> 1], arriba = (l) => l.filter((h) => h > 2.7).length / l.length;
+  for (const [k, l] of Object.entries(alturas)) assert.ok(l.length > 15 && arriba(l) < 0.12, `${k}: ${l.length} bolas altas y ${(100 * arriba(l)).toFixed(0)} % en lo más alto`);
+  assert.ok(media(alturas.globo) < 2.4 && media(alturas.remate) < 2.6, `globo a ${media(alturas.globo).toFixed(2)} y remate a ${media(alturas.remate).toFixed(2)}`);
+});
+
+test('bajada de pared, bola baja, forzada y contrapared: cuándo toca cada gesto y cómo acaba', () => {
+  const G = P.gestos, en = (n, bola, t) => G.pose(n, G.impacto(n, bola), t), alta = [0.7, 1.6, -0.3], baja = [0.8, 0.5, -0.3];
+  assert.equal(G.elegirGesto('plano', alta, null, { pared: true }), 'D_bajada'); assert.equal(G.elegirGesto('plano', alta), 'D_plano', 'sin pared, un golpe normal'); assert.equal(G.elegirGesto('plano', [-0.7, 1.6, -0.3], null, { pared: true }), 'R_bajada');
+  assert.equal(G.elegirGesto('plano', baja), 'D_baja'); assert.equal(G.elegirGesto('plano', [1.15, 0.9, -0.3]), 'D_forzado', 'casi no llega'); assert.equal(G.elegirGesto('contrapared', [-0.6, 0.8, -0.4]), 'R_contra');
+  for (const y of [0.85, 0.79]) assert.equal(G.elegirGesto('plano', [0.7, y, -0.3], null, { antes: 'D_baja' }), 'D_baja', 'por unos centímetros no cambia de idea');
+  const arma = en('D_bajada', alta, -0.28), fin = en('D_bajada', alta, 0.23); assert.ok(arma.izq[1] > 1.7 && arma.mano[1] > 1.6 && arma.mano[2] > 0.1, 'el otro brazo señala la bola y la pala espera detrás de la cabeza'); assert.ok(fin.mano[0] < -0.1 && fin.mano[1] < 1 && fin.patada > 0.3, 'acaba en la cadera contraria, con la pierna de atrás levantada');
+  const abajo = en('D_baja', baja, -0.05), sube = en('D_baja', baja, 0.24); assert.ok(abajo.baja > 0.25 && abajo.mano[1] < 0.75 && sube.baja < 0.12 && sube.mano[1] > 1.4, 'se agacha a por la bola y se levanta con ella');
+  const cruz = en('R_baja', [-0.8, 0.5, -0.4], 0.16); assert.ok(cruz.mano[0] - cruz.izq[0] > 0.7, 'de revés acaba con los brazos abiertos');
+  for (const n of G.nombres) { const c = G.impacto(n, [0.6, 1, -0.4]), antes = en(n, [0.6, 1, -0.4], -0.06); if (n !== 'S_saque') assert.ok(Number.isFinite(antes.vuelta) && c.mano.every(Number.isFinite), n); }
+});
+
+test('bandeja, víbora y voleas acaban como en los vídeos', () => {
+  const G = P.gestos, en = (n, bola, t) => G.pose(n, G.impacto(n, bola), t), alta = [0.55, 2.25, -0.25];
+  assert.equal(G.elegirGesto('vibora', alta), 'A_vibora'); assert.equal(G.elegirGesto('bandeja', alta), 'A_bandeja'); assert.equal(G.elegirGesto('vibora', [0.6, 1.8, 0]), 'D_corte', 'si baja demasiado, cortada');
+  assert.ok(en('A_vibora', alta, -0.16).dir[1] < 0.5 && en('A_bandeja', alta, -0.16).dir[1] > 0.7, 'en la víbora la pala va tumbada detrás de la cabeza; en la bandeja, de pie');
+  const b = en('A_bandeja', alta, 0.34), v = en('A_vibora', alta, 0.25); assert.ok(b.mano[0] < 0 && v.mano[0] < 0 && b.mano[1] > v.mano[1] + 0.2, 'las dos cruzan: la bandeja acaba alta y la víbora baja');
+  const d = en('D_volea', [0.8, 1.2, -0.4], -0.1), f = en('D_volea', [0.8, 1.2, -0.4], 0.38), junta = (p) => Math.hypot(...p.mano.map((x, i) => x - p.izq[i]));
+  assert.ok(junta(d) > 1 && junta(f) < 0.2, 'de derecha abre los brazos y acaba con las dos manos en la pala');
+  const r = en('R_volea', [-0.8, 1.2, -0.4], -0.1), s = en('R_volea', [-0.8, 1.2, -0.4], 0.25); assert.ok(junta(r) < 0.15 && junta(s) > 0.8, 'de revés las lleva juntas y las abre al soltarla');
+});
+
+test('saque, globo y dejada acaban como en los vídeos', () => {
+  const G = P.gestos, en = (n, bola, t) => G.pose(n, G.impacto(n, bola), t), junta = (p) => Math.hypot(...p.mano.map((x, i) => x - p.izq[i]));
+  const s = (t) => en('S_saque', P.BOLA_SAQUE, t); assert.ok(P.BOLA_SAQUE[1] < 0.95, 'se saca por debajo de la cintura');
+  assert.ok(s(-0.4).mano[1] > 1.5 && s(-0.4).izq[1] < 1.1 && s(-0.4).izq[2] < -0.5, 'la pala espera arriba y la otra mano señala la bola'); assert.ok(s(-0.05).mano[1] < 1.05 && s(0.32).mano[0] < 0 && s(0.32).dir[2] > 0.3, 'baja por la cadera y acaba colgada del hombro contrario');
+  for (const [n, x] of [['D_globo', 0.8], ['R_globo', -0.8]]) {
+    const b = [x, 0.9, -0.35], a = en(n, b, -0.1), f = en(n, b, 0.25); assert.equal(G.elegirGesto('globo', b), n);
+    assert.ok(a.mano[1] < 0.9 && a.dir[1] < 0 && a.baja > 0.2, n + ': la pala entra por debajo, con las piernas dobladas'); assert.ok(f.mano[1] > 1.5 && f.dir[1] > 0.85 && f.baja < 0.06 && f.mano[0] * x < 0, n + ': acaba en pie y con la pala alta');
+  }
+  assert.ok(junta(en('D_globo', [0.8, 0.9, -0.35], 0.42)) < 0.15 && junta(en('R_globo', [-0.8, 0.9, -0.35], 0.25)) > 1, 'de derecha junta las manos al acabar; de revés abre los brazos');
+  for (const [n, x] of [['D_dejada', 0.8], ['R_dejada', -0.8]]) {
+    const b = [x, 1, -0.35], a = en(n, b, -0.15), f = en(n, b, 0.34); assert.equal(G.elegirGesto('dejada', b), n);
+    assert.ok(a.dir[1] > 0.85 && a.mano[1] > 1.3 && f.dir[1] < -0.85 && f.mano[1] < 0.95 && junta(f) > 0.6, n + ': espera de pie junto a la cara y acaba colgando, sin acompañar la bola');
+  }
+});
+
+test('derecha, revés, por 4 y traérsela acaban como en los vídeos', () => {
+  const G = P.gestos, en = (n, bola, t) => G.pose(n, G.impacto(n, bola), t), junta = (p) => Math.hypot(...p.mano.map((x, i) => x - p.izq[i]));
+  const D = [0.8, 1, -0.35], a = en('D_plano', D, -0.14), f = en('D_plano', D, 0.22); assert.equal(G.elegirGesto('plano', D), 'D_plano');
+  assert.ok(a.mano[2] > 0.5 && a.izq[2] < -0.6 && a.giro < -1.3, 'de derecha arma con un brazo atrás y el otro hacia la red'); assert.ok(f.mano[0] < 0 && f.mano[1] > 1.35 && junta(f) < 0.2, 'y acaba delante del hombro contrario, con las dos manos');
+  const R = [-0.8, 1, -0.35], b = en('R_plano', R, -0.24), g = en('R_plano', R, 0.16); assert.equal(G.elegirGesto('plano', R), 'R_plano');
+  assert.ok(junta(b) < 0.25 && b.giro > 1.2, 'de revés arma de espaldas y con las manos juntas'); assert.ok(junta(g) > 1.4 && g.mano[2] < -0.8 && g.izq[2] > 0.5 && g.arco < -0.3, 'y se abre en cruz, echándose hacia la red');
+  const alta = [0, 2.4, -0.1], c = en('A_por4', alta, -0.1), h = en('A_por4', alta, 0.2); assert.ok(c.lado < -0.8 && c.dir[1] < -0.5, 'por 4: la espalda muy doblada y la pala colgando por detrás');
+  assert.ok(h.patada > 1.8 && h.mano[0] > 0.3 && h.mano[1] < 1.3, 'por 4: la pierna sale a la altura de la cadera y la pala acaba en su mismo lado');
+  const v = [0.25, 2.4, -0.25], k = en('A_traida', v, -0.6), m = en('A_traida', v, 0.28); assert.ok(k.baja > 0.2 && en('A_traida', v, 0).baja < 0.05, 'traérsela: se agacha y pega estirado');
+  assert.ok(m.arco < -1 && m.mano[0] < -0.4 && m.mano[1] < 0.7 && m.patada > 1, 'traérsela: se dobla entero y la pala acaba muy abajo, al otro lado');
+});
+
+test('el remate que se está preparando se sabe antes de pegar', () => {
+  const prepara = (dir, boton = 'remate') => {
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.6, z: 4.4 }, { t: 1.5, margen: 3 }), j = p.yo; let antes = null;
+    p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(j, { x: 0.4, z: 3, bloqueado: false }); Object.assign(p.todos[1], { x: -4, z: 9 });
+    for (let i = 0; i < 240; i++) { const ev = p.actualizar(1 / 60, { ...dir, golpe: boton }); for (const e of ev) if (e.tipo === 'golpe') return { antes, efecto: e.efecto || null }; antes = p.intencion(j); }
+  };
+  for (const [dir, tipo] of [[{ x: 0, z: -1 }, 'por4'], [{ x: 1, z: 0 }, 'por3'], [{ x: 0, z: 1 }, 'vuelve'], [{ x: 0, z: 0 }, 'por4']]) { assert.deepEqual(prepara(dir), { antes: tipo, efecto: tipo }); assert.deepEqual(prepara(dir, 'plano'), { antes: null, efecto: null }); }
+});
+
+test('mientras se prepara un remate con efecto, el gesto no va y viene', () => {
+  for (const [dir, tipo] of [[{ x: 0, z: -1 }, 'por4'], [{ x: 1, z: 0 }, 'por3'], [{ x: 0, z: 1 }, 'vuelve'], [{ x: 0, z: 0 }, 'por4']]) {
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.6, z: 4.4 }, { t: 1.5, margen: 3 }), j = p.yo; let cambios = 0, antes = null, sale = false;
+    p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(j, { x: 0.4, z: 3, bloqueado: false }); Object.assign(p.todos[1], { x: -4, z: 9 });
+    for (let i = 0; i < 240; i++) {
+      if (p.actualizar(1 / 60, { ...dir, golpe: 'remate' }).some((e) => e.tipo === 'golpe')) break;
+      if (j.plan?.bola) { j.plan = { ...j.plan, bola: { ...j.plan.bola, x: j.plan.bola.x + (i % 6 < 3 ? 0.13 : -0.13) } }; } // la previsión baila un poco
+      const t = p.intencion(j); if (t !== antes) cambios++; antes = t; sale ||= t === tipo;
+    }
+    assert.ok(sale && cambios === 1, `${tipo}: cambia ${cambios} veces`);
+  }
+});
+
 test('dobles: sacan los cuatro por turnos y resta quien juega en ese lado', () => {
   for (const puesto of ['drive', 'reves']) {
     const p = new Partido({ puesto, formato: 'set', azar: semilla(3), demo: true }), orden = [];
@@ -294,34 +455,38 @@ test('la dejada cae junto a la red y, apuntando hacia arriba, se alarga', () => 
   }
 });
 
-test('el globo cae pronto, pero pasa por encima de los rivales que están en la red', () => {
-  const lanza = (seg) => {
-    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: 4.6 }, { t: 1.1, margen: 0.4 }); let desde = null;
-    p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 1.8, z: 7.4, bloqueado: false });
+test('el globo sube y se alarga con la fuerza: un toque se queda corto y, desde según dónde, con todo se va', () => {
+  const lanza = (seg, dz = 7.4) => {
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: dz - 2.8 }, { t: 1.1, margen: 0.4 }); let desde = null, marca = null;
+    p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 1.8, z: dz, bloqueado: false });
     for (let i = 0; i < 240; i++) {
-      if (desde === null && p.yo.plan && p.yo.plan.t - p.t < 0.7) desde = p.t;
-      for (const e of p.actualizar(1 / 60, { x: 0, z: 0, golpe: desde !== null && p.t - desde < seg ? 'globo' : null })) if (e.tipo === 'golpe') { const b = { ...p.bola }, ev = []; let t = 0, red = 0; for (; !ev.length && t < 4; t += C.DT) { paso(b, C.DT, ev); if (b.z > -3.1) red = b.y; } return { t, red, z: -b.z, que: ev[0].tipo }; }
+      marca = p.apuntado() || marca; if (desde === null && p.yo.plan && p.yo.plan.t - p.t < 0.7) desde = p.t;
+      for (const e of p.actualizar(1 / 60, { x: 0, z: 0, golpe: desde !== null && p.t - desde < seg ? 'globo' : null })) if (e.tipo === 'golpe') { const b = { ...p.bola }, ev = []; let t = 0, red = 0, alto = 0; for (; !ev.length && t < 4; t += C.DT) { paso(b, C.DT, ev); alto = Math.max(alto, b.y); if (b.z > -3.1) red = b.y; } return { t, red, alto, z: -b.z, que: ev[0].tipo, marca }; }
     }
   };
-  for (const g of [lanza(0.05), lanza(1)]) { assert.equal(g.que, 'suelo'); assert.ok(g.t > 1.35 && g.t < 1.95, `tarda ${g.t.toFixed(2)} s`); assert.ok(g.red > 3.2, `pasa a ${g.red.toFixed(1)} m sobre los de la red`); assert.ok(g.z > 7.5 && g.z < 9.5); }
-  assert.ok(lanza(1).t > lanza(0.05).t + 0.2, 'mantenido va más alto y tarda más');
+  const toque = lanza(0.05), medio = lanza(0.3), todo = lanza(1), atras = lanza(1, 9);
+  assert.equal(toque.que, 'suelo'); assert.ok(toque.t < 1.7 && toque.z > 6.5 && toque.z < 8 && toque.red > 2.5 && toque.red < 3.6, `un toque: ${JSON.stringify(toque)}`);
+  assert.equal(medio.que, 'suelo'); assert.ok(medio.z > 8 && medio.z < 9.4 && medio.red > 3.6, `a medias: ${JSON.stringify(medio)}`);
+  assert.ok(todo.alto > toque.alto + 3 && todo.alto > 7 && medio.alto > toque.alto + 0.8, `sube a ${toque.alto.toFixed(1)}, ${medio.alto.toFixed(1)} y ${todo.alto.toFixed(1)} m`);
+  assert.equal(todo.que, 'cristal', 'con todo desde media pista se va'); assert.ok(todo.marca.larga && !medio.marca.larga, 'y la marca lo avisa');
+  assert.equal(atras.que, 'suelo', 'desde el fondo del todo cabe'); assert.equal(lanza(0.3, 4.6).que, 'suelo'); assert.notEqual(lanza(0.6, 4.6).que, 'suelo', 'cuanto más cerca de la red, antes se va');
 });
 
 test('un toque corto pega suave y mantener el botón, fuerte; y cada golpe tiene su velocidad', () => {
   // Bola cómoda al fondo; se pulsa durante `seg` segundos y se mide la salida en km/h.
-  const pega = (golpe, seg, globo, antes = 0.7) => {
+  const pega = (golpe, seg, globo, antes = 0.7, dir = { x: 0 }) => {
     const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), z = globo ? 3 : 7.4, v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: globo ? 4.4 : 4.6 }, { t: globo ? 1.8 : 1.1, margen: globo ? 1.4 : 0.4 });
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 1.8, z, bloqueado: false });
     let desde = null;
     for (let i = 0; i < 240; i++) {
       const falta = p.yo.plan ? p.yo.plan.t - p.t : 9; if (desde === null && falta < antes) desde = p.t;
-      for (const e of p.actualizar(1 / 60, { x: 0, z: 0, golpe: desde !== null && p.t - desde < seg ? golpe : null })) { if (e.tipo === 'golpe') return e.fuerza * 3.6; if (e.tipo === 'punto') return e.motivo; }
+      for (const e of p.actualizar(1 / 60, { z: 0, ...dir, golpe: desde !== null && p.t - desde < seg ? golpe : null })) { if (e.tipo === 'golpe') return e.fuerza * 3.6; if (e.tipo === 'punto') return e.motivo; }
     }
   };
-  const suave = pega('plano', 0.05), fuerte = pega('plano', 1), corte = pega('corte', 1), remate = pega('plano', 1, true), flojo = pega('plano', 0.05, true);
+  const suave = pega('plano', 0.05), fuerte = pega('plano', 1), corte = pega('corte', 1), vibora = pega('plano', 1, true), remate = pega('remate', 1, true, 0.7, { x: 1 }), flojo = pega('plano', 0.05, true);
   assert.ok(pega('plano', 0.05, false, 1.4) < 70, 'un toque dado pronto no caduca');
   assert.ok(fuerte > suave * 1.6, `plano: ${suave} y ${fuerte} km/h`); assert.ok(corte < 50, `cortado: ${corte} km/h`);
-  assert.ok(remate > 130 && remate > flojo * 1.5, `remate: ${flojo} y ${remate} km/h`);
+  assert.ok(remate > 120 && remate > vibora * 1.15 && vibora > flojo * 1.7, `por alto: ${flojo}, ${vibora} y ${remate} km/h`);
 });
 
 test('los cuerpos salen cerrados, con la altura de una persona y cada punto atado a sus huesos', () => {

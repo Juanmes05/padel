@@ -155,6 +155,33 @@
     return sol;
   }
 
+  // Contrapared: la bola sale hacia el cristal de su propio fondo, vuelve por encima de quien la pega y de la red, y bota en `obj`.
+  // `t` es lo que se quiere que tarde; se prueban vuelos algo más tensos o más bombeados hasta que quepa. Null si desde ahí no sale.
+  function contraPared(p, obj, t0) {
+    const id = p.z > 0 ? 1 : -1;
+    const vuela = (v) => {
+      const b = { x: p.x, y: p.y, z: p.z, ...v, ef: 0 }; let t = 0, muro = null, encima = 9, red = null;
+      while (t < 4) {
+        const z0 = b.z, y0 = b.y; mover(b, C.DT); t += C.DT;
+        if (!muro && b.z * id > C.MZ - C.R) { muro = b.y; pared(b, 'z', 'x', 'cristal', C.MZ, []); }
+        else if (muro && (z0 - p.z) * (b.z - p.z) < 0) encima = b.y; // al pasar de vuelta por donde la pegó
+        if (muro && red === null && (z0 > 0) !== (b.z > 0)) red = y0 + (b.y - y0) * (z0 / (z0 - b.z)) - alturaRed(b.x);
+        if (b.y <= C.R && b.vy < 0) break;
+      }
+      return { x: b.x, z: b.z, t, muro, encima, red };
+    };
+    for (const mas of [0, -0.12, 0.12, -0.24, 0.24, -0.36, 0.36, -0.5, -0.64]) {
+      const t = t0 + mas, v = { vx: (obj.x - p.x) / t, vy: 0.5 * C.G * t, vz: (id * (C.MZ - Math.abs(p.z) + C.MZ + Math.abs(obj.z))) / t / 0.8 }; let r;
+      if (t < 0.85) continue;
+      for (let i = 0; i < 24; i++) {
+        r = vuela(v); const ex = obj.x - r.x, ez = r.z - obj.z, et = t - r.t; if (Math.hypot(ex, ez) < 0.05 && Math.abs(et) < 0.02) break;
+        v.vx += (0.9 * ex) / t; v.vz += ez / t; v.vy += et * C.G * 0.5;
+      }
+      if (Math.hypot(obj.x - r.x, obj.z - r.z) < 0.15 && r.muro > 0.25 && r.muro < 2.9 && r.encima > 1.95 && r.red > 0.3) return { ...v, t: r.t, muro: r.muro, libra: r.red };
+    }
+    return null;
+  }
+
   // Qué hace un remate tras botar en el otro campo si nadie lo toca. `fin` es 'por3', 'por4' o 'vuelve'
   // (null si no es ninguno), `margen` los metros que le sobran y `aTiro` los segundos que pasa por
   // debajo de `alcance` metros, es decir, los que tiene el rival para devolverlo.
@@ -185,5 +212,5 @@
     return { fin: null };
   }
 
-  Object.assign(P, { C, alturaRed, paredLateral, paredFondo, paso, CUERPO, tocaCuerpo, rebotarCuerpo, volar, resolverTiro, trasElBote });
+  Object.assign(P, { C, alturaRed, paredLateral, paredFondo, paso, CUERPO, tocaCuerpo, rebotarCuerpo, volar, resolverTiro, contraPared, trasElBote });
 })((globalThis.Padel ??= {}));

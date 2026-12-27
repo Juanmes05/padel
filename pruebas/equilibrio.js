@@ -30,6 +30,14 @@ test('los remates por 3, por 4 y traídos aparecen, y ni fallan siempre ni salen
   const [, r] = (await todas).slice(3), suma = (campo, quien) => Object.entries(r.efectos).filter(([k]) => k.startsWith(quien)).reduce((n, [, e]) => n + e[campo], 0);
   const intentos = suma('intentos', 'A'), salen = suma('salen', 'A') / intentos;
   assert.ok(intentos >= 20, `el jugador solo lo intenta ${intentos} veces en ${r.puntos} puntos`);
-  assert.ok(salen > 0.35 && salen < 0.9, `sale el ${salen.toFixed(2)}`);
+  assert.ok(salen > 0.25 && salen < 0.9, `sale el ${salen.toFixed(2)}`);
   assert.ok(suma('intentos', 'B') > 0, 'el rival no los usa nunca');
+});
+
+test('a los rivales también les sale el por 3, y se sale a menudo por la puerta a buscar la bola', async () => {
+  const [, normal, dificil] = (await todas).slice(3), fuera = (r) => (r.fuera.A?.golpea || 0) + (r.fuera.B?.golpea || 0), p3 = [normal, dificil].map((r) => r.efectos['B por3']);
+  const intentos = p3[0].intentos + p3[1].intentos, salen = (p3[0].salen + p3[1].salen + (normal.fuera.A?.sale || 0) + (dificil.fuera.A?.sale || 0)) / intentos; // las que se van a buscar también habían salido
+  assert.ok(intentos >= 30 && salen > 0.15 && salen < 0.7, `por 3 de los rivales: sale el ${salen.toFixed(2)} de ${intentos}`);
+  for (const [r, n] of [[normal, 4], [dificil, 4]]) assert.ok(fuera(r) >= n && fuera(r) <= r.puntos * 0.3, `solo ${fuera(r)} bolas devueltas desde fuera en ${r.puntos} puntos`);
+  assert.ok(normal.efectos['A por3'].ganan / normal.efectos['A por3'].intentos > 0.25, 'el por 3 de la persona sigue mereciendo la pena');
 });

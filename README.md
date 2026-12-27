@@ -1,11 +1,15 @@
 # Pádel 2 contra 2
 
-Pádel en 3D para el navegador, dos contra dos. Se juega en **https://juanmes05.github.io/padel/**, sin instalar nada.
+Pádel en 3D para el navegador, dos contra dos, en una pista montada en el centro de la Plaza de la Rosa de Montilla. Se juega en **https://juanmes05.github.io/padel/**, sin instalar nada.
 
 - **Partido, torneo y entrenamientos** contra el ordenador, para una persona o dos en el mismo teclado.
 - **Online**, de dos a cuatro personas: en la pestaña «Online», crea una sala y pasa el enlace. Los puestos libres los juega el ordenador.
 
-Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `N` dejada, `M` globo, `P` pausa. También con mando o en el móvil.
+Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `B` remate, `N` dejada, `M` globo, `P` pausa. Con la bola alta, un toque de `Espacio` es bandeja y mantenido, víbora; con `B` se remata: `W` por 4, `A` o `D` por 3 y `S` te la traes. Con la bola ya botada, `S` + `Espacio` es una contrapared. El globo sube y se alarga cuanto más lo mantienes, y se puede ir. También con mando o en el móvil.
+
+## La plaza
+
+Está en `js/plaza.js` y se dibuja entera con código, a escala y a partir de fotos: el Teatro Garnelo a la izquierda, la Ermita de la Rosa al fondo y la Tercia a la derecha. El plano sale de [OpenStreetMap](https://www.openstreetmap.org/copyright) (© colaboradores de OpenStreetMap, licencia ODbL). Es una recreación: hay detalles simplificados y no lleva marcas ni nombres de comercios.
 
 ## Cómo está hecho
 

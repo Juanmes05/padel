@@ -2,7 +2,7 @@
 // Cada uno se ve a sí mismo abajo, como `todos[0]`: a los del otro lado de la red se les da la vuelta a la pista y al marcador.
 (function (P) {
   const { C, Partido } = P;
-  const TIPOS = [null, 'plano', 'dejada', 'globo'], FASES = ['colocar', 'saque', 'cargando', 'bota', 'juego', 'fin', 'partido'];
+  const TIPOS = [null, 'plano', 'dejada', 'globo', 'corte', 'remate'], REMATES = [null, 'por3', 'por4', 'vuelve'], CLASES = [null, 'plano', 'volea', 'corte', 'dejada', 'globo', 'contrapared', 'bandeja', 'vibora', 'remate', 'fuera'], FASES = ['colocar', 'saque', 'cargando', 'bota', 'juego', 'fin', 'partido'];
   const QUIETO = { x: 0, z: 0, corre: false, golpe: null };
   const r3 = (v) => Math.round(v * 1000) / 1000, limitar = (v, a, b) => Math.max(a, Math.min(b, v)), mezcla = (a, b, u) => a + (b - a) * u;
 
@@ -12,10 +12,10 @@
     return {
       t: r3(p.t), n: p.nEv, a: vistos, b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ef || 0, b.fuera ? 1 : 0].map(r3),
       e: [FASES.indexOf(p.fase), r3(p.tFase), r3(p.carga || 0), p.golpes, p.faltas, n(p.sacador), n(p.restador), p.cuadro, n(p.va[1]), n(p.va[-1])],
-      r: [a.golpeador, a.cuadro, a.esSaque ? 1 : 0, a.botes, a.cinta ? 1 : 0, a.red ? 1 : 0, a.salio, a.cerrado ? 1 : 0],
+      r: [a.golpeador, a.cuadro, a.esSaque ? 1 : 0, a.botes, a.cinta ? 1 : 0, a.red ? 1 : 0, a.salio, a.cerrado ? 1 : 0, p.pared ? 1 : 0],
       j: p.todos.map((j) => {
         const l = [j.x, j.z, j.vx, j.vz, j.energia, j.prep, j.fuerza, Math.min(9, j.desdeGolpe), j.pegada].map(r3), q = j.plan; l.push(TIPOS.indexOf(j.tipo), j.humano ? 1 : 0);
-        l.push(q ? [q.x, q.z, q.t, q.lado, q.alto ? 1 : 0, q.volea ? 1 : 0, q.fuera ? 1 : 0, q.llega ? 1 : 0, q.corriendo ? 1 : 0, q.bola.x, q.bola.y, q.bola.z, q.bola.t].map(r3) : 0); return l;
+        l.push(q ? [q.x, q.z, q.t, q.lado, q.alto ? 1 : 0, q.volea ? 1 : 0, q.fuera ? 1 : 0, q.llega ? 1 : 0, q.corriendo ? 1 : 0, q.bola.x, q.bola.y, q.bola.z, q.bola.t, q.pared ? 1 : 0, q.contra ? 1 : 0].map(r3) : 0, REMATES.indexOf(p.intencion(j)), q && j.tipo ? CLASES.indexOf(p.prepara(j, q)) : 0); return l;
       }),
     };
   }
@@ -26,7 +26,7 @@
   const par = (l, s) => (s === 1 ? [...l] : [l[1], l[0]]);
   function girarEvento(e, orden, s) {
     const o = { ...e }; for (const k of ['x', 'z', 'nx', 'nz', 'quien', 'gana', 'lado', 'saca']) if (typeof o[k] === 'number') o[k] *= s;
-    if (o.signo && s === -1) o.signo = -o.signo; if (typeof o.n === 'number') o.n = orden.indexOf(o.n); return o;
+    if (o.signo && s === -1) o.signo = -o.signo; for (const k of ['n', 'autor']) if (typeof o[k] === 'number') o[k] = orden.indexOf(o[k]); return o;
   }
   const girarCuenta = (m, s) => ({ ...m, saca: m.saca * s, primero: m.primero * s, ganador: m.ganador * s, puntos: par(m.puntos, s), juegos: par(m.juegos, s), sets: par(m.sets, s), turnos: par(m.turnos, s), historial: m.historial.map((h) => par(h, s)) });
   const girarDatos = (d, s) => ({ ...d, ganados: par(d.ganados, s), directos: par(d.directos, s), efectos: par(d.efectos, s) });
@@ -88,12 +88,12 @@
       Object.assign(this, { fase: FASES[fase], tFase: tFase + dt, carga: mezcla(carga, b.e[2], u), golpes, faltas, sacador: T[saca], restador: T[resta], cuadro, va: { [1]: T[vaA] || null, [-1]: T[vaB] || null }, foto: a });
       const [x, y, z, vx, vy, vz, ef, fuera] = a.b; // sin foto siguiente, la bola sigue un instante por donde iba
       Object.assign(this.bola, { x: mezcla(x, b.b[0], u) + vx * v, y: Math.max(C.R, mezcla(y, b.b[1], u) + vy * v), z: mezcla(z, b.b[2], u) + vz * v, vx, vy, vz, ef, fuera: !!fuera });
-      const [golpeador, cu, esSaque, botes, cinta, red, salio, cerrado] = a.r; Object.assign(this.arb, { golpeador, cuadro: cu, esSaque: !!esSaque, botes, cinta: !!cinta, red: !!red, salio, cerrado: !!cerrado });
+      const [golpeador, cu, esSaque, botes, cinta, red, salio, cerrado, pared] = a.r; this.pared = !!pared; Object.assign(this.arb, { golpeador, cuadro: cu, esSaque: !!esSaque, botes, cinta: !!cinta, red: !!red, salio, cerrado: !!cerrado });
       if (a.n !== this.predN) { this.predN = a.n; this.pred = null; }
       T.forEach((j, i) => {
         const p = a.j[i], q = b.j[i], w = p[11], mio = i === 0;
-        j.humano = !!p[10]; j.energia = p[4]; j.desdeGolpe = p[7] + dt; j.pegada = p[8];
-        const antes = j.plan; j.plan = w ? { x: w[0], z: w[1], t: w[2], lado: w[3], alto: !!w[4], volea: !!w[5], fuera: !!w[6], llega: !!w[7], corriendo: !!w[8], bola: { x: w[9], y: w[10], z: w[11], t: w[12], fuera: !!w[6] } } : null; if (!antes || !j.plan) j.vueltas = null;
+        j.humano = !!p[10]; j.piensa = REMATES[p[12]] || null; j.dara = CLASES[p[13]] || null; j.energia = p[4]; j.desdeGolpe = p[7] + dt; j.pegada = p[8];
+        const antes = j.plan; j.plan = w ? { x: w[0], z: w[1], t: w[2], lado: w[3], alto: !!w[4], volea: !!w[5], fuera: !!w[6], llega: !!w[7], corriendo: !!w[8], pared: !!w[13], contra: !!w[14], bola: { x: w[9], y: w[10], z: w[11], t: w[12], fuera: !!w[6] } } : null; if (!antes || !j.plan) j.vueltas = null;
         if (mio) return; // a uno mismo se le mueve aquí, sin esperar
         Object.assign(j, { x: mezcla(p[0], q[0], u) + p[2] * v, z: mezcla(p[1], q[1], u) + p[3] * v, vx: mezcla(p[2], q[2], u), vz: mezcla(p[3], q[3], u), prep: mezcla(p[5], q[5], u), fuerza: mezcla(p[6], q[6], u), tipo: TIPOS[p[9]] });
       });
@@ -106,12 +106,17 @@
       try { return super.prediccion(); } finally { this.bola = bola; this.t = t; }
     }
 
+    // De los demás lo cuenta quien lleva el partido; lo mío se sabe aquí.
+    intencion(j) { return j === this.yo ? super.intencion(j) : j.piensa || null; }
+    prepara(j, plan) { return (j !== this.yo && j.dara) || super.prepara(j, plan); }
+
     #sucede(e) {
       const { yo } = this;
       if (e.tipo === 'golpe') {
-        const j = this.todos[e.n], o = this.companero(j); j.contacto = { x: e.x, y: e.y, z: e.z }; j.clase = e.clase; j.desdeGolpe = 0; j.vueltas = null; this.ultimo = { clase: e.clase, efecto: e.efecto, via: e.via };
+        const j = this.todos[e.n], o = this.companero(j); j.contacto = { x: e.x, y: e.y, z: e.z }; j.clase = e.clase; j.desdeGolpe = 0; j.vueltas = null; j.tras = !!e.pared; this.final = null; this.ultimo = { clase: e.clase, efecto: e.efecto, via: e.via, n: e.n };
         if (j === yo) Object.assign(yo, { tipo: null, prep: 0, buffer: 0, bloqueado: true }); else if (o === yo && j.humano) yo.tipo = null;
       } else if (['punto', 'falta', 'let', 'final'].includes(e.tipo)) Object.assign(yo, { tipo: null, prep: 0 });
+      if (e.tipo === 'punto') this.final = { gana: e.gana, autor: e.autor, cierre: e.cierre };
     }
 
     // ---- Mi jugador ----------------------------------------------------------------------------

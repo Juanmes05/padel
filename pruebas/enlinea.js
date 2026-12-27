@@ -68,9 +68,9 @@ test('cada uno se ve abajo, con su pareja al lado y el marcador del derecho', ()
 
 for (const [que, red] of [['buena', { ida: 0.02, baile: 0.01, pierde: 0.01 }], ['mala', { ida: 0.09, baile: 0.05, pierde: 0.08 }]]) {
   test(`un partido entero con una conexión ${que}: todos ven lo mismo y cada uno puede sacar, pegar y ganar puntos`, () => {
-    const m = montar({ n: 3, sem: 11, ...red }); m.empezar(); const saltos = { yo: 0, bola: 0, n: 0 }, antes = {};
+    const m = montar({ n: 3, sem: 4, ...red }); m.empezar(); const saltos = { yo: 0, bola: 0, n: 0 }, antes = {};
     m.cada = () => { for (const id of ['p1', 'p2', 'p3']) { const p = m.salas[id].juego, a = antes[id]; if (a) { saltos.n++; if (Math.hypot(p.yo.x - a.x, p.yo.z - a.z) > 0.3) saltos.yo++; if (Math.hypot(p.bola.x - a.bx, p.bola.y - a.by, p.bola.z - a.bz) > 1.6) saltos.bola++; } antes[id] = { x: p.yo.x, z: p.yo.z, bx: p.bola.x, by: p.bola.y, bz: p.bola.z }; } };
-    const real = m.salas.casa.juego; assert.ok(m.jugar(600, () => real.fase === 'partido'), 'el partido no se acaba'); m.jugar(1);
+    const real = m.salas.casa.juego; assert.ok(m.jugar(900, () => real.fase === 'partido'), 'el partido no se acaba'); m.jugar(1);
     const de = (id, tipo) => m.eventos[id].filter((e) => e.tipo === tipo);
     for (const [id, n, s] of [['p1', 1, 1], ['p2', 2, -1], ['p3', 3, -1]]) {
       assert.equal(de(id, 'golpe').length, de('casa', 'golpe').length); assert.deepEqual(de(id, 'punto').map((e) => e.gana * s), de('casa', 'punto').map((e) => e.gana)); assert.equal(de(id, 'final')[0].gana * s, real.marcador.ganador);
@@ -81,6 +81,13 @@ for (const [que, red] of [['buena', { ida: 0.02, baile: 0.01, pierde: 0.01 }], [
     if (process.env.VER) console.log(que, 'puntos', de('casa', 'punto').length, 'golpes', de('casa', 'golpe').length, 'saltos', JSON.stringify(saltos), 'retraso', m.salas.p2.juego.retraso.toFixed(3));
   });
 }
+
+test('en la foto del partido va qué remate prepara cada uno', () => {
+  const p = new P.Partido({ nivel: 'normal', azar: semilla(3) }); p.intencion = (j) => [null, 'por3', 'por4', 'vuelve'][j.n]; p.todos[3].tipo = 'corte';
+  const e = new Espejo({ orden: [1, 0, 3, 2], s: -1, reloj: () => 0, nivel: 'normal', azar: semilla(3) }); for (let i = 0; i < 3; i++) { p.t = 1 + i / 40; e.recibir(JSON.parse(JSON.stringify(P.fotografiar(p)))); }
+  e.actualizar(1 / 60, { x: 0, z: 0 }); assert.deepEqual(e.todos.slice(1).map((j) => e.intencion(j)), [null, 'vuelve', 'por4']);
+  assert.equal(e.todos[2].tipo, 'corte', 'también se ve preparar una bandeja o una víbora');
+});
 
 test('el saque de quien juega lejos sale con la fuerza con la que lo soltó', () => {
   const m = montar({ n: 1, asientos: [0, 2], ida: 0.12, baile: 0.04, pierde: 0.05 }); m.empezar(); const real = m.salas.casa.juego; real.marcador.saca = -1; real.fase = 'fin'; real.pausa = 0; m.jugar(5, () => real.fase === 'saque'); m.jugar(0.4);

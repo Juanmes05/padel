@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Pádel 2 contra 2</title>
-<meta name="claude:search" content="Videojuego de pádel en 3D para el navegador, dos contra dos, para una persona, dos en el mismo ordenador o hasta cuatro online con un enlace. Se corre por una pista azul con paredes de cristal y se golpea plano, de globo o dejada, con teclado, mando o táctil. Tiene partidos sueltos, torneo contra parejas con estilo propio, entrenamientos, editor de tu jugador, repeticiones a cámara lenta y tres dificultades. Juego de tenis o pádel arcade, padel game.">
+<meta name="claude:search" content="Videojuego de pádel en 3D para el navegador, dos contra dos, para una persona, dos en el mismo ordenador o hasta cuatro online con un enlace. Se corre por una pista azul con paredes de cristal, en el centro de la Plaza de la Rosa de Montilla, y se golpea plano, de globo o dejada, con teclado, mando o táctil. Tiene partidos sueltos, torneo contra parejas con estilo propio, entrenamientos, editor de tu jugador, repeticiones a cámara lenta y tres dificultades. Juego de tenis o pádel arcade, padel game.">
 <meta name="description" content="Pádel en 3D, dos contra dos, en el navegador. Juega contra el ordenador o con tus amigos online: crea una sala y pásales el enlace.">
 <meta property="og:title" content="Pádel 2 contra 2">
 <meta property="og:description" content="Pádel en 3D en el navegador. Abre el enlace y juega con tus amigos, sin cuentas ni instalar nada.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="icono.ico" sizes="any">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -56,11 +57,11 @@ h1{margin:0 0 clamp(10px,1.8vh,18px);font-size:clamp(40px,6vh,56px);letter-spaci
 #cuadro div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;padding:6px 0;border-top:1.5px solid var(--linea)}
 #cuadro div>:first-child{text-align:right}#cuadro .gana{font-weight:600}#cuadro .pierde{color:var(--suave);text-decoration:line-through;text-decoration-thickness:1px}
 #cuadro .mio{background:#fff}
-.lista-op{display:grid;gap:8px}
+.lista-op{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lista-op label:last-child:nth-child(odd){grid-column:1/-1}#ejercicio-como{margin:10px 0 0}
 .lista-op label{position:relative;display:grid;gap:2px;padding:11px 14px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea);cursor:pointer;line-height:1.35}
 .lista-op input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
-.lista-op b{font-weight:600;font-size:17px}.lista-op span{font-size:15px;color:var(--suave)}.lista-op small{font-size:14px;font-weight:600}.lista-op small:empty{display:none}
-.lista-op label:has(:checked){background:var(--azul);color:#fff}.lista-op label:has(:checked) span{color:#fff}
+.lista-op b{font-weight:600;font-size:17px}.lista-op span{display:none}.lista-op small{font-size:14px;font-weight:600}.lista-op small:empty{display:none}
+.lista-op label:has(:checked){background:var(--azul);color:#fff}
 .lista-op label:has(:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
 .par{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:12px;margin-bottom:clamp(12px,2vh,18px)}
 .par label{display:grid;gap:6px;font-weight:600}
@@ -144,6 +145,8 @@ h2{margin:0;font-size:40px}
 .pista{background:var(--cal);padding:8px 16px;border-radius:8px;font-weight:600;text-align:center}
 .elige{display:flex;gap:6px;white-space:nowrap}
 .elige span{display:flex;align-items:center;gap:7px;min-height:38px;padding:4px 12px 4px 6px;border-radius:8px;background:var(--cal);font-weight:600}
+.alta span{padding:4px 12px;min-height:32px;font-size:clamp(13px,3.6vw,16px)}@media(max-width:480px){.alta{gap:4px}.alta span{padding:4px 8px}}
+.con{display:flex;align-items:center;padding:4px 10px;border-radius:8px;background:var(--tinta);color:#fff;font-weight:700;text-decoration:none}.tactil .con{display:none}
 .elige .elegido{background:#ffab2e}
 .elige .no{opacity:.45}
 .elige i{display:none;font-style:normal;padding-left:6px}
@@ -158,10 +161,10 @@ h2{margin:0;font-size:40px}
 #palanca{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#fdf4e659;box-shadow:inset 0 0 0 2px #fdf4e6cc;touch-action:none}
 #palanca.corre{box-shadow:inset 0 0 0 4px var(--bola)}#palanca.corre #pomo{background:var(--bola)}
 #pomo{position:absolute;inset:36px;border-radius:50%;background:var(--cal);pointer-events:none}
-#golpes{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:grid;grid-template-columns:72px 72px;gap:10px}
-#golpes button{height:72px;padding:0;border-radius:50%;font-size:15px;background:var(--cal);touch-action:none}
+#golpes{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:grid;grid-template-columns:72px 84px;gap:10px;place-items:center}
+#golpes button{width:72px;height:72px;padding:0;border-radius:50%;font-size:15px;background:var(--cal);touch-action:none}
 #golpes button:active{transform:scale(.94)}
-#golpes button:first-child{grid-column:1/-1;justify-self:center;background:var(--teja);color:#fff;width:84px;height:84px}
+#golpes [data-golpe=plano]{background:var(--teja);color:#fff;width:84px;height:84px}#golpes [data-golpe=remate]{background:#ffab2e}
 @media(max-width:900px) and (min-height:481px){.indica{top:calc(max(14px,env(safe-area-inset-top)) + 86px)}#aviso{top:30%}}
 /* Dos personas: juntas comparten vista, cada una con sus avisos a un lado; en contra, media pantalla cada una. */
 .dos .indica{width:min(350px,36vw)}.dos .pista{border-left:7px solid var(--bola)}.dos .indica[data-de="1"] .pista{border-left-color:#ff8fcf}
@@ -182,6 +185,7 @@ h2{margin:0;font-size:40px}
   #botonera button{padding:0 11px}
   .fila{grid-template-columns:14px minmax(68px,1fr) 0 26px 40px}.con-sets .fila{grid-template-columns:14px minmax(68px,1fr) 22px 26px 40px}
 }
+@media(max-width:760px) and (min-height:481px){.entreno .indica{top:calc(max(14px,env(safe-area-inset-top)) + 134px)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -202,9 +206,14 @@ h2{margin:0;font-size:40px}
   </div></fieldset><p class="texto" id="segundo" hidden></p></div>
   <div data-en="entreno"><fieldset><legend>Qué practicas</legend><div class="lista-op">
     <label><input type="radio" id="entreno-remate" name="ejercicio" value="remate" checked><b>Remates</b><span>Te tiran globos cerca de la red. Sácala por 3, por 4 o tráetela.</span><small></small></label>
-    <label><input type="radio" id="entreno-globo" name="ejercicio" value="globo"><b>Globos</b><span>Dos rivales en la red. Pásalos por alto y que bote al fondo.</span><small></small></label>
+    <label><input type="radio" id="entreno-bandeja" name="ejercicio" value="bandeja"><b>Bandejas</b><span>Un globo y un toque corto. Mándala al fondo y quédate en la red.</span><small></small></label>
+    <label><input type="radio" id="entreno-vibora" name="ejercicio" value="vibora"><b>Víboras</b><span>Un globo y el golpe mantenido, sin apuntar. Rápida, con efecto y difícil de levantar.</span><small></small></label>
+    <label><input type="radio" id="entreno-globo" name="ejercicio" value="globo"><b>Globos</b><span>Dos rivales en la red. Pásalos por alto y que bote al fondo, sin pasarte de fuerza.</span><small></small></label>
+    <label><input type="radio" id="entreno-dejada" name="ejercicio" value="dejada"><b>Dejadas</b><span>Los dos rivales están atrás. Déjala muerta junto a la red.</span><small></small></label>
+    <label><input type="radio" id="entreno-cristal" name="ejercicio" value="cristal"><b>Salida de cristal</b><span>Te la tiran al fondo. Déjala dar en el cristal y devuélvela honda.</span><small></small></label>
+    <label><input type="radio" id="entreno-contrapared" name="ejercicio" value="contrapared"><b>Contrapared</b><span>El globo te supera. Corre hacia atrás y pégale contra tu cristal para que vuelva.</span><small></small></label>
     <label><input type="radio" id="entreno-puerta" name="ejercicio" value="puerta"><b>Salir por la puerta</b><span>La bola se va por el lateral. Sal a buscarla y devuélvela.</span><small></small></label>
-  </div></fieldset></div>
+  </div><p class="texto" id="ejercicio-como"></p></fieldset></div>
   <div data-en="partido torneo" class="previo"><fieldset><legend id="lado-leyenda">Tu lado</legend><div class="opciones dos">
     <label><input type="radio" id="puesto-drive" name="puesto" value="drive" checked>Drive (derecha)</label>
     <label><input type="radio" id="puesto-reves" name="puesto" value="reves">Revés (izquierda)</label>
@@ -247,15 +256,18 @@ h2{margin:0;font-size:40px}
   <dl data-en="partido online">
     <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar y apuntar</dd>
     <dt><kbd>Shift</kbd></dt><dd>Mantenida, corres: llegas antes, pero te cansas mucho más</dd>
-    <dt><kbd>Espacio</kbd></dt><dd>Plano: un toque, suave; mantenida, fuerte. Si viene alta: W por 4, A o D por 3, S te la traes</dd>
+    <dt><kbd>Espacio</kbd></dt><dd>Plano: un toque, suave; mantenida, fuerte. Si viene alta: un toque, bandeja; mantenida, víbora</dd>
+    <dt><kbd>B</kbd></dt><dd>Remate, si viene alta: con W por 4, con A o D por 3 y con S te la traes. Sin apuntar, el que salga desde donde estés</dd>
+    <dt><kbd>S</kbd><kbd>Espacio</kbd></dt><dd>Con la bola ya botada y yendo hacia atrás: contrapared, contra tu propio cristal</dd>
+    <dt>Saque</dt><dd>Mantén Espacio y suelta en la zona verde, apuntando a un lado</dd>
     <dt><kbd>N</kbd></dt><dd>Dejada, corta junto a la red. Con W, cortado al fondo</dd>
-    <dt><kbd>M</kbd></dt><dd>Globo, para subir a la red</dd>
+    <dt><kbd>M</kbd></dt><dd>Globo: un toque, corto y bajo; mantenida, alto y al fondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
     <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Al devolverla desde fuera: por encima de la pared o por la puerta</dd>
     <dt><kbd>P</kbd></dt><dd>Pausa</dd>
   </dl>
-  <p class="nota" data-en="partido online">Con mando: palanca para moverte, A plano, X dejada, B globo y gatillo para correr.</p>
+  <p class="nota" data-en="partido online">Con mando: palanca para moverte, A plano, Y remate, X dejada, B globo y gatillo para correr.</p>
   <p class="nota" data-en="partido online">Aro blanco: bola tuya. Aro azul oscuro: va tu compañero, salvo que prepares tú el golpe. Si la bola os da en el cuerpo, perdéis el punto. En el cristal la bola sale limpia; en la malla se queda corta y se tuerce. Los cuatro empezáis al 100 % de energía y no se recupera: cansado se corre menos, se pega más flojo y se falla más.</p>
-  <p id="toque">Muévete con la palanca: un poco, andas; hasta el borde, corres, pero te cansas mucho más. La energía empieza al 100 % y no se recupera: cansado se corre menos, se pega más flojo y se falla más. Un toque corto prepara un golpe suave; mantenlo pulsado para pegar fuerte, y apunta con la palanca. La dejada cae junto a la red; hacia arriba, va cortada al fondo. En el remate, hacia arriba va por 4, a un lado por 3 y hacia abajo te la traes a tu campo. Si la bola se sale por el lateral, mantén Plano y corres por la puerta a buscarla. Desde fuera, hacia arriba la echas por encima de la pared y hacia abajo la metes por la puerta.</p>
+  <p id="toque">Muévete con la palanca: un poco, andas; hasta el borde, corres, pero te cansas mucho más. La energía empieza al 100 % y no se recupera: cansado se corre menos, se pega más flojo y se falla más. Un toque corto prepara un golpe suave; mantenlo pulsado para pegar fuerte, y apunta con la palanca. Al sacar, mantén Plano y suelta en la zona verde. La dejada cae junto a la red; hacia arriba, va cortada al fondo. Con la bola alta, un toque de Plano es bandeja y mantenido, víbora. Para rematar está Remate: hacia arriba por 4, a un lado por 3 y hacia abajo te la traes a tu campo; sin apuntar, el que salga desde donde estés. Con la bola ya botada, hacia abajo y Plano es una contrapared, contra tu propio cristal. El globo, cuanto más lo mantienes, más alto y más hondo; con mucha fuerza y cerca de la red se te va, y la marca se pone roja. Si la bola se sale por el lateral, mantén Plano y corres por la puerta a buscarla. Desde fuera, hacia arriba la echas por encima de la pared y hacia abajo la metes por la puerta.</p>
   <div class="ajustes" id="ajustes-menu" style="margin-top:18px"></div>
 </section>
 
@@ -270,11 +282,12 @@ h2{margin:0;font-size:40px}
   <div id="botonera"><button data-ajuste="sonido">Sonido: sí</button><button id="pausar">Pausa</button></div>
   <div id="aviso" role="status"><strong></strong><span></span></div>
   <div class="indica" data-de="0"><div class="pista" hidden></div>
-    <div class="remate elige" hidden><span data-efecto="por4"><kbd>W</kbd><i>↑</i>Por 4</span><span data-efecto="por3"><kbd>A</kbd><kbd>D</kbd><i>←→</i>Por 3</span><span data-efecto="vuelve"><kbd>S</kbd><i>↓</i>Te la traes</span></div>
+    <div class="alta elige" hidden><u class="con"></u><span data-alta="bandeja">Toque: bandeja</span><span data-alta="vibora">Mantén: víbora</span></div>
+    <div class="remate elige" hidden><u class="con"></u><span data-efecto="por4"><kbd>W</kbd><i>↑</i>Por 4</span><span data-efecto="por3"><kbd>A</kbd><kbd>D</kbd><i>←→</i>Por 3</span><span data-efecto="vuelve"><kbd>S</kbd><i>↓</i>Te la traes</span></div>
     <div class="vuelta elige" hidden><span data-via="encima"><kbd>W</kbd><i>↑</i>Por encima</span><span data-via="puerta"><kbd>S</kbd><i>↓</i>Por la puerta</span></div>
     <div class="fuerza" hidden><div class="zona"></div><div class="pasada"></div><div class="aguja"></div></div></div>
   <div id="tactil"><div id="palanca"><div id="pomo"></div></div>
-    <div id="golpes"><button data-golpe="plano">Plano</button><button data-golpe="globo">Globo</button><button data-golpe="dejada">Dejada</button></div></div>
+    <div id="golpes"><button data-golpe="remate">Remate</button><button data-golpe="plano">Plano</button><button data-golpe="globo">Globo</button><button data-golpe="dejada">Dejada</button></div></div>
 </div>
 
 <button id="repeticion" aria-label="Saltar la repetición"><b>Repetición</b><span>Pulsa para saltarla</span></button>
@@ -292,6 +305,7 @@ h2{margin:0;font-size:40px}
 <script src="js/sala.js"></script>
 <script src="js/gestos.js"></script>
 <script src="js/cuerpo.js"></script>
+<script src="js/plaza.js"></script>
 <script src="js/entorno.js"></script>
 <script src="js/jugadores.js"></script>
 <script src="js/escena.js"></script>

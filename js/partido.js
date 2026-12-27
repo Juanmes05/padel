@@ -1,23 +1,24 @@
 // Partido de dobles: movimiento, golpes, saque e IA. No sabe nada de gráficos ni de teclado.
 // Los cuatro están en `todos`; `personas` son los que controla alguien y `yo`, la primera. `id` es el lado de la pista de cada pareja (1 o -1).
 (function (P) {
-  const { C, Arbitro, Marcador, CUERPO, paso, tocaCuerpo, rebotarCuerpo, resolverTiro, trasElBote } = P;
+  const { C, Arbitro, Marcador, CUERPO, paso, tocaCuerpo, rebotarCuerpo, resolverTiro, contraPared, trasElBote } = P;
 
   // Todo lo que se toca para ajustar la dificultad está aquí.
   const NIVELES = {
-    facil:   { vel: 2.9, reaccion: 0.42, error: 0.95, juicio: 0.5,  colocacion: 0.35, potencia: 0.45, ayuda: 4.0, solo: true,  corto: 0.55, efecto: 0.15, sale: 0, reflejo: 0.4, salva: 0.7 },
-    normal:  { vel: 3.6, reaccion: 0.28, error: 0.58, juicio: 0.8,  colocacion: 0.65, potencia: 0.7,  ayuda: 2.6, solo: false, corto: 0.35, efecto: 0.4,  sale: 5.6, reflejo: 0.6, salva: 0.4 },
-    dificil: { vel: 4.2, reaccion: 0.2, error: 0.42,  juicio: 0.95, colocacion: 0.88, potencia: 0.95, ayuda: 1.5, solo: false, corto: 0.2,  efecto: 0.6, sale: 5.9, reflejo: 0.78, salva: 0.1 },
-  }; // corto: globos que se le quedan cortos · efecto: remates que intenta sacar de la pista o traerse · sale: velocidad al ir a por la bola fuera (0: no va)
+    facil:   { vel: 2.9, reaccion: 0.42, error: 0.95, juicio: 0.5,  colocacion: 0.35, potencia: 0.45, ayuda: 4.0, solo: true,  corto: 0.55, efecto: 0.25, dejada: 0.08, sale: 6.4, reflejo: 0.4, salva: 0.7 },
+    normal:  { vel: 3.6, reaccion: 0.28, error: 0.58, juicio: 0.8,  colocacion: 0.65, potencia: 0.7,  ayuda: 2.6, solo: false, corto: 0.35, efecto: 0.6,  dejada: 0.16, sale: 7.2, reflejo: 0.6, salva: 0.4 },
+    dificil: { vel: 4.2, reaccion: 0.2, error: 0.42,  juicio: 0.95, colocacion: 0.88, potencia: 0.95, ayuda: 1.5, solo: false, corto: 0.2,  efecto: 0.75, dejada: 0.18, sale: 7.4, reflejo: 0.78, salva: 0.1 },
+  }; // corto: globos que se le quedan cortos · efecto: remates que intenta sacar de la pista o traerse · dejada: las que hace con los rivales atrás · sale: velocidad al ir a por la bola fuera (0: no va)
   // reflejo: veces que mete la pala cuando una bola rápida le viene al cuerpo sin tiempo de reaccionar · salva: lo mismo para la persona cuando no ha preparado el golpe
   const ANDAR = 2.7, CORRER = 5.6, ERROR_JUGADOR = 0.16; // la persona anda y, con Shift, corre
-  const BOLA_MANO = [0.08, 1.02, -0.42], BOLA_SAQUE = [0.62, 0.8, -0.36], BOTE_SAQUE = 0.48; // saque: de la mano al golpe, vista por quien saca
+  const BOLA_MANO = [0.08, 1, -0.62], BOLA_SAQUE = [0.52, 0.8, -0.6], BOTE_SAQUE = 0.62; // saque: de la mano al golpe, vista por quien saca
   const VEL_FUERA = 7.8;                    // carrera del jugador a por una bola que ha salido de la pista
   const A_TOPE = 5;                         // velocidad a la que pegar en carrera estropea del todo el golpe
   // Energía de cada jugador: empieza en 1 y solo baja. Gasta sobre todo correr; andar, muy poco. El gasto se reparte según lo que dura el partido.
   const GASTO = { rapido: 0.0122, set: 0.0062, partido: 0.0027 }, FONDO = 0.1;
   const LENTO = 0.24, TORPE = 0.6, FLOJO = 0.2; // cansado del todo: cuánta velocidad pierde, cuánto más falla y cuánta fuerza le falta
-  const ALCANCE = 1.25, ALTO = 1.95, ALTURA_MAX = 3, ACEL = 34;
+  const ALCANCE = 1.25, ALTO = 1.95, ALTURA_MAX = 2.8, COMODA = 2.6, ACEL = 34; // COMODA: más arriba hay que saltar mucho, así que deja que la bola baje
+  const CONTRA = 5.2;                       // a partir de cuántos metros de la red se puede jugar de contrapared
   const PELOTEO = 0.08;                     // error extra por golpe a partir del octavo del mismo punto
   const RED = 3.1, ATRAS = 7.4;             // distancia a la red de una pareja cuando ataca y cuando defiende
   const CARGA_MAX = 0.6;                    // segundos con el botón pulsado para pegar con toda la potencia
@@ -49,7 +50,7 @@
     return d;
   }
 
-  // a: dirección apuntada (z < 0 = largo), c: fuerza de 0 a 1 ya multiplicada por la potencia de cada uno.
+  // a: dirección apuntada (z < 0 = largo), c: fuerza de 0 a 1 ya multiplicada por la potencia de cada uno, d: a cuántos metros de la red se pega.
   // Suave, la bola va lenta, corta y con más arco; fuerte, va tensa, liftada y a la profundidad del cristal.
   const TIROS = {
     plano:  (a, c) => ({ z: 6.3 + 1.7 * c - a.z * (1.6 - 0.7 * c), vel: 10 + 19 * c, margen: 0.34 - 0.2 * c, ef: 0.2 + 0.8 * c }),
@@ -57,17 +58,38 @@
     corte:  (a, c) => ({ z: 4.4 - a.z * 2.8, vel: 7 + 2.5 * c, margen: 0.16, ef: -1.1 }),
     // Cae corta, junto a la red; apuntando hacia arriba se alarga y queda un cortado al fondo.
     dejada: (a) => { const larga = Math.max(0, -a.z); return { z: 1.7 + 5 * larga - 0.3 * Math.max(0, a.z), vel: 8 + 3.4 * larga, margen: 0.15, ef: -1.6 + 0.5 * larga }; },
-    globo:  (a, c) => ({ z: 8.4 - a.z * 0.7, t: 1.5 + 0.4 * c, margen: 1.4, ef: 0 }),
+    // Un toque sale bajo y se queda a medias; con más fuerza va cada vez más alto y más hondo. Desde el fondo cabe entero, pero cuanto más cerca de la red se pega, antes se va.
+    globo:  (a, c, d) => ({ z: 7.1 + c * (2.1 + 0.55 * Math.max(0, 9 - d)) - a.z * 0.6, t: 1.5 + 0.9 * c ** 1.2, margen: 1.4, ef: 0 }),
+    // De espaldas a la red, contra el cristal propio: suave vuelve muy bombeada y fuerte, más tensa.
+    contrapared: (a, c) => ({ z: 6.6 + 0.9 * c, vel: 14, t: 1.95 - 0.55 * c, margen: 0.3, ef: 0 }),
     bandeja: (a, c) => ({ z: 7.6 - a.z * 1.2, vel: 10.5 + 5 * c, margen: 0.3, ef: -1 }),
+    vibora: (a, c) => ({ z: 7.2 - a.z * 1.2, vel: 13.5 + 12 * c, margen: 0.18, ef: -1 }),
     remate: (a, c) => ({ z: 6.4 - a.z * 1.9, vel: 17 + 21 * c, margen: 0.1, ef: 0.3 }),
     fuera:  (a, c) => ({ z: 5.6 - a.z * 2, vel: 12 + 4 * c, margen: 0.3, ef: 0 }),
   };
   // Qué golpe sale de verdad según el botón y cómo llega la bola: alta, sin botar o por fuera de la pista.
-  const claseDe = (tipo, { alto, volea, fuera }) => (tipo === 'globo' ? 'globo' : fuera ? 'fuera' : tipo === 'dejada' ? 'dejada' : alto ? (tipo === 'plano' ? 'remate' : 'bandeja')
-    : volea && tipo === 'plano' ? 'volea' : tipo);
+  // Por alto, el golpe plano es siempre bandeja o víbora, según lo fuerte que se le dé. Para sacarla por 3, por 4 o traérsela está el remate, si desde ahí sale.
+  const VIBORA = 0.3, REMATE = 0.55; // REMATE: con cuánta fuerza sale un remate de un solo toque
+  // La dirección elige el remate: arriba por 4, a un lado por 3, abajo para traerla de vuelta.
+  const efectoDe = (a) => (a.z > 0.5 ? 'vuelve' : a.z < -0.5 ? 'por4' : Math.abs(a.x) > 0.5 ? 'por3' : null);
+  // Qué remate quiere la persona: el que apunta o, si no apunta a ninguno, el primero que salga desde donde está. En `remates`, null es que ya se sabe que no sale.
+  const RUMBOS = ['por4', 'por3', 'vuelve'], remateDe = (j) => { const r = j.remates || {}, t = efectoDe(j.dir) || r.auto; return (t ? [t] : RUMBOS).find((k) => r[k] !== null) || null; };
+  const rematando = (j) => (j.humano ? !!remateDe(j) : !!j.ia.golpe?.efecto && j.ia.golpe.sale !== null);
+  const porAlto = (tipo, j) => (tipo === (j.humano ? 'remate' : 'plano') && rematando(j) ? 'remate' : j.fuerza >= (j.humano ? VIBORA : 0.5) ? 'vibora' : 'bandeja');
+  // Contrapared: hacia atrás y golpe plano, con la bola ya botada y al fondo.
+  // Lo mejor es pegarle a la altura de la cadera; si vuelve de la pared, a la del pecho, para bajarla.
+  const incomoda = ({ y, pared }) => (!pared ? Math.abs(y - 1) * 0.9 : y > 1 ? Math.abs(y - 1.5) * 0.25 : 0.125 + (1 - y) * 0.9);
+  const pideContra = (j) => j.tipo === 'plano' && (j.humano ? efectoDe(j.dir) === 'vuelve' : !!j.ia.golpe?.contra);
+  const claseDe = (tipo, { alto, volea, fuera, contra }, j) => (tipo === 'globo' ? 'globo' : fuera ? 'fuera' : tipo === 'dejada' ? 'dejada' : contra && pideContra(j) ? 'contrapared' : alto ? porAlto(tipo, j)
+    : tipo === 'corte' ? tipo : volea ? 'volea' : 'plano'); // el remate, con la bola baja, es un golpe plano
   const ANCHO_TIRO = 3.4;
+  // Bolas altas que remata la IA según lo lejos que esté de la red, como en el pádel de verdad: encima de ella, casi todas; de media pista
+  // hacia atrás, bandeja o víbora, que no ganan el punto pero dejan a la pareja en la red. Una alta pero no mucho se remata peor.
+  const REMATA = [[2.6, 0.8], [3.8, 0.55], [5, 0.25], [6.2, 0.06]];
+  const remata = (z, y) => { const i = REMATA.findIndex(([d]) => z < d); return (i < 0 ? 0 : REMATA[i][1]) * (y > 2.25 ? 1 : 0.55); };
 
   // Tramo recto de la bola de `a` a `b`: a qué distancia pasa de (x, z), la perpendicular a su marcha y a qué lado de ella queda el punto.
+  const lejosDe = (b, x, z) => Math.abs(b.x - x) > 1.9 || Math.abs(b.z - z) > 1.9; // entre dos puntos la bola avanza menos de un metro: así ni se calcula
   function alPasar(a, b, x, z) {
     const ex = b.x - a.x, ez = b.z - a.z, L = Math.hypot(ex, ez) || 1e-9, k = limitar(((x - a.x) * ex + (z - a.z) * ez) / (L * L), 0, 1);
     const nx = -ez / L, nz = ex / L;
@@ -81,14 +103,13 @@
     vuelve: { xs: [-3, -1, 1, 3], zs: [2.4, 3.2, 4, 5, 6.2, 7.4, 8.6] },
   };
   const EFECTO_BOLA = 1.3, MARGEN_MIN = 0.12, RIESGO = 1.5; // RIESGO: cuánto más se desvían que un golpe normal
-  // La dirección elige el remate: arriba por 4, a un lado por 3, abajo para traerla de vuelta.
-  const efectoDe = (a) => (a.z > 0.5 ? 'vuelve' : a.z < -0.5 ? 'por4' : Math.abs(a.x) > 0.5 ? 'por3' : null);
+  const RIESGO_IA = 0.65, SUAVE = { por4: 0.7, por3: 1.25, vuelve: 1 }; // la IA ya falla más de por sí · SUAVE: cuánta de su fuerza pone en cada uno
 
   // Busca el mejor bote para que un remate desde `p` haga ese efecto. Devuelve null si desde ahí no sale:
   // el por 4 pide estar muy cerca de la red; el por 3, algo menos; traerla se puede desde casi cualquier sitio.
   function buscarEfecto(p, tipo, ax, c, xRivales) {
     if (tipo === 'por3' && Math.abs(p.z) > 7) return null; // desde detrás de la línea de saque no sale
-    const lado = p.z > 0 ? 1 : -1, { xs, zs } = EFECTOS[tipo], vel = { por4: 26 + 11 * c, por3: 30 + 14 * c, vuelve: 34.5 + 16 * c }[tipo];
+    const lado = p.z > 0 ? 1 : -1, { xs, zs } = EFECTOS[tipo], vel = { por4: 32 + 12 * c, por3: 32 + 14 * c, vuelve: 34.5 + 16 * c }[tipo];
     let mejor = null;
     for (const x0 of xs) {
       const x = tipo === 'por3' ? x0 * Math.sign(ax || -p.x || 1) : x0;
@@ -143,7 +164,7 @@
   class Partido {
     // modo: 'una' persona, dos 'juntos' en la misma pareja o dos en 'contra'. rasgos: por jugador, { mano, vel, pot, error, gasto, cal } (ver #jugador).
     // remotos: quiénes juegan desde otro ordenador (en línea). Su entrada se pone desde fuera, en `todos[n].entrada`.
-    // entreno: null | 'remate' | 'globo' | 'puerta': un rival lanza siempre la misma clase de bola y no se cuentan puntos.
+    // entreno: null | 'remate' | 'bandeja' | 'vibora' | 'globo' | 'dejada' | 'cristal' | 'contrapared' | 'puerta': un rival lanza siempre la misma clase de bola y no se cuentan puntos.
     constructor({ nivel = 'normal', formato = 'rapido', puesto = 'drive', demo = false, modo = 'una', rasgos = [], remotos = [], entreno = null, azar = Math.random, marcador, energias, datos } = {}) {
       Object.assign(this, { nivel, demo, modo, entreno, azar, t: 0, resto: 0, eventos: [], nEv: 0, faltas: 0, golpes: 0 }); // nEv: cuántas cosas han pasado, para que quien mira desde lejos sepa si la bola ha cambiado
       this.mandos = demo ? [] : { una: [0], juntos: [0, 1], contra: [0, 2] }[modo]; this.remotos = remotos; this.rasgos = rasgos;
@@ -186,7 +207,7 @@
     emitir(tipo, datos) { this.nEv++; this.eventos.push({ tipo, ...datos }); }
 
     // ---- Bucle -------------------------------------------------------------------------------
-    // entrada: { x, z } de -1 a 1 vista por cada uno (x > 0 es su derecha y z < 0, hacia la red), corre: true | false y golpe: null | 'plano' | 'dejada' | 'globo'.
+    // entrada: { x, z } de -1 a 1 vista por cada uno (x > 0 es su derecha y z < 0, hacia la red), corre: true | false y golpe: null | 'plano' | 'remate' | 'dejada' | 'globo'.
     // Con dos personas, una lista con la de cada una.
     actualizar(dt, entrada) {
       const lista = [entrada].flat(); this.personas.forEach((j, i) => { j.entrada = lista[i] || QUIETO; });
@@ -202,7 +223,7 @@
         j.desdeGolpe += dt;
         if (j.ausente) continue;
         if (j.humano && !j.entrada.golpe) j.bloqueado = false;
-        if (this.fase === 'colocar') this.#irA(j, j.destino.x, j.destino.z, dt, esFuera(j.x) ? 6.5 : 5);
+        if (this.fase === 'colocar') this.#irA(j, j.destino.x, j.destino.z, dt, esFuera(j.x) ? 6.5 : 4.4);
         else if (j.humano) this.#humano(j, j.entrada, dt);
         else if (this.entreno) this.#ayudante(j, dt);
         else this.#ia(j, dt);
@@ -236,6 +257,7 @@
 
     #ocurre(e) {
       this.nEv++; this.eventos.push(e);
+      if ((e.tipo === 'cristal' || e.tipo === 'malla') && this.arb.botes === 1) this.pared = true; // ha botado y ya viene de la pared
       this.pred = null;
       this.tPlan = { [1]: 0, [-1]: 0 };
       let r = this.fase === 'juego' && this.arb.evento(e);
@@ -272,6 +294,7 @@
         const a = ps[i - 1], b = ps[i];
         if (b.t < this.t || Math.min(a.y, b.y) > CUERPO.alto + 0.1) continue;
         if (a.t > this.t + 0.7) break;
+        if (lejosDe(b, j.x, j.z)) continue;
         const cruce = alPasar(a, b, j.x, j.z);
         if (cruce.d > CUERPO.r + 0.2) continue;
         const s = Math.abs(j.x) > 4.1 && Math.abs(j.x) < C.MX ? -Math.sign(j.x) * Math.sign(cruce.nx || 1) : cruce.s || j.px;
@@ -297,22 +320,23 @@
       this.datos.peloteoMax = Math.max(this.datos.peloteoMax, this.golpes);
       this.faltas = 0;
       this.pausa = cierre ? 2.6 : 1.9;
-      this.emitir('punto', { ...r, motivo: doble ? 'Doble falta' : r.motivo, cierre, golpes: this.golpes, puerta: this.ultimo?.via === 'puerta' && r.gana === this.arb.golpeador });
-      if (cierre === 'partido') { this.fase = 'partido'; this.emitir('final', { gana: r.gana }); }
+      this.emitir('punto', { ...r, motivo: doble ? 'Doble falta' : r.motivo, cierre, golpes: this.golpes, puerta: this.ultimo?.via === 'puerta' && r.gana === this.arb.golpeador, autor: this.ultimo?.n ?? -1 });
+      this.final = { gana: r.gana, autor: this.ultimo?.n ?? -1, cierre }; // autor: quien dio el último golpe, bueno o malo
+      if (cierre === 'partido') { this.fase = 'partido'; this.emitir('final', { gana: r.gana }); } else this.#destinos();
+    }
+
+    // Acabado el punto, los que lleva el ordenador se acercan a su pareja a chocar la pala y se van andando a su sitio para el siguiente.
+    #entrePuntos(j, dt) {
+      const o = this.companero(j), t = this.tFase, d = Math.hypot(o.x - j.x, o.z - j.z), dentro = !esFuera(j.x) && !esFuera(o.x);
+      if (!this.final || t < 0.55 || this.fase === 'partido') { this.#irA(j, j.x, j.z, dt, 0); return; }
+      if (dentro && d < 4.4 && t < 1.45) { const falta = Math.max(0, d - 1.15); this.#irA(j, j.x + ((o.x - j.x) / d) * falta, j.z + ((o.z - j.z) / d) * falta, dt, 2.4); return; }
+      this.#irA(j, j.destino.x, j.destino.z, dt, esFuera(j.x) ? 5 : 2.5);
     }
 
     // ---- Saque -------------------------------------------------------------------------------
     #preparar(yaColocados) {
       if (this.entreno) { this.#prepararEnsayo(yaColocados); return; }
-      const m = this.marcador, s = m.saca, lado = m.ladoSaque;
-      // "Derecha" depende de hacia dónde mira cada uno: +x para el jugador, -x para el rival.
-      const x = s * lado, cuadro = -x;
-      // Saca por turnos uno de la pareja, con el otro ya en la red. Resta siempre el que juega en el lado al que va el saque.
-      const saca = (this.sacador = this.parejas[s][m.turnoSaque]), resta = (this.restador = this.parejas[-s].find((j) => j.px === cuadro));
-      this.cuadro = cuadro;
-      const red = this.companero(saca), otro = this.companero(resta);
-      saca.destino = { x: x * 1.7, z: s * (C.SAQUE + 0.4) }; red.destino = { x: red.px * 2.3, z: s * RED };
-      resta.destino = { x: cuadro * 2.5, z: -s * 8.3 }; otro.destino = { x: otro.px * 2.4, z: -s * 6.9 };
+      const { s, saca, resta, cuadro } = this.#destinos(); Object.assign(this, { sacador: saca, restador: resta, cuadro });
       this.base = { [s]: RED, [-s]: ATRAS }; this.va = { [1]: null, [-1]: null };
       this.fase = 'colocar'; this.tFase = 0; this.carga = 0; this.golpes = 0; this.pred = null;
       for (const j of this.todos) {
@@ -322,22 +346,43 @@
       this.#bolaEnMano();
     }
 
+    // Quién saca y quién resta ahora, y dónde se pone cada uno.
+    #destinos() {
+      const m = this.marcador, s = m.saca, lado = m.ladoSaque;
+      // "Derecha" depende de hacia dónde mira cada uno: +x para el jugador, -x para el rival.
+      const x = s * lado, cuadro = -x;
+      // Saca por turnos uno de la pareja, con el otro ya en la red. Resta siempre el que juega en el lado al que va el saque.
+      const saca = this.parejas[s][m.turnoSaque], resta = this.parejas[-s].find((j) => j.px === cuadro), red = this.companero(saca), otro = this.companero(resta);
+      saca.destino = { x: x * 1.7, z: s * (C.SAQUE + 0.75) }; red.destino = { x: red.px * 2.3, z: s * RED };
+      resta.destino = { x: cuadro * 2.5, z: -s * 8.3 }; otro.destino = { x: otro.px * 2.4, z: -s * 6.9 };
+      return { s, saca, resta, cuadro };
+    }
+
     #listoParaSacar() {
-      this.fase = 'saque'; this.tFase = 0; this.sacador.suelta = null;
+      this.fase = 'saque'; this.tFase = 0; this.sacador.suelta = null; this.nBote = -1;
       this.iaCarga = limitar(0.68 + this.gauss() * 0.1 * this.n.error, 0.3, 1);
       this.emitir('listo', { saca: this.sacador.id, segundo: this.faltas === 1 });
     }
 
     #bolaEnMano() {
       const j = this.sacador;
-      Object.assign(this.bola, { x: j.x + j.id * j.mano * BOLA_MANO[0], y: BOLA_MANO[1], z: j.z + j.id * BOLA_MANO[2], vx: 0, vy: 0, vz: 0, ef: 0, fuera: false });
+      Object.assign(this.bola, { x: j.x + j.id * j.mano * BOLA_MANO[0], y: this.#botando(), z: j.z + j.id * BOLA_MANO[2], vx: 0, vy: 0, vz: 0, ef: 0, fuera: false });
+    }
+
+    // Antes de sacar la bota contra el suelo unas cuantas veces. En cuanto empieza a cargar el saque, vuelve a la mano.
+    #botando() {
+      const alto = BOLA_MANO[1], y = this.bola.y; if (this.fase !== 'saque') return this.fase === 'cargando' ? y + (alto - y) * Math.min(1, C.DT * 16) : alto;
+      const t = this.tFase - 0.35, n = Math.floor(t / 0.8), u = t - n * 0.8, baja = 0.18, sube = 0.27;
+      if (t < 0 || n % 6 > 2 || u > baja + sube) return alto;
+      if (u >= baja && this.nBote !== n) { this.nBote = n; this.emitir('suelo', { x: this.bola.x, y: 0, z: this.bola.z, fuerza: 2.4, saque: true }); }
+      return u < baja ? alto - (alto - C.R) * (0.6 * (u / baja) + 0.4 * (u / baja) ** 2) : C.R + (alto - C.R) * (1 - (1 - (u - baja) / sube) ** 2);
     }
 
     #boteDeSaque() {
-      const caida = 0.24, total = BOTE_SAQUE, t = this.tFase, y0 = BOLA_MANO[1], j = this.sacador, k = Math.min(1, t / total);
+      const caida = 0.25, total = BOTE_SAQUE, t = this.tFase, y0 = this.sueltaY, j = this.sacador, k = Math.min(1, t / total);
       this.bola.x = j.x + j.id * j.mano * (BOLA_MANO[0] + (BOLA_SAQUE[0] - BOLA_MANO[0]) * k); // la deja caer hacia el lado de la pala
       this.bola.z = j.z + j.id * (BOLA_MANO[2] + (BOLA_SAQUE[2] - BOLA_MANO[2]) * k);
-      if (t < caida) this.bola.y = y0 - (y0 - C.R) * (t / caida) ** 2;
+      if (t < caida) { const u = t / caida; this.bola.y = y0 - (y0 - C.R) * (0.64 * u + 0.36 * u * u); } // la empuja hacia abajo, no solo la suelta
       else {
         if (!this.haBotado) { this.haBotado = true; this.emitir('suelo', { x: this.bola.x, y: 0, z: this.bola.z, fuerza: 3, saque: true }); }
         const u = 1 - (t - caida) / (total - caida);
@@ -364,13 +409,13 @@
       Object.assign(b, { vx: v.vx, vy: v.vy, vz: v.vz, ef, fuera: esFuera(b.x) });
       Object.assign(j, { desdeGolpe: 0, clase, plan: null, tipo: null, prep: 0, buffer: 0, bloqueado: true, vueltas: null });
       const fuera = esFuera(b.x);
-      this.pred = null; this.golpes++;
+      j.tras = !!this.pared; this.pared = false; this.pred = null; this.golpes++;
       this.tPlan = { [1]: 0, [-1]: 0 }; this.va = { [1]: null, [-1]: null };
       const dejar = this.azar() < this.parejas[-j.id][1].cal.juicio; // la pareja decide junta si una bola que se va fuera se deja pasar
       for (const o of this.parejas[-j.id]) { o.plan = null; o.ia.espera = o.cal.reaccion * (0.8 + 0.4 * this.azar()) * this.#cansado(o, 0.3); o.ia.dejar = dejar; o.ia.reflejo = this.azar() < (o.humano ? this.n.salva : o.cal.reflejo); }
       Object.assign(this.companero(j), { plan: null, tipo: j.humano || !this.companero(j).humano ? null : this.companero(j).tipo });
-      this.ultimo = { clase, efecto, via };
-      this.emitir('golpe', { quien: j.id, n: j.n, clase, efecto, fuera, via, fuerza: Math.hypot(v.vx, v.vy, v.vz), x: b.x, y: b.y, z: b.z });
+      this.ultimo = { clase, efecto, via, n: j.n }; this.final = null;
+      this.emitir('golpe', { quien: j.id, n: j.n, clase, efecto, fuera, via, pared: j.tras, fuerza: Math.hypot(v.vx, v.vy, v.vz), x: b.x, y: b.y, z: b.z });
     }
 
     // ---- Predicción y colocación -------------------------------------------------------------
@@ -378,16 +423,17 @@
     prediccion() {
       if (this.pred) return this.pred;
       const b = { ...this.bola }, arb = this.arb.copia(), puntos = [];
-      let t = this.t, fin = null, bote = null, salida = null, n = 0;
+      let t = this.t, fin = null, bote = null, salida = null, n = 0, pared = !!this.pared;
       while (!fin && t < this.t + 6) {
         const ev = [];
         paso(b, C.DT, ev); t += C.DT;
         for (const e of ev) {
           if (e.tipo === 'suelo' && !bote) bote = { x: e.x, z: e.z, t };
+          if ((e.tipo === 'cristal' || e.tipo === 'malla') && arb.botes === 1) pared = true;
           if (e.tipo === 'fuera' && !fin) salida ??= { x: e.x, z: e.z, t };
           fin ??= arb.evento(e);
         }
-        if (n++ % 4 === 0) puntos.push({ t, x: b.x, y: b.y, z: b.z, fuera: b.fuera, volea: arb.botes === 0, legal: arb.puedeGolpear(-this.arb.golpeador) });
+        if (n++ % 4 === 0) puntos.push({ t, x: b.x, y: b.y, z: b.z, fuera: b.fuera, volea: arb.botes === 0, pared, legal: arb.puedeGolpear(-this.arb.golpeador) && (this.entreno !== 'cristal' || pared) && (this.entreno !== 'contrapared' || arb.botes === 1) });
       }
       if (arb.botes === 0) salida = null; // sale sin haber botado: es mala, no hay que ir a buscarla
       return (this.pred = { puntos, fin, bote, salida: this.arb.salio ? this.bola : salida, sale: !!fin && fin.gana === -this.arb.golpeador });
@@ -396,29 +442,33 @@
     // Mejor sitio y momento para que `j` golpee la bola que viene. Si la persona va andando y así no llega, lo busca corriendo y lo marca para avisarle.
     #planificar(j) {
       const p = this.#buscarSitio(j, this.#ritmo(j));
+      if (j.humano && pideContra(j) && !(p?.llega && p.alto && (p.volea || p.z * j.id < CONTRA))) { const q = this.#buscarSitio(j, this.#ritmo(j), true); if (q?.llega) return q; } // si le llega alta, bandeja o víbora
+      if (!j.humano && !p?.llega && j.cal.juicio > 0.7) { const q = this.#buscarSitio(j, this.#ritmo(j), true); if (q?.llega) return q; } // se le ha ido por detrás: de espaldas todavía llega
       if (!j.humano || j.corre || p?.llega) return p;
       const q = this.#buscarSitio(j, this.#corriendo(j));
       return q && Object.assign(q, { corriendo: q.llega && !q.fuera });
     }
-    #buscarSitio(j, vel) {
-      const puedeSalir = j.humano || j.cal.sale;
+    // `contra`: para jugarla de contrapared, de espaldas a la red y con la bola entre él y el cristal. Solo si va hacia atrás a por ella.
+    #buscarSitio(j, vel, contra = false) {
+      const puedeSalir = j.humano || j.cal.sale, remata = j.humano && j.tipo === 'remate', detras = remata && remateDe(j) === 'por4', alLado = j.tipo && claseDe(j.tipo, { alto: true }, j) !== 'remate'; // todo lo que no es remate se pega a un lado y sin saltar; el por 4, casi detrás de la cabeza
       let mejor = null;
       for (const q of this.prediccion().puntos) {
         if (!q.legal || q.t < this.t) continue;
         if (q.fuera) { if (puedeSalir) mejor = this.#planFuera(j, q, mejor); continue; }
         if (q.z * j.id < 0.35 || q.y > ALTURA_MAX) continue;
+        if (contra && (q.volea || q.y > ALTO || q.y < 0.3 || q.z * j.id < CONTRA || q.z * j.id > 9.3 || (j.z - q.z) * j.id > (j.plan?.contra ? 0.9 : 0.4))) continue;
         const tq = q.t - this.t, alto = q.y > ALTO;
         for (const lado of [j.mano, -j.mano]) { // 1: la bola a su derecha
-          const x = limitar(q.x - lado * j.id * (alto ? 0.25 : 0.65), -4.6, 4.6);
-          const z = j.id * limitar(q.z * j.id + 0.25, 0.6, 9.6);
+          const x = limitar(q.x - lado * j.id * (!alto ? 0.65 : alLado ? 0.55 : detras ? 0 : 0.25), -4.6, 4.6);
+          const z = j.id * limitar(q.z * j.id + (contra ? -0.3 : alto && detras ? 0.1 : 0.25), 0.6, 9.6);
           if (Math.hypot(q.x - x, q.z - z) > ALCANCE) continue;
           const holgura = tq - Math.max(0, distancia(j, x, z) - 0.25) / vel - 0.06;
-          // Rematar compensa si no se está muy atrás; si no, mejor dejarla botar.
-          const coste = (alto ? (Math.abs(z) < 7.2 ? 0 : 0.35) : Math.abs(q.y - 1) * 0.9) + tq * 0.35 + (lado === j.mano ? 0 : 0.12)
-            - (alto && j.cal.gusto?.remate ? 0.45 : 0) + (q.y < 0.3 ? 1.2 : 0) + (holgura < 0 ? 3 - holgura * 12 : 0);
+          // Rematar compensa si no se está muy atrás; si no, mejor dejarla botar. Si vuelve alta de la pared, se le pega arriba, antes de que caiga.
+          const coste = (alto ? (Math.abs(z) < 7.2 ? 0 : 0.35) : incomoda(q)) + tq * 0.35 + (lado === j.mano ? 0 : 0.12) + (alto ? Math.max(0, q.y - (alLado ? 2.3 : COMODA)) * 0.9 : 0)
+            - (alto && (remata || j.cal.gusto?.remate) ? 0.45 : 0) + (q.y < 0.3 ? 1.2 : 0) + (holgura < 0 ? 3 - holgura * 12 : 0);
           if (mejor && coste >= mejor.coste) continue;
           const total = coste + (this.#estorba(x, z, q.t) ? 0.7 : 0);
-          if (!mejor || total < mejor.coste) mejor = { coste: total, x, z, t: q.t, bola: q, lado, alto, volea: q.volea, llega: holgura >= -0.05 };
+          if (!mejor || total < mejor.coste) mejor = { coste: total, x, z, t: q.t, bola: q, lado, alto, volea: q.volea, pared: q.pared, contra, llega: holgura >= -0.05 };
         }
       }
       return mejor;
@@ -427,7 +477,7 @@
     // Si esperando la bola en (x, z) le daría en el cuerpo antes de poder golpearla, por ejemplo de camino al cristal.
     #estorba(x, z, hasta) {
       const ps = this.prediccion().puntos;
-      for (let i = 1; i < ps.length && ps[i].t < hasta - 0.05; i++) if (ps[i].t > this.t && ps[i].y < CUERPO.alto && alPasar(ps[i - 1], ps[i], x, z).d < CUERPO.r + 0.1) return true;
+      for (let i = 1; i < ps.length && ps[i].t < hasta - 0.05; i++) if (ps[i].t > this.t && ps[i].y < CUERPO.alto && !lejosDe(ps[i], x, z) && alPasar(ps[i - 1], ps[i], x, z).d < CUERPO.r + 0.1) return true;
       return false;
     }
 
@@ -450,8 +500,8 @@
     golpePrevisto(j) {
       const p = j.plan;
       if (!p || !this.#lejano(j, p)) return p;
-      const q = this.prediccion().puntos.find((q) => q.legal && !q.fuera && q.t > this.t && (q.z - j.z) * j.id > -0.2 && Math.hypot(q.x - j.x, q.z - j.z) <= ALCANCE);
-      return q ? { t: q.t, bola: q, x: j.x, z: j.z, alto: q.y > ALTO, volea: q.volea } : p;
+      const q = this.#alPaso(j);
+      return q ? { t: q.t, bola: q, x: j.x, z: j.z, alto: q.y > ALTO, volea: q.volea, pared: q.pared, contra: p.contra, llega: true } : p;
     }
 
     #lejano(j, p) { return j.humano && !p.fuera && Math.hypot(p.x - j.x, p.z - j.z) > this.n.ayuda; }
@@ -508,20 +558,32 @@
       }
       if (!j.tipo || !this.#viene(j)) return null;
       if (j.plan?.fuera || this.bola.fuera) { const v = this.vueltas(j); return v && v[v.elegido]; }
-      const clase = claseDe(j.tipo, j.plan || {});
+      const clase = claseDe(j.tipo, j.plan || {}, j);
       const r = clase === 'remate' ? this.remates(j) : null, e = r?.elegido && r[r.elegido];
       if (e) return { x: e.x, z: e.z, efecto: e.tipo };
-      return { x: j.dir.x * ANCHO_TIRO, z: -j.id * TIROS[clase](j.dir, j.fuerza).z };
+      const z = TIROS[clase](j.dir, j.fuerza * j.r.pot, Math.abs((j.plan?.bola || this.bola).z)).z;
+      return { x: j.dir.x * ANCHO_TIRO, z: -j.id * z, larga: z > 9.8 }; // larga: con esa fuerza se va
     }
     // Si la bola que viene le toca a esa persona, y no a su compañero.
     vieneAlHumano(j = this.yo) { return j.humano && this.#viene(j) && this.va[j.id] === j; }
 
     #viene(j) { return this.fase === 'juego' && this.arb.golpeador === -j.id; }
 
+    // De todo lo que la bola va a pasar a su alcance, sin moverse del sitio, el momento más cómodo: si se le va por detrás y vuelve del cristal, mejor a la vuelta que a ras de suelo.
+    #alPaso(j) {
+      let mejor = null, coste = Infinity;
+      for (const q of this.prediccion().puntos) {
+        if (!q.legal || q.fuera || q.t <= this.t || q.y > ALTURA_MAX) continue; const s = q.t - this.t, u = Math.min(s, 0.2), dz = q.z - j.z - j.vz * u; if (dz * j.id < -0.9 || Math.hypot(q.x - j.x - j.vx * u, dz) > ALCANCE - 0.1) continue;
+        const c = s * 0.6 + (q.y > ALTO ? 0.35 + Math.max(0, q.y - COMODA) : incomoda(q)) + (q.y < 0.35 ? 0.6 : 0) + Math.max(0, dz * j.id) * 0.4;
+        if (c < coste) { coste = c; mejor = q; }
+      }
+      return mejor;
+    }
+
     // ---- Golpes ------------------------------------------------------------------------------
     #aTiro(j) {
       const b = this.bola;
-      return this.#viene(j) && this.#leDejan(j) && this.arb.puedeGolpear(j.id) && b.fuera === esFuera(j.x) && (b.fuera || b.z * j.id > 0.02) && b.y < (b.fuera ? 2.8 : ALTURA_MAX)
+      return this.#viene(j) && this.#leDejan(j) && this.arb.puedeGolpear(j.id) && (this.entreno !== 'cristal' || this.pared) && (this.entreno !== 'contrapared' || this.arb.botes === 1) && b.fuera === esFuera(j.x) && (b.fuera || b.z * j.id > 0.02) && b.y < (b.fuera ? 2.8 : ALTURA_MAX)
         && Math.hypot(b.x - j.x, b.z - j.z) <= ALCANCE;
     }
 
@@ -530,34 +592,45 @@
       if (this.espejo || !this.#aTiro(j)) return false;
       const b = this.bola, p = j.plan;
       const seVa = (b.x - j.x) * (b.vx - j.vx) + (b.z - j.z) * (b.vz - j.vz) > 0;
-      const pasa = p && (this.#lejano(j, p) || p.t - this.t < 0.25) && b.vz * j.id > 0 && (b.z - j.z) * j.id > -0.2; // ya la tiene al lado: no deja que se le vaya detrás
+      if (this.#muyAlta(j, tipo) || (p?.contra && this.arb.botes === 0)) return false; // la contrapared, siempre después del bote
+      if (p && !p.contra && !b.fuera && this.#lejano(j, p) && this.#alPaso(j)?.t > this.t + C.DT * 6) return false; // aún le va a quedar mejor
+      const pasa = p && !p.contra && (this.#lejano(j, p) || p.t - this.t < 0.25) && b.vz * j.id > 0 && (b.z - j.z) * j.id > -0.2; // ya la tiene al lado: no deja que se le vaya detrás
       // Fuera, esperarla más allá solo quita ángulo para meterla por la puerta: si ya la tiene cómoda, le pega.
       const yaFuera = p && b.fuera && b.y < ALTO && (p.bola.z - b.z) * j.id < -0.6 && (seVa || Math.hypot(b.x - j.x, b.z - j.z) < 1.05);
-      if (p && p.llega && !(p.corriendo && !j.corre) && !pasa && !yaFuera && p.t > this.t + C.DT * 2 && !(seVa && Math.hypot(b.x - j.x, b.z - j.z) > ALCANCE - 0.2)) return false;
+      if (p && p.llega && !(p.corriendo && !j.corre) && !pasa && !yaFuera && p.t > this.t + C.DT * 2 && !(seVa && !p.contra && Math.hypot(b.x - j.x, b.z - j.z) > ALCANCE - 0.2)) return false;
       this.#golpear(j, tipo, apunta);
       return true;
+    }
+
+    // La bola todavía baja por encima de la cabeza y en un momento la tendrá igual de cerca y a su altura: la espera en vez de saltar a por ella.
+    #muyAlta(j, tipo) {
+      const b = this.bola, dt = (b.y - (claseDe(tipo, { alto: true }, j) === 'remate' ? COMODA : COMODA - 0.2)) / -b.vy;
+      if (b.fuera || b.vy > -1 || dt < 0 || dt > 0.15) return false;
+      const x = b.x + b.vx * dt, z = b.z + b.vz * dt;
+      return Math.abs(x) < C.MX - 0.1 && z * j.id > 0.1 && z * j.id < C.MZ - 0.1 && Math.hypot(x - j.x - j.vx * dt, z - j.z - j.vz * dt) < ALCANCE - 0.1;
     }
 
     // `encima`: la bola le venía al cuerpo y solo puede quitársela como pueda.
     #golpear(j, tipo, a, encima = false) {
       const b = this.bola, listo = encima ? 0 : limitar(j.prep / CARGA_MAX, 0, 1), alto = b.y > ALTO;
       const lejos = limitar((Math.hypot(b.x - j.x, b.z - j.z) - 0.8) / 0.45, 0, 1);
-      const c = j.r.pot * (j.humano ? j.fuerza : (a.fuerza ?? 0.6) * j.cal.potencia * this.#cansado(j, -FLOJO));
-      const clase = claseDe(tipo, { alto, volea: this.arb.botes === 0, fuera: b.fuera });
-      const especial = clase === 'remate' ? this.#efecto(j, a, c) : null;
-      const tiro = TIROS[clase](a, c);
+      let c = j.r.pot * (j.humano ? j.fuerza : (a.fuerza ?? 0.6) * j.cal.potencia * this.#cansado(j, -FLOJO));
+      const llega = { alto, volea: this.arb.botes === 0, fuera: b.fuera, contra: !!j.plan?.contra && this.arb.botes === 1 && !b.fuera };
+      let clase = claseDe(tipo, llega, j); const cr = j.humano ? j.r.pot * (REMATE + (1 - REMATE) * j.fuerza) : c, especial = clase === 'remate' ? this.#efecto(j, a, cr) : null;
+      if (especial) c = cr; else if (clase === 'remate') clase = c >= VIBORA ? 'vibora' : 'bandeja'; // desde ahí no sale
+      const tiro = clase === 'globo' && !j.humano ? { z: 8.4, t: 1.5 + 0.4 * c + (this.azar() < 0.35 ? 0.45 * this.azar() : 0), margen: 1.4, ef: 0 } : TIROS[clase](a, c, Math.abs(b.z)); // el ordenador mide sus globos; algunos los sube más
       j.pegada = c; this.#gastar(j, 0.05 + 0.3 * c);
       // Fallan más: los golpes sin preparar, muy fuertes, en carrera o estirado, las bolas muy bajas y los peloteos largos.
       const carrera = Math.min(1, Math.hypot(j.vx, j.vz) / A_TOPE);
       const sigma = ((j.humano ? ERROR_JUGADOR : ERROR_JUGADOR * 0.6 + 0.5 * j.cal.error)
-        + 0.5 * lejos + 0.3 * (1 - listo) + (encima ? 0.35 : 0) + (tiro.vel > 20 && !especial ? ERROR_FUERZA * c : 0) + 0.45 * carrera + (b.y < 0.35 ? 0.25 : 0))
+        + 0.5 * lejos + 0.3 * (1 - listo) + (encima ? 0.35 : 0) + (tiro.vel > 20 && !especial ? ERROR_FUERZA * c : 0) + 0.45 * carrera + (b.y < 0.35 ? 0.25 : 0) + (clase === 'contrapared' ? 0.3 : clase === 'globo' && j.humano ? 0.2 * c : 0))
         * (1 + PELOTEO * Math.max(0, this.golpes - 8)) * j.r.error * this.#cansado(j, TORPE);
       this.arb.golpe(j.id);
-      // La pareja sube y baja junta: arriba tras un globo o si ya estaba en la red; si no, defiende atrás.
+      // La pareja sube y baja junta: arriba tras un globo, una bandeja o una víbora, o si ya estaba en la red; si no, defiende atrás.
       const rivalesAtras = this.parejas[-j.id].every((r) => Math.abs(r.z) > 5.5);
-      this.base[j.id] = j.cal.gusto?.red || clase === 'globo' || (Math.abs(j.z) < 5 && !b.fuera) || (rivalesAtras && this.azar() < 0.3) ? RED : ATRAS;
+      this.base[j.id] = j.cal.gusto?.red || ['globo', 'bandeja', 'vibora'].includes(clase) || (Math.abs(j.z) < 5 && !b.fuera) || (rivalesAtras && this.azar() < 0.3) ? RED : ATRAS;
       if (especial) {
-        const s = sigma * RIESGO, obj = { x: especial.x + this.gauss() * s, z: especial.z + this.gauss() * s };
+        const s = sigma * (j.humano ? RIESGO : RIESGO_IA), obj = { x: especial.x + this.gauss() * s, z: especial.z + this.gauss() * s };
         const v = resolverTiro(b, obj, { t: especial.t, margen: -9, ef: EFECTO_BOLA });
         v.vy += this.gauss() * s * 0.3;
         this.#soltar(j, v, EFECTO_BOLA, clase, especial.tipo);
@@ -571,6 +644,11 @@
         this.#soltar(j, v, 0, clase, null, 'puerta');
         return;
       }
+      if (clase === 'contrapared') {
+        const v = contraPared(b, { x: limitar(a.x * 3 + this.gauss() * sigma, -4.6, 4.6), z: -j.id * (tiro.z + this.gauss() * sigma * 1.3) }, tiro.t);
+        if (v) { v.vy += this.gauss() * sigma * 0.25; this.#soltar(j, v, 0, clase); return; }
+        clase = 'globo'; Object.assign(tiro, { z: 7.6, t: 1.6, margen: 1.2 }); // demasiado baja o pegada al cristal: la levanta como puede
+      }
       const obj = {
         x: limitar(a.x * ANCHO_TIRO + this.gauss() * sigma, -5.4, 5.4),
         z: -j.id * Math.max(1.2, tiro.z - (a.corto || 0) + this.gauss() * sigma * 1.1),
@@ -581,26 +659,52 @@
       this.#soltar(j, v, tiro.ef, clase, null, b.fuera ? 'encima' : null);
     }
 
-    // Remate con efecto que va a dar `j`, o null si toca uno normal. La IA prueba el que más daño hace.
+    // Remate con efecto que va a dar `j`, o null si toca uno normal. La IA prueba primero el que ha pensado y, si desde ahí no sale, los demás.
     #efecto(j, a, c) {
       const b = this.bola, rival = this.parejas[-j.id].map((r) => r.x);
-      if (j.humano) { const t = efectoDe(a); return t && buscarEfecto(b, t, a.x, c, rival); }
-      if (!a.efecto) return null;
-      // El por 3 no lo pega a tope, para que dé tiempo a salir a buscarlo.
-      return buscarEfecto(b, 'por4', 0, c * 0.7, rival) || buscarEfecto(b, 'por3', a.x, c * 0.75, rival) || buscarEfecto(b, 'vuelve', 0, c, rival);
+      if (j.humano) { // si con esa fuerza no sale pero con toda sí, le pega con toda
+        const todo = j.r.pot * this.#cansado(j, -FLOJO), t = efectoDe(a) || j.remates?.auto;
+        for (const k of t ? [t] : RUMBOS) { const e = buscarEfecto(b, k, a.x, c, rival) || buscarEfecto(b, k, a.x, todo, rival); if (e) return e; }
+        return null;
+      }
+      for (const t of a.efecto || []) { const e = buscarEfecto(b, t, t === 'por3' ? a.x : 0, c * SUAVE[t], rival); if (e) return e; }
+      return null;
     }
 
-    // Para las ayudas en pantalla: qué remates le salen al humano con la bola que viene y cuál tiene elegido.
+    // Para las ayudas en pantalla: con la bola alta, si lo que prepara es bandeja, víbora o un remate.
+    porAlto(j = this.yo) {
+      const p = j.plan; if (!j.humano || !this.#viene(j) || !p?.alto || !p.llega || (this.va[j.id] !== j && !j.tipo) || (j.tipo && !['plano', 'remate'].includes(j.tipo)) || this.prediccion().sale) return null;
+      return { bandeja: true, vibora: true, elegido: j.tipo ? claseDe(j.tipo, p, j) : null };
+    }
+
+    // Lo mismo con el remate: qué remates le salen al humano con la bola que viene y cuál tiene elegido.
     remates(j = this.yo) {
       const p = j.plan;
       if (!j.humano || !this.#viene(j) || (this.va[j.id] !== j && !j.tipo) || !p || !p.alto || !p.llega || this.prediccion().sale) return null;
       const q = p.bola, lado = Math.sign(j.dir.x), clave = [q.x, q.y, q.z].map((v) => Math.round(v * 4)).join() + lado;
       // La búsqueda cuesta unos milisegundos: se hace un remate por fotograma.
-      if (j.remates?.clave !== clave) j.remates = { clave, faltan: ['vuelve', 'por3', 'por4'], por4: null, por3: null, vuelve: null };
+      // Al cambiar la bola se empieza por el que está eligiendo, y de los otros vale lo que se sabía: si no, el gesto y las ayudas irían y vendrían.
+      if (j.remates?.clave !== clave) {
+        const de = this.golpes, antes = j.remates?.de === de ? j.remates : {}, quiere = efectoDe(j.dir), { por4, por3, vuelve, auto } = antes; // sin calcular todavía: undefined; null: no sale
+        j.remates = { clave, de, por4, por3, vuelve, auto, en: antes.en, faltan: ['vuelve', 'por3', 'por4'].sort((a, b) => (a === quiere) - (b === quiere)) };
+      }
       const t = j.remates.en !== this.t && j.remates.faltan.pop();
       if (t) { j.remates[t] = buscarEfecto(q, t, lado, 1, this.parejas[-j.id].map((r) => r.x)); j.remates.en = this.t; }
-      return { ...j.remates, elegido: efectoDe(j.dir), sitio: p };
+      if (!j.remates[j.remates.auto]) j.remates.auto = RUMBOS.find((k) => j.remates[k]); // sin apuntar: elegido uno, no se cambia mientras salga
+      return { ...j.remates, elegido: !j.tipo ? efectoDe(j.dir) : claseDe(j.tipo, p, j) === 'remate' ? remateDe(j) : null, sitio: p };
     }
+
+    // Qué remate con efecto está preparando `j`, para que se le note desde que arma el brazo. Null si es uno normal o no remata.
+    intencion(j) {
+      const p = j.plan; if (!j.tipo || !p?.alto || claseDe(j.tipo, p, j) !== 'remate') return null;
+      if (j.humano) { const r = this.remates(j), t = remateDe(j); return t && r?.[t] ? t : null; }
+      const a = j.ia.golpe; if (!a?.efecto) return null;
+      a.faltan ??= [...a.efecto]; // en el mismo orden en que lo intenta al pegar, y uno por fotograma
+      if (!a.sale && a.faltan.length) { const t = a.faltan.shift(); if (buscarEfecto(p.bola, t, t === 'por3' ? a.x : 0, j.fuerza * SUAVE[t], this.parejas[-j.id].map((r) => r.x))) a.sale = t; else if (!a.faltan.length) a.sale = null; }
+      return a.sale || null;
+    }
+    // Qué golpe va a dar `j`, para que el cuerpo lo prepare.
+    prepara(j, plan) { return claseDe(j.tipo, plan, j); }
 
     // Lo mismo con una bola que hay que devolver desde fuera: dónde bota y por dónde entra por cada camino, y cuál tiene elegido.
     vueltas(j = this.yo) {
@@ -612,7 +716,7 @@
       const q = p.bola, tipo = j.tipo === 'globo' ? 'globo' : 'fuera', a = j.dir, f = Math.round(j.fuerza * 4) / 4;
       const clave = [...[q.x, q.y, q.z, a.x, a.z].map((v) => Math.round(v * 4)), f, tipo].join();
       if (j.vueltas?.clave !== clave) {
-        const d = TIROS[tipo](a, f), x = a.x * ANCHO_TIRO, z = -j.id * d.z;
+        const d = TIROS[tipo](a, f, Math.abs(q.z)), x = a.x * ANCHO_TIRO, z = -j.id * d.z;
         const v = resolverTiro(q, { x, z }, { t: d.t ?? Math.hypot(x - q.x, z - q.z) / d.vel, margen: d.margen, encima: true });
         j.vueltas = { clave, encima: { x, z, cruce: v.lat, lado: Math.sign(q.x) }, puerta: porLaPuerta(q, j.id, a.x, f) };
         if (j.vueltas.puerta) j.vueltas.puerta.lado = Math.sign(q.x);
@@ -644,8 +748,10 @@
       else if (!j.tipo || !this.vieneAlHumano(j) || this.prediccion().sale) j.buffer -= dt; // con una bola buena suya en camino, no caduca
       j.pulsa = pulsa;
       if (j.buffer <= 0) { j.tipo = null; j.prep = 0; j.fuerza = 0; }
+      const pide = pideContra(j) ? 'contra' : j.tipo === 'remate' ? 'remate' : ''; if (pide !== (j.pedia || '')) { j.pedia = pide; this.tPlan[j.id] = 0; } // va a otro sitio: se vuelve a pensar ya
 
-      const viene = this.#viene(j), mia = viene && this.#repartir(j.id) === j, plan = viene ? j.plan : null;
+      const viene = this.#viene(j); if (!viene) j.remates = null;
+      const mia = viene && this.#repartir(j.id) === j, plan = viene ? j.plan : null;
       j.vuelve = esFuera(j.x) || (j.vuelve && largo < 0.1 && Math.abs(j.x) > 3.2); // está fuera, o entrando todavía
       const ritmo = this.#ritmo(j); let vx = dir.x * ritmo, vz = dir.z * j.id * ritmo;
       if (j.tipo && viene) {
@@ -677,18 +783,19 @@
     // Para el espejo de quien juega lejos: mueve a su jugador como lo hará el partido de verdad, sin decidir nada más.
     moverPersona(j, e, dt) { if (!e.golpe) j.bloqueado = false; this.#humano(j, e, dt); }
 
-    #botar(dir) { this.fase = 'bota'; this.tFase = 0; this.haBotado = false; this.apunta = dir; }
+    #botar(dir) { this.fase = 'bota'; this.tFase = 0; this.haBotado = false; this.apunta = dir; this.sueltaY = this.bola.y; }
 
     // ---- Entrenamiento -----------------------------------------------------------------------
     // Un rival lanza la bola que toca practicar. Al otro, y al compañero, se les quita de la pista salvo que hagan falta de obstáculo.
     #prepararEnsayo(yaColocados) {
       const [yo, socio, lanza, otro] = this.todos, a = this.azar, tipo = this.entreno, s = a() < 0.5 ? -1 : 1;
-      this.sacador = lanza; this.restador = yo; this.cuadro = -1; this.sobre = 0; this.lado = s;
-      socio.ausente = true; otro.ausente = tipo !== 'globo';
-      yo.destino = { remate: { x: 0.8 * yo.px, z: 4.4 }, globo: { x: 2.2 * yo.px, z: 7.3 }, puerta: { x: 2.6 * s, z: 3 } }[tipo];
-      lanza.destino = { remate: { x: 1.5 * s, z: -7.6 }, globo: { x: -1.9, z: -RED }, puerta: { x: -1.2 * s, z: -2.7 } }[tipo];
-      otro.destino = { x: 1.9, z: -RED }; socio.destino = { x: socio.x, z: socio.z };
-      Object.assign(this, { base: { [1]: ATRAS, [-1]: ATRAS }, va: { [1]: null, [-1]: null }, fase: 'colocar', tFase: 0, carga: 0, golpes: 0, pred: null });
+      this.sacador = lanza; this.restador = yo; this.cuadro = -1; this.sobre = 0; this.lado = s; this.pared = false;
+      socio.ausente = true; otro.ausente = !['globo', 'cristal', 'contrapared', 'dejada'].includes(tipo);
+      const arriba = { x: 0.8 * yo.px, z: 4.8 }, atras = { x: 1.5 * s, z: -7.6 };
+      yo.destino = { remate: { x: 0.8 * yo.px, z: 4.4 }, bandeja: arriba, vibora: arriba, globo: { x: 2.2 * yo.px, z: 7.3 }, dejada: { x: 1.4 * yo.px, z: 5.4 }, cristal: { x: 2.2 * yo.px, z: 6.6 }, contrapared: { x: 1.2 * yo.px, z: 5.2 }, puerta: { x: 2.6 * s, z: 3 } }[tipo];
+      lanza.destino = { globo: { x: -1.9, z: -RED }, cristal: { x: -1.9, z: -RED }, contrapared: { x: -1.9, z: -RED }, dejada: { x: -2.2, z: -7.6 }, puerta: { x: -1.2 * s, z: -2.7 } }[tipo] || atras;
+      otro.destino = tipo === 'dejada' ? { x: 2.2, z: -7.4 } : { x: 1.9, z: -RED }; socio.destino = { x: socio.x, z: socio.z };
+      Object.assign(this, { base: { [1]: ATRAS, [-1]: ATRAS }, va: { [1]: null, [-1]: null }, fase: 'colocar', tFase: 0, carga: 0, golpes: 0, pred: null, final: null });
       for (const j of this.todos) {
         Object.assign(j, { plan: null, tipo: null, prep: 0, fuerza: 0, buffer: 0, bloqueado: true, vueltas: null });
         if (yaColocados && !j.ausente) Object.assign(j, { x: j.destino.x, z: j.destino.z, vx: 0, vz: 0 });
@@ -699,13 +806,20 @@
     // Decide el lanzamiento: desde dónde le pega, con qué golpe y a dónde.
     #cargarLanzamiento() {
       const a = this.azar, j = this.sacador, tipo = this.entreno, s = this.lado, m = j.id * j.mano;
-      const p = { x: j.x + m * (tipo === 'puerta' ? 0.25 : 0.62), y: { remate: 0.95, globo: 1.25, puerta: 2.55 }[tipo], z: j.z + j.id * 0.4 };
+      const p = { x: j.x + m * (tipo === 'puerta' ? 0.25 : 0.62), y: { globo: 1.25, cristal: 1.25, contrapared: 1.25, puerta: 2.55 }[tipo] || 0.95, z: j.z + j.id * 0.4 };
       let tiro = null;
       if (tipo === 'remate') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.4, z: 5 + 1.4 * a() }, { t: 1.55 + 0.15 * a(), margen: 1.4, ef: 0 }) };
+      if (tipo === 'bandeja' || tipo === 'vibora') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.4, z: 5.8 + 1.2 * a() }, { t: 1.55 + 0.15 * a(), margen: 1.4, ef: 0 }) };
+      if (tipo === 'dejada') tiro = { clase: 'plano', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2, z: 3.2 + 1 * a() }, { t: 1.1 + 0.15 * a(), margen: 0.4, ef: 0 }) };
+      // Honda y rápida, para que tras el bote dé en el cristal del fondo y vuelva.
+      if (tipo === 'cristal') tiro = { clase: 'volea', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.6, z: 7 + 0.9 * a() }, { t: 0.78 + 0.12 * a(), margen: 0.3, ef: 0 }) };
+      // Por encima de quien espera, para que tenga que ir de espaldas a por ella.
+      if (tipo === 'contrapared') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: 1.2 * this.yo.px + (a() * 2 - 1) * 1.2, z: 6.3 + 0.7 * a() }, { t: 1.35 + 0.15 * a(), margen: 1.2, ef: 0 }) };
       if (tipo === 'globo') tiro = { clase: 'volea', ef: -0.2, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.8, z: 5.6 + 1.6 * a() }, { t: 0.95 + 0.2 * a(), margen: 0.3, ef: -0.2 }) };
       // Para salir por la puerta, un remate por 3 flojito: el más flojo que se vaya fuera.
       for (const c of tipo === 'puerta' ? [0, 0.15, 0.3, 0.5] : []) { const e = !tiro && buscarEfecto(p, 'por3', s, c, []); if (e) tiro = { clase: 'remate', efecto: 'por3', ef: EFECTO_BOLA, v: resolverTiro(p, e, { t: e.t, margen: -9, ef: EFECTO_BOLA }) }; }
       this.tiro = { ...tiro, p }; this.fase = 'lanza'; this.tFase = 0;
+      j.ia.golpe = tiro.efecto ? { efecto: [tiro.efecto], faltan: [], sale: tiro.efecto } : null;
       Object.assign(j, { tipo: tiro.clase === 'globo' ? 'globo' : 'plano', fuerza: 0.6, plan: { x: j.x, z: j.z, t: this.t + LANZA, bola: { ...p, t: this.t + LANZA }, alto: p.y > ALTO, volea: true, llega: true } });
       this.emitir('listo', { saca: j.id, ensayo: true });
     }
@@ -724,18 +838,26 @@
     // Tras cada golpe de la persona, si ya se sabe que ha salido bien no hace falta esperar a que acabe el punto.
     #valorar(e) {
       if (this.arb.golpeador !== 1 || e.tipo !== 'suelo' || e.lado !== -1) return;
-      const { clase, via } = this.ultimo, hondo = Math.abs(e.z);
+      const { clase, via } = this.ultimo, hondo = Math.abs(e.z), bota = `Bota a ${hondo.toFixed(1).replace('.', ',')} m de la red`;
       if (this.entreno === 'puerta') this.#apuntar(!!via, via === 'puerta' ? '¡Por la puerta!' : via ? '¡Dentro!' : 'Buena, pero sin salir', via ? 'Devuelta desde fuera' : 'Déjala salir y ve a por ella');
       else if (this.entreno === 'globo') {
         if (clase !== 'globo') this.#apuntar(false, 'Eso no es un globo', 'Prepáralo con el botón de globo');
         else if (this.sobre < 2.7) this.#apuntar(false, 'Muy bajo', 'Te lo rematan desde la red');
-        else this.#apuntar(hondo > 6.4, hondo > 6.4 ? '¡Buen globo!' : 'Corto', `Bota a ${hondo.toFixed(1).replace('.', ',')} m de la red`);
-      }
+        else this.#apuntar(hondo > 6.4, hondo > 6.4 ? '¡Buen globo!' : 'Corto', bota);
+      } else if (this.entreno === 'bandeja' || this.entreno === 'vibora') {
+        const es = this.entreno, nombre = { bandeja: 'una bandeja', vibora: 'una víbora', remate: 'un remate' }[clase], hasta = es === 'bandeja' ? 6 : 5.5;
+        if (clase !== es) this.#apuntar(false, nombre ? `Eso es ${nombre}` : 'Ha bajado demasiado', !nombre ? 'Ponte debajo antes de que baje' : es === 'bandeja' ? clase === 'vibora' ? 'Suelta antes: basta un toque' : 'Sin apuntar, y basta un toque' : clase === 'bandeja' ? 'Mantén un poco más' : 'Sin apuntar arriba, abajo ni a un lado');
+        else this.#apuntar(hondo > hasta, hondo <= hasta ? 'Corta' : es === 'bandeja' ? '¡Buena bandeja!' : '¡Buena víbora!', bota);
+      } else if (this.entreno === 'dejada') {
+        if (clase !== 'dejada') this.#apuntar(false, 'Eso no es una dejada', 'Prepárala con el botón de dejada');
+        else this.#apuntar(hondo < 3, hondo < 3 ? '¡Muerta en la red!' : 'Larga', bota);
+      } else if (this.entreno === 'contrapared') this.#apuntar(clase === 'contrapared', clase === 'contrapared' ? '¡Contrapared!' : 'Buena, pero de cara', clase === 'contrapared' ? bota : 'Déjala botar, ve hacia atrás y pégale sin soltar abajo');
+      else if (this.entreno === 'cristal') this.#apuntar(hondo > 4.5, hondo > 4.5 ? '¡Buena salida!' : 'Corta', hondo > 4.5 ? (clase === 'globo' ? 'Globo al fondo' : bota) : 'Más honda, o te la volean desde la red');
     }
     // El punto ha acabado: en el remate vale que la bola se vaya por encima o vuelva a su campo.
     #suspender(r) {
       const mio = this.arb.golpeador === 1, gano = r.gana === 1;
-      if (!mio) this.#apuntar(false, 'Se te ha escapado', this.entreno === 'puerta' ? 'Prepara el golpe y corre solo a buscarla' : 'Prepara el golpe antes');
+      if (!mio) this.#apuntar(false, r.motivo === 'Bola al cuerpo' ? 'Te ha dado' : 'Se te ha escapado', { puerta: 'Prepara el golpe y corre solo a buscarla', cristal: 'Hazte a un lado y prepara el golpe: le pega a la vuelta', contrapared: 'Corre hacia atrás a por ella y pégale sin soltar abajo' }[this.entreno] || (this.yo.tipo ? 'Acércate más a donde cae' : 'Prepara el golpe antes'));
       else if (this.entreno === 'remate' && gano) { const sale = this.ultimo.clase === 'remate' && r.efecto; this.#apuntar(!!sale, sale ? null : 'Buena, pero no sale', sale ? r.motivo : 'Apunta arriba, a un lado o abajo al rematar', sale); }
       else this.#apuntar(false, 'Fallo', r.motivo);
     }
@@ -750,15 +872,16 @@
     #ia(j, dt) {
       if (this.sacador === j && ['saque', 'cargando', 'bota'].includes(this.fase)) {
         this.#empujar(j, 0, 0, dt);
-        if (this.fase === 'saque' && this.tFase > 1) { this.carga = this.iaCarga; this.#botar({ x: this.azar() * 2 - 1, z: 0 }); }
+        if (this.fase === 'saque' && this.tFase > 1.1) { this.carga = this.iaCarga; this.#botar({ x: this.azar() * 2 - 1, z: 0 }); }
         return;
       }
-      if (this.fase !== 'juego') { this.#irA(j, j.x, j.z, dt, 0); return; }
+      if (this.fase !== 'juego') { this.#entrePuntos(j, dt); return; }
 
       const viene = this.#viene(j);
       if (viene) j.ia.espera -= dt;
       if (viene && this.#repartir(j.id) === j) {
-        if (j.ia.espera > 0) { this.#empujar(j, j.vx * 0.9, j.vz * 0.9, dt); return; }
+        // La que se va a ir fuera se ve venir: quien sale a buscarla arranca antes.
+        if (j.ia.espera > (j.plan?.fuera ? j.cal.reaccion * 0.6 : 0)) { this.#empujar(j, j.vx * 0.9, j.vz * 0.9, dt); return; }
         const plan = j.plan, pred = this.prediccion(), p = this.#peligro(j);
         // Antes de que le toque golpear, se quita de en medio: la bola que se va fuera, o la que pasa hacia el cristal.
         if (!plan || (pred.sale && this.arb.botes === 0 && j.ia.dejar)) { if (p) this.#esquivar(j, p, dt); else this.#empujar(j, 0, 0, dt); return; }
@@ -798,10 +921,24 @@
       const azar = this.azar, x = azar() * 1.9 - 0.95;
       if (plan.fuera) return null;
       if (g.globo && azar() < (plan.alto ? g.globo * 0.6 : g.globo)) return { tipo: 'globo', x: x * 0.8, z: 0, corto: azar() < j.cal.corto ? 1 + 2 * azar() : 0 };
-      if (g.remate && plan.alto) return { tipo: 'plano', x, z: azar() * 1.6 - 0.8, efecto: azar() < j.cal.efecto, fuerza: 0.85 + 0.15 * azar() };
+      if (g.remate && plan.alto) return { tipo: 'plano', x, z: azar() * 1.6 - 0.8, efecto: this.#pensarEfecto(j), fuerza: 0.85 + 0.15 * azar() };
       if (g.remate && azar() < g.remate) return { tipo: 'plano', x, z: -0.3, fuerza: 0.85 + 0.15 * azar() };
       if (g.dejada && !plan.alto && enRed < 2 && azar() < g.dejada) return { tipo: 'dejada', x, z: 0 };
       return null;
+    }
+
+    // Qué remate con efecto intenta y, si no le sale, por cuál sigue. Null si va a rematar normal.
+    #pensarEfecto(j) {
+      if (this.azar() >= j.cal.efecto) return null;
+      const u = this.azar(); return u < 0.65 ? ['por3', 'por4'] : u < 0.9 ? ['por4', 'por3'] : ['vuelve', 'por3'];
+    }
+
+    // Una bola alta: remate, víbora o bandeja. La víbora pide fuerza y estar metido en la pista; quien no la tiene, bandeja.
+    #porArriba(j, plan, x) {
+      const azar = this.azar, d = Math.abs(plan.z), pide = (f) => f / (j.cal.potencia * this.#cansado(j, -FLOJO));
+      if (azar() < remata(d, plan.bola.y)) return { tipo: 'plano', x, z: azar() * 1.6 - 0.8, efecto: this.#pensarEfecto(j), fuerza: 0.7 + 0.3 * azar() };
+      const vibora = azar() < (d < 5.2 ? 0.55 : 0.3) && pide(0.52) <= 1;
+      return { tipo: 'corte', x, z: azar() * 1.2 - 0.4, fuerza: vibora ? limitar(pide(0.52 + 0.3 * azar()), 0, 1) : pide(0.2 + 0.25 * azar()) };
     }
 
     // Elige golpe como en dobles: globo si los rivales están en la red, al hueco si están atrás y a los pies o al medio si no hay otra.
@@ -811,10 +948,12 @@
         .reduce((a, b) => (b.d > a.d ? b : a)).x;
       const g = n.gusto, manda = g && this.#aSuEstilo(j, plan, g, cerca, enRed); if (manda) return manda;
       const x = azar() < n.colocacion ? hueco(cerca ? 7 : 6.5) : azar() * 1.6 - 0.8, corto = azar() < n.corto ? 1.5 + 2.5 * azar() : 0, u = azar();
+      if (plan.contra) return { tipo: 'plano', x: azar() * 1.6 - 0.8, z: 1, contra: true, fuerza: 0.2 + 0.4 * azar() };
       if (plan.fuera) return { tipo: u < 0.2 ? 'globo' : 'plano', x, z: azar() < n.colocacion ? 1 : -1 }; // los buenos buscan más la puerta; los demás la echan por encima
-      if (plan.alto) return { tipo: Math.abs(plan.z) < 6.2 ? 'plano' : 'corte', x, z: azar() * 1.6 - 0.8, efecto: azar() < n.efecto, fuerza: 0.55 + 0.45 * azar() };
+      if (plan.alto) return this.#porArriba(j, plan, x);
+      if (!enRed && plan.bola.y > 0.45 && azar() < n.dejada * (cerca ? 1 : 0.35)) return { tipo: 'dejada', x, z: 0 }; // los dos atrás: se la deja muerta en la red
       if (enRed === 2) return u < (cerca ? 0.25 : 0.55) ? { tipo: 'globo', x: azar() * 1.4 - 0.7, z: 0, corto } : u < 0.68 ? { tipo: 'plano', x, z: 0.4, fuerza: 0.1 + 0.2 * azar() } : { tipo: u < 0.85 ? 'plano' : 'corte', x, z: 0, fuerza: 0.9 }; // a los pies, suave, o fuerte entre los dos
-      if (cerca) return !enRed && u < 0.2 * n.colocacion + 0.04 ? { tipo: 'corte', x, z: 0.85 } : { tipo: 'plano', x, z: -0.3 + azar() * 0.5, fuerza: plan.bola.y > 1 ? 0.6 + 0.4 * azar() : 0.25 }; // la volea alta se pega; la baja se coloca
+      if (cerca) return { tipo: 'plano', x, z: -0.3 + azar() * 0.5, fuerza: plan.bola.y > 1 ? 0.6 + 0.4 * azar() : 0.25 }; // la volea alta se pega; la baja se coloca
       if (u > 0.7) return { tipo: 'globo', x: azar() * 1.4 - 0.7, z: 0, corto };
       return { tipo: u > 0.48 ? 'corte' : 'plano', x, z: u > 0.48 ? -0.7 : -0.4 + azar() * 0.7, fuerza: 0.35 + 0.65 * azar() };
     }

@@ -134,6 +134,7 @@
       return g;
     }
 
+    let semillas = 0;
     // `mano` -1: zurdo. Es el mismo cuerpo visto en un espejo, con el dorsal y el escudo del derecho.
     function crear(c, ropa, mano = 1) {
       const g = new THREE.Group(), geo = geometria(c), inv = inversas(c.medidas);
@@ -148,114 +149,267 @@
         if (m.pala !== r.pala) { if (m.raqueta) { g.remove(m.raqueta); m.raqueta.traverse((o) => { o.geometry?.dispose(); for (const q of [o.material].flat()) { q?.map?.dispose(); q?.dispose(); } }); } m.pala = r.pala; m.raqueta = crearPala(r.pala); g.add(m.raqueta); }
       };
       const quitar = () => { g.removeFromParent(); geo.dispose(); figura.material.dispose(); figura.skeleton.dispose(); };
-      const m = { g, huesos, vestir, quitar, hombro: c.medidas.hombro, fase: 0, amp: 0, incl: V(), desv: V(), bajo: 0, salto: 0, alto: 0, brinco: 9, dolor: 9, bolazo: V(), rumbo: 0, perfil: 0, mira: V(0, 0, -1), latigo: V(), palma: V(0, 0, 1), clave: '', t: 0, vista: [...LISTA], resto: LISTA.map(() => 0), dir: V(0, 1, 0), cara: V(0, 0, 1) };
+      const m = { g, huesos, vestir, quitar, hombro: c.medidas.hombro, fase: 0, amp: 0, incl: V(), desv: V(), bajo: 0, salto: 0, alto: 0, brinco: 9, dolor: 9, bolazo: V(), rumbo: 0, perfil: 0, mira: V(0, 0, -1), latigo: V(), palma: V(0, 0, 1), clave: '', t: 0, vista: [...LISTA], resto: LISTA.map(() => 0), sobra: LISTA.map(() => 0), ritmo: LISTA.map(() => 0), contra: null, arriba: 0, pies: null, vuelco: 0, vuelcoA: 0, hunde: 0, hundeV: 0, lado: 0, frena: 0, freno: 0, tenso: 0, acel: V(), antesV: V(), semilla: (semillas += 0.37), golpeN: -1, vario: null, animo: null, codoI: null, codoD: null, dir: V(0, 1, 0), cara: V(0, 0, 1) };
       vestir(ropa, mano); return m;
     }
 
     // ---- Animación --------------------------------------------------------------------------------
     const limitar = (v, a, b) => Math.max(a, Math.min(b, v)), suave = (t) => t * t * (3 - 2 * t), rampa = (v, a, b) => suave(limitar((v - a) / (b - a), 0, 1)), amortiguar = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-    const plano3 = (p) => [...p.mano, ...p.dir, ...p.izq, p.giro, p.peso, p.baja, p.arco]; // la pose, en una sola lista de números
+    const plano3 = (p) => [...p.mano, ...p.dir, ...p.izq, ...gestos.TODO.map((c) => p[c])]; // la pose, en una sola lista de números
     const CORRE = plano3({ ...gestos.LISTA, mano: [0.36, 1.1, -0.2], dir: [0.1, 0.6, -0.8], izq: [-0.32, 1.1, -0.18], baja: 0.09, arco: -0.17 }), LISTA = plano3(gestos.LISTA);
     const qA = new THREE.Quaternion(), INDICE = Object.fromEntries(HUESOS.map((n, i) => [n, i]));
+
+    // ---- Nadie pega dos veces igual ----
+    // Lo que puede variar cada número de la pose (en el orden de plano3) de un golpe a otro. En el impacto no varía nada: la pala tiene que llegar a la bola.
+    const VARIA = [0.05, 0.06, 0.06, 0.13, 0.13, 0.13, 0.07, 0.08, 0.07, 0.11, 0.15, 0.03, 0.05, 0.04, 0.06, 0.02, 0, 0.1, 0.03, 0.08];
+    const azarDe = (s) => { const n = Math.sin(s * 127.1 + 11.7) * 43758.5453; return (n - Math.floor(n)) * 2 - 1; };
+    // Cada uno tiene su manera (siempre la misma) y cada golpe, además, lo suyo.
+    const variar = (m) => ({ pose: VARIA.map((a, i) => a * (0.75 * azarDe(m.semilla + i * 1.7) + 0.7 * (Math.random() * 2 - 1))), antes: 1 + 0.1 * (Math.random() * 2 - 1), tras: 1 + 0.12 * (Math.random() * 2 - 1) });
+
+    // ---- Entre puntos ----
+    // Poses sueltas: [mano, pala, mano libre, giro, peso, baja, arco, lado].
+    const suelta = ([mano, dir, izq, giro = 0, peso = 0, baja = 0.03, arco = -0.03, lado = 0]) => plano3({ ...gestos.LISTA, mano, dir, izq, giro, vuelta: giro, peso, baja, arco, lado });
+    const PASEO = suelta([[0.31, 0.82, -0.06], [0.12, -0.72, -0.68], [-0.29, 0.84, -0.02]]);
+    const ANIMO = {
+      puno: (t) => { const k = Math.exp(-1.6 * t) * Math.sin(t * 17); return suelta([[0.36, 0.92, -0.14], [0.25, -0.55, -0.8], [-0.24, 1.26 + 0.12 * k, -0.34], 0.2, 0.1, 0.09 + 0.04 * k, -0.12 + 0.05 * k]); }, // aprieta el puño
+      brazos: (t) => { const k = Math.sin(t * 9) * 0.03; return suelta([[0.4, 1.84 + k, -0.12], [0.22, 0.97, 0], [-0.42, 1.88 - k, -0.1], 0, 0, 0.01, 0.07]); }, // los dos brazos arriba
+      palmas: (t) => { const k = 0.05 + 0.05 * Math.cos(t * 21); return suelta([[0.2, 1.14, -0.36], [-0.62, 0.55, -0.56], [-0.06 - k, 1.32, -0.44 - k * 0.4], 0.1, 0, 0.03, -0.04]); }, // palmadas en la pala
+      lamento: () => suelta([[0.2, 0.74, -0.3], [0.1, -0.85, -0.5], [-0.2, 0.74, -0.28], 0, 0.2, 0.17, -0.42]), // doblado, con las manos en las rodillas
+      cabeza: () => suelta([[0.32, 0.8, -0.08], [0.08, -0.96, -0.25], [-0.27, 1, 0.06], -0.18, 0, 0.03, -0.13]), // mirando al suelo, con la mano en la cadera
+      manos: (t) => { const k = rampa(t, 0, 0.25) * (1 - rampa(t, 0.7, 1.1)); return suelta([[0.34 + 0.16 * k, 0.84 + 0.14 * k, -0.1 - 0.12 * k], [0.6 * k + 0.1, -0.7 + 0.5 * k, -0.7], [-0.3 - 0.2 * k, 0.86 + 0.16 * k, -0.06 - 0.18 * k], 0.12, 0, 0.03, -0.02]); }, // "¿pero qué ha pasado?"
+    };
+    const alguno = (...l) => l[Math.floor(Math.random() * l.length)];
+    // Cómo se toma cada uno el punto que acaba de terminar.
+    function elegirAnimo(j, { gana, autor, cierre }) {
+      if (gana === j.id) return cierre ? (cierre === 'juego' ? alguno('brazos', 'puno') : 'brazos') : autor === j.n ? alguno('puno', 'puno', 'brazos') : alguno('palmas', 'puno', 'palmas');
+      return autor === j.n ? alguno('lamento', 'cabeza', 'manos') : alguno('cabeza', 'palmas', 'manos');
+    }
+
+    // La pose de quien está entre puntos: su reacción, el choque de palas si tiene a la pareja al lado y, si no, el paseo de vuelta.
+    function entrePuntos(m, j, partido, local, v, dt) {
+      const f = partido.final; m.modo = 'paseo'; m.ojos = V(-0.3, 1.1, -4); if (!f) return PASEO;
+      if (m.animo?.f !== f) m.animo = { f, cual: elegirAnimo(j, f), t: -0.12 - Math.random() * 0.22, dura: 1 + Math.random() * 0.5 };
+      const a = m.animo, otro = partido.parejas[j.id].find((r) => r !== j), acaba = partido.fase === 'partido'; a.t += dt;
+      const p = otro && local(otro), d = p ? Math.hypot(p.x, p.z) : 9;
+      if (!acaba && partido.fase === 'fin' && d < 1.8 && d > 0.5 && v < 1.4 && a.t > 0.6) { // se juntan y chocan las palas a media altura entre los dos
+        const ux = p.x / d, uz = p.z / d, k = 0.05 * Math.cos(Math.min(a.t - 0.6, 0.9) * 14); m.modo = 'choque'; m.ojos = V(p.x, 1.5, p.z);
+        return suelta([[p.x / 2 - ux * (0.3 + k), 1.02, p.z / 2 - uz * (0.3 + k) - 0.06], [ux * 0.8, 0.62, uz * 0.8 - 0.1], [-0.27, 0.9, -0.08], limitar(Math.atan2(-ux, -uz), -0.75, 0.75), 0, 0.03, -0.05]);
+      }
+      if (a.t < 0) { m.modo = 'mira'; return LISTA; }
+      if (a.t < a.dura || (acaba && ['brazos', 'puno', 'cabeza'].includes(a.cual))) { if (v < 3 || a.cual === 'puno') { m.modo = a.cual; if (['lamento', 'cabeza'].includes(a.cual)) m.ojos = V(0, 0.1, -1.1); return ANIMO[a.cual](a.t); } }
+      return PASEO;
+    }
+
+    // ---- Pies ----
+    // Cada pie se apoya en un punto del suelo y de ahí no se mueve hasta que da el paso siguiente. Mientras se corre, los pasos los marca el compás de la carrera; parado, solo
+    // se da un paso si el pie se ha quedado lejos de su sitio. Lo que se clava es la punta: el talón se levanta solo cuando el cuerpo ya ha pasado por delante.
+    const PUNTA = 0.13, SUELA = 0.087, mezcla = (a, b, u) => a + (b - a) * u, vueltaCorta = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const pieNuevo = () => ({ x: 0, z: 0, giro: 0, u: 1, dx: 0, dz: 0, dg: 0, alza: 0.05, sube: 0, talon: 0, lx: 0, lz: 0 }); // x, z: el punto de apoyo, en la pista · dx, dz: de dónde salió el paso · lx, lz: dónde queda visto por el jugador
+    function pisar(m, j, dt, o) {
+      const { casa, v, ux, uz, lat, corre, yaw, w, local, alMundo, resta, tol, brinca, aire, libre } = o, nuevo = !m.pies || Math.hypot(j.x - m.pies.jx, j.z - m.pies.jz) > 0.6 + 12 * dt;
+      if (nuevo) m.pies = { D: pieNuevo(), I: pieNuevo(), fase: 0, quieto: true };
+      const P2 = m.pies; P2.jx = j.x; P2.jz = j.z;
+      const clavar = (f, x, z) => { const q = alMundo(x, z); f.x = q[0]; f.z = q[1]; };
+      if (nuevo) for (const L of ['D', 'I']) { const [x, z] = casa[L]; clavar(P2[L], x, z); P2[L].giro = yaw[L] + w; P2[L].u = 1; }
+      // Lo que recorre el cuerpo sobre cada apoyo, qué parte del paso pasa en el suelo y cuántos pasos da por segundo.
+      const largo = mezcla(0.26, 0.42, rampa(v, 0.5, 4)), h = mezcla(largo, Math.min(largo, 0.25), lat * (1 - 0.5 * corre)) * Math.min(1, v / 0.6), suelo = mezcla(mezcla(0.64, 0.36, rampa(v, 1, 5)), 0.46, lat * (1 - corre) * 0.7);
+      const fallo = (L) => { const f = P2[L], q = local(f); return Math.hypot(q.x - casa[L][0], q.z - casa[L][1]); };
+      const mal = Math.max(P2.D.u < 1 ? 0 : fallo('D'), P2.I.u < 1 ? 0 : fallo('I')), anda = v > 0.3;
+      let ritmo = anda ? Math.max(0.9, (suelo * v) / (2 * h)) : mal > tol ? 2.1 : 0; if (brinca) ritmo = Math.max(ritmo, 2.7);
+      const parados = P2.D.u >= 1 && P2.I.u >= 1;
+      if (ritmo && P2.quieto && parados) { // arranca: sale el pie que está peor puesto o, de lado, el de ese lado
+        const cual = anda && lat > 0.6 ? (o.lado > 0 ? 'D' : 'I') : fallo('D') > fallo('I') ? 'D' : 'I'; P2.fase = cual === 'D' ? 0.999 : 0.499;
+      }
+      P2.quieto = !ritmo; const antes = P2.fase; P2.fase = (antes + ritmo * dt) % 1; m.fase = Math.PI * 2 * (P2.fase - (1 - suelo) / 2); // 0: el pie derecho va por el aire, a la altura del otro
+      const pasa = (n) => ritmo && (antes < n ? P2.fase >= n || P2.fase < antes : P2.fase >= n && P2.fase < antes);
+      const vuela = Math.max(3.4, ritmo ? ritmo / (1 - suelo) : 5); // pasos en el aire por segundo
+      for (const L of ['D', 'I']) {
+        const f = P2[L], [cx, cz] = casa[L]; let q = local(f);
+        if (aire || (libre && L === 'D')) { // en el aire: el pie va con el cuerpo, y donde caiga, ahí se queda
+          const k = 1 - Math.exp(-14 * dt); clavar(f, q.x + (cx - q.x) * k, q.z + (cz - q.z) * k); f.u = 1; f.giro += vueltaCorta(yaw[L] + w - f.giro) * k; q = local(f); f.sube = amortiguar(f.sube, 0, 20, dt);
+        } else {
+          if (f.u >= 1) {
+            const lejos = Math.hypot(q.x - o.hx, q.z - o.hz) > 0.8, otro = P2[L === 'D' ? 'I' : 'D'];
+            if ((pasa(L === 'D' ? 0 : 0.5) && (anda || brinca || fallo(L) > tol * 0.5)) || (lejos && (otro.u >= 1 || otro.u > 0.4))) {
+              Object.assign(f, { u: 0, dx: f.x, dz: f.z, dg: f.giro, bx: brinca ? (Math.random() - 0.5) * 0.07 : 0, bz: brinca ? (Math.random() - 0.5) * 0.07 : 0 });
+            }
+          }
+          if (f.u < 1) {
+            f.u = Math.min(1, f.u + vuela * dt);
+            // Cae delante del cuerpo, que mientras tanto sigue avanzando; si va a pararse a pegar, no se pasa de largo.
+            const falta = (1 - f.u) / vuela; let ax = ux * v * falta, az = uz * v * falta, hh = h * mezcla(1, 0.55, corre);
+            if (resta) { const d = Math.hypot(ax, az), D = Math.hypot(resta[0], resta[1]); if (d > D) { ax = resta[0]; az = resta[1]; } hh *= Math.min(1, Math.max(0, D - d) / 0.35); }
+            const tx = cx + ax + ux * hh + (f.bx || 0), tz = cz + az + uz * hh + (f.bz || 0), s = f.u * f.u * (3 - 2 * f.u), de = local({ x: f.dx, z: f.dz }), lejos = Math.hypot(tx - de.x, tz - de.z);
+            q.x = de.x + (tx - de.x) * s; q.z = de.z + (tz - de.z) * s; clavar(f, q.x, q.z);
+            f.giro = f.dg + vueltaCorta(yaw[L] + w - f.dg) * s; f.sube = Math.sin(Math.PI * f.u) * Math.min(0.05 + 0.17 * corre, 0.015 + lejos * 0.28);
+          } else { f.sube = 0; const g = vueltaCorta(yaw[L] + w - f.giro), de = Math.abs(g) - 0.3; if (de > 0) f.giro += Math.sign(g) * Math.min(de, 5 * dt); } // plantado, como mucho pivota sobre la punta
+        }
+        // El talón: se levanta cuando la cadera ya ha dejado atrás el pie, sigue levantado al llevarlo hacia delante y baja al apoyar.
+        const atras = (o.hx - q.x) * ux + (o.hz - q.z) * uz, hacia = Math.max(0.25, o.frente);
+        const alza = Math.max(o.talon[L], f.u < 1 ? (0.4 + 0.8 * corre) * (1 - f.u) * hacia * Math.min(1, v / 1.2) : rampa(atras, 0.1, 0.5) * mezcla(0.9, 1.15, corre) * hacia * Math.min(1, v / 1.2));
+        f.talon = amortiguar(f.talon, alza, 26, dt); f.lx = q.x; f.lz = q.z;
+      }
+    }
+
+    const RECOGE = { baja: 0.3, bajada: 0.35, forzado: 0.1, contra: 0.2, saque: 0, bandeja: 0.12, vibora: 0.12, dejada: 0.12, globo: 0.25, por4: 0.3, traida: 0.3 }; // cuánto encoge cada gesto cuando se pega flojo (los demás, 0,55)
 
     // Decide qué gesto toca y en qué instante está: { nombre, t, contacto } o null si solo espera o corre.
     function gestoActual(m, j, partido, local, saca, plan) {
       const rest = plan ? plan.t - partido.t : 9;
       if (j.contacto && j.contacto !== m.visto) { // acaba de golpear: se congela dónde fue
-        const l = local(j.contacto);
-        m.visto = j.contacto; m.golpeado = gestos.elegirGesto(j.clase, [l.x, j.contacto.y, l.z]); m.impacto = gestos.impacto(m.golpeado, l.toArray());
+        const l = local(j.contacto), preparaba = j.desdeGolpe < 0.1 && m.previsto;
+        m.visto = j.contacto; m.golpeado = gestos.elegirGesto(j.clase, [l.x, j.contacto.y, l.z], partido.ultimo?.efecto, { pared: j.tras, antes: preparaba || '' }); m.previsto = null; m.impacto = gestos.impacto(m.golpeado, l.toArray());
       }
       if (m.golpeado && j.desdeGolpe < 0.66 && !(plan && j.desdeGolpe > 0.3)) return { nombre: m.golpeado, t: j.desdeGolpe, contacto: m.impacto, tras: true };
       if (saca && partido.fase !== 'saque') return { nombre: 'S_saque', t: partido.fase === 'bota' ? Math.min(-0.001, partido.tFase - P.BOTE_SAQUE) : -9, contacto: gestos.impacto('S_saque', P.BOLA_SAQUE) };
       if (!plan) return null;
-      const id = j.id, l = V((plan.bola.x - plan.x) * id * m.mano, plan.bola.y - m.alto, (plan.bola.z - plan.z) * id);
-      if (rest > 0.12 || !m.previsto) m.previsto = gestos.elegirGesto(P.claseDe(j.tipo, plan), [l.x, plan.bola.y, l.z]);
+      const id = j.id, l = V((plan.bola.x - plan.x) * id * m.mano, plan.bola.y - m.alto, (plan.bola.z - plan.z) * id), clase = partido.prepara(j, plan);
+      if (clase === 'contrapared') { if (Math.abs(m.vuelco) < 0.3 || !m.vuelcoA) m.vuelcoA = l.x < 0 ? 2.75 : -2.75; l.applyAxisAngle(ARRIBA, -m.vuelcoA); } // se vuelve hacia el lado por el que le pasa la bola y la pega mirando a su cristal
+      if (rest > 0.12 || !m.previsto) m.previsto = gestos.elegirGesto(clase, [l.x, plan.bola.y, l.z], partido.intencion?.(j), { pared: plan.pared, forzada: !plan.llega && rest < 0.5, antes: m.previsto || '' });
       if (rest < 0.14) l.lerp(local(partido.bola), 1 - limitar(rest / 0.14, 0, 1)); // al final manda la bola de verdad
       return { nombre: m.previsto, t: Math.min(-0.001, -rest), contacto: gestos.impacto(m.previsto, l.toArray()) };
     }
 
     function animar(m, j, partido, dt) {
       const id = j.id, saca = partido.sacador === j && ['saque', 'cargando', 'bota'].includes(partido.fase);
-      const vx = j.vx * id * m.mano, vz = j.vz * id, v = Math.hypot(vx, vz); // todo se calcula como si fuera diestro
+      const plan = (j.tipo && partido.golpePrevisto(j)) || null, relajado = ['fin', 'colocar', 'partido'].includes(partido.fase) && !partido.entreno && !!(partido.final || partido.fase === 'colocar');
+      // De contrapared el cuerpo entero se vuelve hacia su cristal: desde aquí todo se cuenta mirando hacia donde mira él.
+      const deEspaldas = plan ? partido.prepara(j, plan) === 'contrapared' && plan.t - partido.t < 0.95 : j.clase === 'contrapared' && j.desdeGolpe < 0.3;
+      m.vuelco = amortiguar(m.vuelco, deEspaldas ? m.vuelcoA : 0, deEspaldas ? 12 : 8, dt); if (Math.abs(m.vuelco) < 0.004) m.vuelco = 0;
+      const w = m.vuelco, cw = Math.cos(w), sw = Math.sin(w), ex = id * m.mano; // todo se calcula como si fuera diestro
+      const vx = j.vx * ex * cw - j.vz * id * sw, vz = j.vx * ex * sw + j.vz * id * cw, v = Math.hypot(vx, vz);
 
       // Altura: las bolas muy altas se rematan en el aire, y cuando pega el rival se da un saltito para arrancar.
-      const plan = (j.tipo && partido.golpePrevisto(j)) || null, recien = !plan && j.contacto && j.desdeGolpe < 0.3, yBola = plan ? plan.bola.y : recien ? j.contacto.y : 0;
-      const u = plan ? Math.max(0, plan.t - partido.t) / 0.26 : j.desdeGolpe / 0.3;
-      m.salto = amortiguar(m.salto, yBola > 2.35 && u < 1 ? (yBola - 2.35) * (1 - u * u) : 0, 45, dt);
+      const recien = !plan && j.contacto && j.desdeGolpe < 0.3, yBola = plan ? plan.bola.y : recien ? j.contacto.y : 0;
+      // Lo que dura el vuelo depende de lo alto que sube, y se pega arriba del todo. Un remate fuerte por encima de 2,05 m lleva siempre algo de salto.
+      const remata = plan ? partido.prepara(j, plan) === 'remate' : j.clase === 'remate', sube = Math.max(0, yBola - 2.35, remata ? 0.14 * rampa(yBola, 2.05, 2.35) : 0);
+      const u = (plan ? Math.max(0, plan.t - partido.t) : j.desdeGolpe) / Math.sqrt(0.02 + sube * 0.17);
+      m.salto = amortiguar(m.salto, u < 1 ? sube * (1 - u * u) : 0, 45, dt);
       m.brinco += dt; const b = m.brinco < 0.24 && !calma ? Math.sin((Math.PI * m.brinco) / 0.24) : 0;
       m.alto = m.salto + b * 0.055;
-      const local = (p) => V((p.x - j.x) * id * m.mano, p.y - m.alto, (p.z - j.z) * id);
-      m.g.position.set(j.x, m.alto, j.z); m.g.rotation.y = id === 1 ? 0 : Math.PI;
+      const local = (p) => { const x = (p.x - j.x) * ex, z = (p.z - j.z) * id; return V(x * cw - z * sw, (p.y ?? 0) - m.alto, x * sw + z * cw); };
+      const alMundo = (x, z) => [j.x + (x * cw + z * sw) * ex, j.z + (z * cw - x * sw) * id];
+      m.g.position.set(j.x, m.alto, j.z); m.g.rotation.y = (id === 1 ? 0 : Math.PI) + w * m.mano;
 
       // Andando, pasos cortos y brazos quietos; corriendo, zancada larga y braceo. Los que lleva el ordenador corren a su velocidad, algo menor.
-      const trote = j.humano ? rampa(v, 2.9, 4.4) : rampa(v, 1.5, 2.8), flojera = 1 - j.energia;
-      m.trote = amortiguar(m.trote ?? 0, trote, 10, dt); m.fase += v * dt * (3 - 0.5 * m.trote); m.amp = amortiguar(m.amp, Math.min(0.62 + 0.38 * trote, v / 3.2), 12, dt); m.aire = (m.aire ?? id) + dt * (3 + 3 * flojera);
-      m.incl.lerp(V(vx * 0.022, 0, vz * 0.022), 1 - Math.exp(-8 * dt));
+      // Si la bola no es suya y no van deprisa, se mueven de lado, de cara a la red.
+      const suya = partido.va?.[id] === j, trote = j.humano || relajado ? rampa(v, 2.9, 4.4) : suya ? rampa(v, 1.9, 3.1) : rampa(v, 2.9, 3.9), flojera = 1 - j.energia;
+      m.trote = amortiguar(m.trote ?? 0, trote, 10, dt); m.amp = amortiguar(m.amp, Math.min(0.62 + 0.38 * trote, v / 3.2) * (1 - rampa(m.salto, 0.03, 0.14)), 12, dt); m.aire = (m.aire ?? id) + dt * (3 + 3 * flojera);
+      // El tronco se echa hacia donde arranca y hacia atrás al frenar. Al frenar de verdad se agacha y planta un pie por delante.
+      if (dt > 0.001) { m.acel.lerp(V((vx - m.antesV.x) / dt, 0, (vz - m.antesV.z) / dt).clampLength(0, 36), 1 - Math.exp(-14 * dt)); const a = m.antesV.length(); if (a > 2.4 && a - v > 7 * dt && m.frena < 0.3) { m.frena = Math.min(1, a / 5); (m.frenaA ??= V()).copy(m.antesV).normalize(); const p = m.pies; m.frenaL = Math.abs(m.frenaA.x) > 0.45 ? Math.sign(m.frenaA.x) : p && (p.D.u < 1 || (p.I.u >= 1 && p.D.lz > p.I.lz)) ? 1 : -1; } m.antesV.set(vx, 0, vz); }
+      m.frena *= Math.exp(-3.2 * dt); if (m.frena < 0.01) m.frena = 0; m.freno = amortiguar(m.freno, m.frena, 14, dt);
+      m.incl.lerp(V(vx * 0.022 + m.acel.x * 0.0045, 0, vz * 0.022 + m.acel.z * 0.0045), 1 - Math.exp(-10 * dt));
+      m.tenso = amortiguar(m.tenso, relajado ? 0 : ['juego', 'cargando', 'bota'].includes(partido.fase) ? 1 : 0.55, 6, dt);
 
       const g = gestoActual(m, j, partido, local, saca, plan), ini = g ? gestos.inicio(g.nombre) : 0, armando = !g || g.t <= ini;
       // Al correr, el cuerpo se gira hacia donde va; de cara a la red solo se anda hacia atrás despacio.
-      const rumbo = Math.atan2(-vx, -vz), giraA = Math.abs(rumbo) > 2.2 && v < 4.4 ? 0 : limitar(rumbo, -1.6, 1.6) * rampa(v, 1.8, 4.2);
+      const rumbo = Math.atan2(-vx, -vz), giraA = relajado ? limitar(rumbo, -2.6, 2.6) * rampa(v, 0.5, 1.6) : Math.abs(rumbo) > 2.2 && v < 4.4 ? 0 : limitar(rumbo, -1.6, 1.6) * (0.25 * rampa(v, 1.8, 3) + 0.75 * m.trote);
       m.rumbo = amortiguar(m.rumbo, armando ? giraA * (g ? 0.6 : 1) : 0, 10, dt);
 
-      let meta;
-      if (g) {
-        meta = plano3(gestos.pose(g.nombre, g.contacto, Math.max(g.t, ini)));
-        // Un golpe suave recoge el gesto: menos armado y menos final cuanto menos fuerza lleva.
-        const menos = g.nombre === 'S_saque' ? 0 : 0.55 * (1 - (g.tras ? j.pegada : j.fuerza)) * rampa(Math.abs(g.t), 0.03, 0.15);
-        if (menos > 0) meta = meta.map((n, i) => n + (LISTA[i] - n) * menos);
-      }
+      let meta; m.modo = ''; m.ojos = null;
+      if (g && !g.tras && partido.golpes !== m.golpeN) { m.golpeN = partido.golpes; m.vario = variar(m); }
+      const postura = (t) => { // la del gesto en el instante t
+        const q = m.vario, meta = plano3(gestos.pose(g.nombre, g.contacto, Math.max(q ? t * (1 + ((t < 0 ? q.antes : q.tras) - 1) * rampa(Math.abs(t), 0, 0.16)) : t, ini)));
+        if (q && g.nombre !== 'S_saque') { const k = rampa(Math.abs(t), 0.04, 0.2); if (k > 0) for (let i = 0; i < meta.length; i++) meta[i] += q.pose[i] * k; }
+        // Un golpe suave recoge el gesto: menos armado y menos final cuanto menos fuerza lleva. Los que ya son suaves de por sí se hacen casi enteros.
+        const menos = (RECOGE[g.nombre.split('_')[1]] ?? 0.55) * (1 - (g.tras ? j.pegada : j.fuerza)) * rampa(Math.abs(t), 0.03, 0.15);
+        return menos > 0 ? meta.map((n, i) => n + (LISTA[i] - n) * menos) : meta;
+      };
+      if (g) meta = postura(g.t);
       else {
-        const c = m.trote, braceo = Math.sin(m.fase) * (0.05 * Math.min(1, m.amp * 2) + 0.12 * c);
-        meta = LISTA.map((n, i) => n + (CORRE[i] - n) * c);
+        // Quien mira cómo acaba el punto, lo celebra, lo lamenta, choca la pala con su pareja y vuelve andando con la pala baja.
+        const base = relajado ? entrePuntos(m, j, partido, local, v, dt) : LISTA, c = m.trote, suelto = relajado && base === PASEO ? 1 : 0, braceo = Math.sin(m.fase) * ((0.05 + 0.09 * suelto) * Math.min(1, m.amp * 2) + 0.12 * c * (1 - suelto));
+        meta = base.map((n, i) => n + (CORRE[i] - n) * c); if (!relajado) meta[11] += 0.05 * m.tenso * (1 - c);
         meta[2] += braceo; meta[8] -= braceo; meta[12] -= 0.17 * flojera * (1 - c); // cansado, espera más encogido
         for (const i of [0, 3, 6]) { const p = V(meta[i], 0, meta[i + 2]).applyAxisAngle(ARRIBA, m.rumbo * 0.85); meta[i] = p.x; meta[i + 2] = p.z; }
-        const d = local(partido.bola); meta[9] = m.rumbo * 0.85 + limitar(Math.atan2(-d.x, -d.z), -0.8, 0.8) * 0.35 * (1 - c);
-        if (saca) { const p = local(partido.bola); meta.splice(0, 9, 0.42, 1.06, -0.12, 0.25, 0.45, -0.86, p.x - 0.02, p.y - 0.05, p.z + 0.02); meta[9] = -0.25; }
+        const d = local(partido.bola); meta[9] = (relajado ? base[9] : limitar(Math.atan2(-d.x, -d.z), -0.8, 0.8) * 0.35 * (1 - c)) + m.rumbo * 0.85; meta[19] = meta[9];
+        // Mientras bota la bola, la mano la acompaña por arriba y la espera a media altura; con ella cogida, va por debajo.
+        if (saca) { const p = local(partido.bola), coge = rampa(p.y, 0.9, 0.99); meta.splice(0, 9, 0.36, 1.08, -0.2, 0.05, 0.62, -0.78, p.x - 0.02, Math.max(p.y + mezcla(0.07, -0.05, coge), 0.84), p.z + 0.02); meta[9] = -0.6 + 0.25 * (1 - coge); meta[19] = -0.5; meta[12] -= 0.12 * (1 - coge); }
       }
-      // Si cambia el gesto o da un salto en el tiempo, la diferencia se reparte en unos fotogramas en vez de verse de golpe.
-      const clave = g ? g.nombre + (g.tras ? '+' : '-') : saca ? 'saque' : 'lista';
-      if (clave !== m.clave || (g && g.t > ini && Math.abs(g.t - m.t - dt) > 0.05)) { m.resto = meta.map((n, i) => (m.vista[i] - n) * (g?.tras ? 0.4 : 1)); m.clave = clave; }
+      // Si cambia el gesto, la bola a la que va o da un salto en el tiempo, el cuerpo sigue con la velocidad que llevaba y se va acercando, sin arrancar de golpe.
+      const clave = g ? g.nombre + (g.tras ? '+' : '-') : saca ? 'saque' : 'lista' + m.modo;
+      const otra = g && !g.tras && g.t < -0.14 && m.contra && Math.hypot(...g.contacto.mano.map((n, i) => n - m.contra[i])) > 0.05; m.contra = g && !g.tras ? g.contacto.mano : null;
+      if (clave !== m.clave || otra || (g && g.t > ini && Math.abs(g.t - m.t - dt) > 0.05)) {
+        m.resto = meta.map((n, i) => (m.vista[i] - n) * (g?.tras ? 0.4 : 1)); const antes = g && !g.tras && g.t > ini && dt > 0 ? postura(g.t - dt) : meta;
+        m.sobra = m.resto.map((n, i) => (g?.tras ? -30 * n : limitar(m.ritmo[i] - (meta[i] - antes[i]) / (dt || 1), -8, 8))); m.clave = clave;
+      }
       m.t = g ? g.t : 0;
-      const k = Math.exp(-dt * (g?.tras ? 30 : g && g.t > -0.14 ? 38 : 13));
-      m.resto = m.resto.map((n) => n * k); m.vista = meta.map((n, i) => n + m.resto[i]);
-      const [mx, my, mz, dx, dy, dz, ix, iy, iz, giro, peso, baja, arco] = m.vista;
+      const tira = g?.tras ? 30 : g ? limitar(-5 / Math.min(g.t, -0.01), 17, 45) : relajado ? 9 : 15, k = Math.exp(-tira * dt); // llega a tiempo de pegar
+      m.resto = m.resto.map((n, i) => { const a = m.sobra[i] + tira * n; m.sobra[i] = (m.sobra[i] - tira * a * dt) * k; return (n + a * dt) * k; });
+      const vista = meta.map((n, i) => n + m.resto[i]); if (dt > 0.001) m.ritmo = vista.map((n, i) => (n - m.vista[i]) / dt); m.vista = vista;
+      const [mx, my, mz, dx, dy, dz, ix, iy, iz, giro, peso, baja, arco, lado, gCadera, pies, patada, codoAlto, abre, vuelta] = m.vista;
       const mano = V(mx, my, mz), dir = V(dx, dy, dz).normalize(), izquierda = V(ix, iy, iz);
 
       // Si la bola queda lejos o baja, el cuerpo va detrás: zancada, tronco inclinado y rodillas dobladas.
-      const cerca = g ? rampa(g.t, -0.26, -0.05) * (1 - rampa(g.t, 0.1, 0.36)) : 0, estira = V(); let bajo = 0;
-      if (cerca > 0) {
-        const c = V(...g.contacto.mano), h = V(0.215 * Math.cos(giro), 1.32 - baja, -0.215 * Math.sin(giro) - peso * 0.12), lejos = c.clone().sub(h), exceso = lejos.length() - 0.55;
-        lejos.y = 0; if (exceso > 0) estira.copy(lejos.normalize()).multiplyScalar(Math.min(0.55, exceso * 1.15) * cerca);
+      const cerca = g ? rampa(g.t, -0.26, -0.05) * (1 - rampa(g.t, 0.1, 0.36)) : 0, pronto = g && g.t > -0.36 && g.t < 0.24 ? 1 : 0, estira = V(), zancada = V(); let bajo = 0; // los pies van por delante: cuando pega ya están puestos
+      if (cerca > 0 || pronto > 0) {
+        const c = V(...g.contacto.mano), h = V(0.215 * Math.cos(giro) + lado * 0.42, 1.32 - baja, -0.215 * Math.sin(giro) - peso * 0.12), lejos = c.clone().sub(h), exceso = lejos.length() - 0.55;
+        lejos.y = 0; if (exceso > 0) { zancada.copy(lejos.normalize()).multiplyScalar(Math.min(0.55, exceso * 1.15)); estira.copy(zancada).multiplyScalar(cerca); zancada.multiplyScalar(pronto); }
         bajo = limitar((0.8 - c.y) * 0.55, 0, 0.3) * cerca;
       }
       m.desv.lerp(estira, 1 - Math.exp(-30 * dt)); m.bajo = amortiguar(m.bajo, bajo, 22, dt);
-      const tirado = m.desv.length();
+      const porAlto = g && g.nombre[0] === 'A' ? 1 : 0, arriba = (m.arriba = amortiguar(m.arriba, porAlto, g && !g.tras && g.t > -0.2 ? 30 : 14, dt)), vuelo = porAlto * rampa(m.salto, 0.02, 0.12), tirado = m.desv.length() * (1 - porAlto); // por alto se estira hacia arriba: no baja la cadera
       // De lado en los golpes (pie contrario delante) y de frente al esperar.
-      m.perfil = amortiguar(m.perfil, g && !(g.tras && g.t > 0.4) ? (g.nombre[0] === 'R' ? -1 : 1) * (g.nombre.endsWith('volea') ? 0.6 : 1) : 0, 11, dt);
+      m.perfil = amortiguar(m.perfil, g && !(g.tras && g.t > 0.4) ? (g.nombre[0] === 'R' ? -1 : 1) * (/volea|dejada/.test(g.nombre) ? 0.6 : 1) : 0, 11, dt);
 
       // Al recibir un bolazo se encoge: la cadera cede hacia donde empuja la bola, el tronco se dobla sobre el golpe y se lleva la mano ahí.
       m.dolor += dt; const doble = Math.min(1, m.dolor / 0.07) * Math.exp(-3 * Math.max(0, m.dolor - 0.12));
       if (doble > 0.02) izquierda.lerp(V(-m.bolazo.x * 0.3, 1 - doble * 0.2, -m.bolazo.z * 0.3 - 0.05), doble * 0.9);
       const quieto = 1 - m.amp, resp = Math.sin(m.aire) * (0.008 + 0.014 * flojera) * quieto;
-      const cadera = V(m.desv.x + m.bolazo.x * doble * 0.2, 0.92 - doble * 0.17 - baja - m.bajo - tirado * 0.22 - 0.03 * m.amp + Math.abs(Math.cos(m.fase)) * 0.045 * m.amp + resp - (m.brinco > 0.2 && m.brinco < 0.42 ? 0.05 * Math.sin((Math.PI * (m.brinco - 0.2)) / 0.22) : 0), m.desv.z - peso * 0.12 * quieto + m.bolazo.z * doble * 0.2);
-      const eje = V(m.incl.x + m.desv.x * 0.45 - m.bolazo.x * doble * 0.8, 1, m.incl.z + arco + m.desv.z * 0.35 - m.bajo * 0.7 - m.bolazo.z * doble * 0.8).normalize(), J = {}, tronco = (k, g) => new THREE.Quaternion().setFromUnitVectors(ARRIBA, V(eje.x * k, 1, eje.z * k).normalize()).multiply(qA.setFromAxisAngle(ARRIBA, g));
-      const respira = 1 + (0.006 + 0.03 * flojera) * Math.sin(m.aire), pecho = tronco(1 / Math.max(0.3, eje.y), giro), medio = tronco(0.6, giro * 0.75);
-      J.pelvis = [cadera, tronco(0.3, giro * 0.5)]; J.espina = [cadera.clone().add(V(0, 0.16 * respira, 0).applyQuaternion(medio)), medio]; J.pecho = [cadera, pecho];
-      const cabeza = cadera.clone().add(V(CABEZA[0], CABEZA[1] - CADERA, CABEZA[2]).applyQuaternion(pecho)), mira = local(partido.bola).sub(cabeza);
+      const cadera = V(m.desv.x + m.bolazo.x * doble * 0.2, 0.92 - doble * 0.17 - baja - m.bajo - tirado * 0.22 - 0.08 * m.freno - 0.07 * m.lado - 0.03 * m.amp + (0.5 + 0.5 * Math.cos(2 * m.fase)) * 0.045 * m.amp + resp - (m.brinco > 0.2 && m.brinco < 0.42 ? 0.05 * Math.sin((Math.PI * (m.brinco - 0.2)) / 0.22) : 0), m.desv.z - peso * 0.12 * quieto + m.bolazo.z * doble * 0.2);
+      const eje = V(lado + m.incl.x + m.desv.x * 0.45 - m.bolazo.x * doble * 0.8, 1, m.incl.z + arco + m.desv.z * 0.35 - m.bajo * 0.7 - m.bolazo.z * doble * 0.8).normalize(), J = {}, tronco = (k, g) => new THREE.Quaternion().setFromUnitVectors(ARRIBA, V(eje.x * k, 1, eje.z * k).normalize()).multiply(qA.setFromAxisAngle(ARRIBA, g));
+      const respira = 1 + (0.006 + 0.03 * flojera) * Math.sin(m.aire), pecho = tronco(1 / Math.max(0.3, eje.y), giro), medio = tronco(0.6, giro * 0.5 + vuelta * 0.25 + gCadera * 0.5), pelvis = tronco(0.3, vuelta * 0.5 + gCadera);
+
+      // Dónde le toca estar a cada pie si estuviera quieto en esta postura, y los pasos que da para llegar.
+      const yawPies = m.rumbo - m.perfil * 0.65 * quieto + gCadera, ux = v > 0.05 ? vx / v : 0, uz = v > 0.05 ? vz / v : 0, lat = v > 0.3 ? Math.abs(Math.cos(m.rumbo) * ux - Math.sin(m.rumbo) * uz) : 0;
+      m.lado = amortiguar(m.lado, lat * rampa(v, 0.8, 2.2) * (1 - m.trote), 8, dt); // de lado se va más agachado
+      const casa = {}, yaw = {}, talones = {}, rest = g && !g.tras && plan ? plan.t - partido.t : 9;
+      for (const sx of [-1, 1]) {
+        const planta = (sx === m.frenaL ? 0.4 : 0.02) * rampa(m.frena, 0.08, 0.6), L = sx < 0 ? 'I' : 'D', atras = sx * m.perfil * quieto; // > 0 en el pie de atrás
+        const ancho = (0.11 + (relajado ? 0.04 : 0.13) * quieto + 0.02 * lat * (1 - m.trote) + (g ? 0 : 0.05 * m.tenso * quieto)) * (1 - 0.35 * Math.abs(m.perfil) * quieto);
+        yaw[L] = yawPies - sx * 0.25 * quieto; talones[L] = Math.max(0, atras) * limitar(peso, 0, 1) * 0.65 + 0.7 * vuelo;
+        const paso = sx * zancada.x > 0.03 || (Math.abs(zancada.x) <= 0.03 && zancada.z * sx * m.perfil > 0) ? 1.25 : 0.2; // la pierna de ese lado da la zancada
+        const q = V(sx * (ancho + abre) + pies, 0, 0.02 + atras * 0.2).applyAxisAngle(ARRIBA, m.rumbo), aire = (porAlto ? 0.12 : sx < 0 ? 0.5 : 0.15) * m.salto;
+        casa[L] = [q.x + zancada.x * paso - PUNTA * Math.sin(yaw[L]) + (m.frenaA?.x ?? 0) * planta, q.z + zancada.z * paso + aire - PUNTA * Math.cos(yaw[L]) + (m.frenaA?.z ?? 0) * planta];
+      }
+      const hasta = plan && rest < 0.6 ? local({ x: plan.x, z: plan.z }) : null, va = hasta && hasta.x * ux + hasta.z * uz > 0.7 * Math.hypot(hasta.x, hasta.z);
+      pisar(m, j, dt, { casa, yaw, w, local, alMundo, v, ux, uz, lat, lado: ux, corre: m.trote, hx: cadera.x, hz: cadera.z, frente: -ux * Math.sin(yawPies) - uz * Math.cos(yawPies), talon: talones, resta: va ? [hasta.x, hasta.z] : null,
+        tol: relajado ? 0.17 : g && g.t > -0.14 && g.t < 0.16 ? 0.32 : 0.1, brinca: !calma && !relajado && !saca && rest > 0.32 && rest < 1 && v < 1.2, aire: m.salto > 0.03, libre: patada > 0.05 });
+      // El tobillo sale de la punta y de lo que se levanta el talón. Si una pierna no da para llegar a su pie, levanta más el talón o baja la cadera.
+      const tobillos = {}; let falta = 0;
+      for (const sx of [-1, 1]) {
+        const L = sx < 0 ? 'I' : 'D', f = m.pies[L], y = vueltaCorta(f.giro - w), sy = Math.sin(y), cy = Math.cos(y), raiz = cadera.clone().add(V(sx * 0.1, -0.04, 0).applyQuaternion(pelvis)), llega = LARGO.muslo + LARGO.pierna - 0.012;
+        const pon = (a) => { const fuera = PUNTA * Math.cos(a) - SUELA * Math.sin(a); return V(f.lx + sy * fuera, SUELA * Math.cos(a) + PUNTA * Math.sin(a) + f.sube + (porAlto ? 0 : sx < 0 ? 0.45 : 0.1) * m.salto - 0.12 * vuelo, f.lz + cy * fuera); };
+        const corta = (t) => raiz.y - t.y - Math.sqrt(Math.max(0, llega * llega - (t.x - raiz.x) ** 2 - (t.z - raiz.z) ** 2));
+        let a = f.talon, t = pon(a), c = corta(t); const cuenta = f.u < 1 ? rampa(f.u, 0.4, 1) : 1;
+        if (c > 0) { a += limitar(c / 0.09, 0, 0.75) * rampa(sy * (f.lx - cadera.x) + cy * (f.lz - cadera.z), -0.12, 0.12); t = pon(a); c = corta(t); }
+        const antes = c + 0.05; falta = Math.max(falta, (antes > 0.1 ? c : antes > 0 ? antes * antes * 5 : 0) * cuenta); tobillos[L] = { t, a, y };
+      }
+      { const meta = limitar(falta, 0, 0.24) * (1 - rampa(m.salto, 0.03, 0.1)), n = m.hunde - meta, r = n < 0 ? 30 : 13, a = m.hundeV + r * n, k = Math.exp(-r * dt); m.hunde = meta + (n + a * dt) * k; m.hundeV = (m.hundeV - r * a * dt) * k; cadera.y -= m.hunde; } // como un muelle: ni sube ni baja de golpe
+      J.pelvis = [cadera, pelvis]; J.espina = [cadera.clone().add(V(0, 0.16 * respira, 0).applyQuaternion(medio)), medio]; J.pecho = [cadera, pecho];
+      const cabeza = cadera.clone().add(V(CABEZA[0], CABEZA[1] - CADERA, CABEZA[2]).applyQuaternion(pecho)), mira = (m.ojos || local(partido.bola)).sub(cabeza);
       m.mira.lerp(mira.normalize(), 1 - Math.exp(-18 * dt));
-      const gira = new THREE.Quaternion().setFromEuler(new THREE.Euler(limitar(Math.atan2(m.mira.y, Math.hypot(m.mira.x, m.mira.z)), -0.6, 0.65), limitar(Math.atan2(-m.mira.x, -m.mira.z), giro * 0.4 - 1.1, giro * 0.4 + 1.1), 0, 'YXZ'));
+      const gira = new THREE.Quaternion().setFromEuler(new THREE.Euler(limitar(Math.atan2(m.mira.y, Math.hypot(m.mira.x, m.mira.z)), -0.6, 0.85), limitar(Math.atan2(-m.mira.x, -m.mira.z), Math.max(giro * 0.4 - 1.1, giro - 1.25), Math.min(giro * 0.4 + 1.1, giro + 1.25)), 0, 'YXZ'));
       J.cabeza = [cabeza, gira];
       // La coleta va detrás del movimiento y vuelve sola.
-      m.latigo.lerp(V(-vx * 0.09, 0, -vz * 0.09 - 0.1 - Math.abs(Math.sin(m.fase)) * 0.18 * m.amp), 1 - Math.exp(-7 * dt));
+      m.latigo.lerp(V(-vx * 0.09, 0, -vz * 0.09 - 0.1 - (0.5 - 0.5 * Math.cos(2 * m.fase)) * 0.18 * m.amp), 1 - Math.exp(-7 * dt));
       J.coleta = [cabeza.clone().add(V(...COLETA).sub(V(...CABEZA)).applyQuaternion(gira)), new THREE.Quaternion().setFromUnitVectors(ARRIBA, V(limitar(-m.latigo.x, -0.7, 0.7), 1, limitar(-m.latigo.z, -0.1, 0.8)).normalize()).multiply(gira)];
 
-      const porAlto = g && g.nombre[0] === 'A' ? 1 : 0, yawPies = m.rumbo - m.perfil * 0.65 * quieto;
-      let puno;
+      let puno; const suelto = g ? 1 - rampa(Math.abs(g.t), 0.09, 0.2) : 0;
       const mover = (sx) => {
-        const izq = sx < 0, L = izq ? 'I' : 'D', meta = izq ? izquierda.add(V(m.desv.x, -(m.bajo + baja) * 0.4, m.desv.z)) : mano, polo = porAlto ? V(sx * 0.9, izq ? -0.6 : -0.35, 0.35) : V(sx * 0.6, -0.9, 0.45);
+        const izq = sx < 0, L = izq ? 'I' : 'D', meta = izq ? izquierda.add(V(m.desv.x, -(m.bajo + baja) * 0.4, m.desv.z)) : mano, polo = V(sx * 0.6, -0.9, 0.45).lerp(V(0.7, 0.75, 0.1), izq ? 0 : limitar(codoAlto, 0, 1));
+        if (arriba > 0.01) polo.lerp(V(sx * 0.9, izq ? -0.6 : -0.35, 0.35).applyAxisAngle(ARRIBA, giro * 0.7).lerp(codoAlto < 0 ? V(0.1, -0.7, 0.8) : V(0.25, 1, 0.15), izq ? 0 : Math.min(1, Math.abs(codoAlto))), arriba);
         // El hombro no es un punto fijo: sube con el brazo en alto y se adelanta cuando la mano va lejos.
         const hombro = cadera.clone().add(V(sx * m.hombro, 1.402 - CADERA, 0).applyQuaternion(pecho)), va = meta.clone().sub(hombro);
         hombro.addScaledVector(eje, 0.05 * rampa(va.y, 0, 0.45)).addScaledVector(va.normalize(), 0.03);
+        // El codo gira alrededor del brazo sin saltar de un lado a otro cuando la mano pasa cerca de donde apunta. Al pegar va suelto.
+        const largo = va.clone().normalize(), quiere = polo.clone().addScaledVector(largo, -polo.dot(largo)), firme = Math.min(1, quiere.length() / 0.35), va0 = m['codo' + L];
+        if (quiere.lengthSq() < 1e-6) quiere.copy(va0 || V(0, -1, 0)); quiere.normalize();
+        if (va0) {
+          va0.addScaledVector(largo, -va0.dot(largo)); if (va0.lengthSq() < 1e-4) va0.copy(quiere); va0.normalize();
+          const giro = Math.atan2(va0.clone().cross(quiere).dot(largo), va0.dot(quiere)); va0.applyAxisAngle(largo, limitar(giro * (1 - Math.exp(-(32 + 170 * suelto) * dt)), -(18 + 400 * suelto) * dt, (18 + 400 * suelto) * dt) * Math.max(firme, suelto));
+        } else m['codo' + L] = quiere;
+        polo.copy(m['codo' + L]);
         if (izq) { const b = doblar(hombro, meta, LARGO.brazo, LARGO.ante + 0.04, polo), u = b[2].clone().sub(b[1]).normalize(); b[2].addScaledVector(u, -0.04); J.bI = b; J.manoI = [b[2], u, ortogonal(b[3].clone(), u)]; }
         else {
           // La mano empuña el mango: la muñeca queda detrás de él, hacia el codo, y se tuerce solo hasta donde da de sí.
@@ -264,14 +418,10 @@
           const tuerce = limitar(Math.asin(limitar(detras, -1, 1)) * 0.6, -0.65, 0.65), zz = m.palma.clone().multiplyScalar(Math.cos(tuerce)).addScaledVector(dir, -Math.sin(tuerce)), yy = dir.clone().multiplyScalar(Math.cos(tuerce)).addScaledVector(m.palma, Math.sin(tuerce));
           puno = fin; J.manoD = [fin, yy, zz]; J.bD = doblar(hombro, fin.clone().addScaledVector(zz, LARGO.mano), LARGO.brazo, LARGO.ante, polo);
         }
-        const ph = m.fase + (izq ? Math.PI : 0), ux = v > 0.05 ? vx / v : 0, uz = v > 0.05 ? vz / v : 0, zanc = 0.36 * m.amp + 0.1 * rampa(v, 4, 7.5);
-        const raiz = cadera.clone().add(V(sx * 0.1, -0.04, 0).applyQuaternion(J.pelvis[1]));
-        const paso = sx * m.desv.x > 0 || (Math.abs(m.desv.x) < 0.05 && m.desv.z * sx * m.perfil > 0) ? 1.25 : 0.25; // la pierna de ese lado da la zancada
-        const ancho = (0.11 + 0.13 * quieto) * (1 - 0.35 * Math.abs(m.perfil) * quieto), atras = sx * m.perfil * quieto; // > 0 en el pie de atrás
-        const talon = Math.max(0, atras) * limitar(peso, 0, 1);
-        const tobillo = V(sx * ancho + ux * Math.sin(ph) * zanc + m.desv.x * paso, 0.087 + Math.max(0, Math.cos(ph)) * (0.2 + 0.12 * rampa(v, 4, 7.5)) * m.amp + talon * 0.07 + (izq ? 0.45 : 0.1) * m.salto, uz * Math.sin(ph) * zanc + 0.02 + atras * 0.2 + m.desv.z * paso + (izq ? 0.5 : 0.15) * m.salto);
-        J['p' + L] = doblar(raiz, tobillo, LARGO.muslo, LARGO.pierna, V(sx * 0.25, 0.1, -1).applyAxisAngle(ARRIBA, yawPies));
-        J['pie' + L] = [J['p' + L][2], new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.max(0, -Math.sin(ph)) * 0.6 * m.amp - talon * 0.65, yawPies - sx * 0.25 * quieto, 0, 'YXZ'))];
+        const { t: tobillo, a: alza, y: yawPie } = tobillos[L], raiz = cadera.clone().add(V(sx * 0.1, -0.04, 0).applyQuaternion(pelvis));
+        if (!izq && patada > 0.01) tobillo.lerp(V(0.6, 0.27, 0.36).lerp(V(1.02, 0.84, 0.1), limitar(patada - 1, 0, 1)), Math.min(1, patada));
+        J['p' + L] = doblar(raiz, tobillo, LARGO.muslo, LARGO.pierna, V(sx * 0.25, 0.1, -1).applyAxisAngle(ARRIBA, yawPies + vueltaCorta(yawPie - yawPies) * 0.6));
+        J['pie' + L] = [J['p' + L][2], new THREE.Quaternion().setFromEuler(new THREE.Euler(-alza - (izq ? 0 : 0.5 * limitar(patada, 0, 1)), yawPie, 0, 'YXZ'))];
       };
       mover(-1); mover(1);
       matrices(J, (n, mm) => { const h = m.huesos[INDICE[n]]; h.matrix.copy(mm); h.matrixWorldNeedsUpdate = true; });
@@ -319,7 +469,7 @@
       const formas = [];
       cuerpos.forEach((c, i) => { POSTURAS.forEach((p, k) => { if ((i + k) % 3 !== 2) formas.push(posar(c, postura(c.medidas, p))); }); });
       const deFiesta = cuerpos.slice(0, 2).map((c, i) => posar(c, postura(c.medidas, CELEBRA[i])));
-      const personas = sitios.map((s) => ({ ...s, forma: Math.floor(azar() * formas.length), fiesta: azar() < 0.45 ? Math.floor(azar() * 2) : -1, giro: Math.PI + (azar() - 0.5) * 0.5, talla: 0.93 + azar() * 0.1, f: azar() * 6, k: 0.6 + azar() * 0.7, colores: [elige(piel), elige(tono), elige(ropa), elige(bajos)].map((c) => new THREE.Color(c)) }));
+      const personas = sitios.map((s) => ({ ...s, forma: Math.floor(azar() * formas.length), fiesta: azar() < 0.45 ? Math.floor(azar() * 2) : -1, giro: Math.PI + (s.giro ?? 0) + (azar() - 0.5) * 0.5, mira: s.giro ?? 0, talla: 0.93 + azar() * 0.1, f: azar() * 6, k: 0.6 + azar() * 0.7, colores: [elige(piel), elige(tono), elige(ropa), elige(bajos)].map((c) => new THREE.Color(c)) }));
       const lote = (geo, lista, pie) => {
         if (!lista.length) return; const o = new THREE.InstancedMesh(geo, material, lista.length); o.frustumCulled = false; o.receiveShadow = true;
         ['icPiel', 'icPelo', 'icCamiseta', 'icPantalon'].forEach((n, k) => geo.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(lista.flatMap((p) => p.colores[k].toArray())), 3)));
@@ -333,8 +483,8 @@
           o.visible = !pie || alegria > 0.3; if (!o.visible) continue;
           lista.forEach((p, i) => {
             const arriba = p.fiesta >= 0 && alegria > 0.3 + 0.1 * p.k, visible = pie === arriba, bote = calma || p.juez ? 0 : pie ? Math.abs(Math.sin(t * 6.5 * p.k + p.f)) * 0.11 * Math.min(1, alegria) : Math.sin(t * 1.1 + p.f) * 0.003 + Math.abs(Math.sin(t * 8 * p.k + p.f)) * 0.03 * Math.min(1, alegria);
-            const sigue = p.juez ? limitar(Math.atan2(p.x - bola.x, p.z - bola.z) - p.giro, -0.7, 0.7) * 0.8 : limitar(Math.atan2(bola.x - p.x, bola.z - p.z), -0.5, 0.5) * 0.45;
-            m4.compose(donde.set(p.x, p.y + bote, p.z + (pie ? 0.22 : 0)), q.setFromEuler(e.set(0, p.giro + sigue, calma || pie ? 0 : Math.sin(t * 0.7 * p.k + p.f) * 0.02)), tam.setScalar(visible ? p.talla : 0)); o.setMatrixAt(i, m4);
+            const a = Math.atan2(bola.x - p.x, bola.z - p.z) - p.mira, sigue = p.juez ? limitar(Math.atan2(p.x - bola.x, p.z - bola.z) - p.giro, -0.7, 0.7) * 0.8 : limitar(Math.atan2(Math.sin(a), Math.cos(a)), -0.5, 0.5) * 0.45;
+            m4.compose(donde.set(p.x + (pie ? 0.22 * Math.sin(p.mira) : 0), p.y + bote, p.z + (pie ? 0.22 * Math.cos(p.mira) : 0)), q.setFromEuler(e.set(0, p.giro + sigue, calma || pie ? 0 : Math.sin(t * 0.7 * p.k + p.f) * 0.02)), tam.setScalar(visible ? p.talla : 0)); o.setMatrixAt(i, m4);
           });
           o.instanceMatrix.needsUpdate = true;
         }

@@ -39,7 +39,8 @@ test('cada pareja juega a su manera', () => {
   const base = golpes(null), globos = golpes('globos'), dejadas = golpes('dejadas'), remate = golpes('remate');
   assert.ok(globos('globo') > base('globo') * 1.8, `globos ${globos('globo')} y ${base('globo')}`);
   assert.ok(dejadas('dejada') > base('dejada') * 1.8, `dejadas ${dejadas('dejada')} y ${base('dejada')}`);
-  assert.ok(remate('remate') > base('remate'), `remates ${remate('remate')} y ${base('remate')}`);
+  const todo = (g) => g('remate') / (g('remate') + g('bandeja') + g('vibora')); // de las bolas altas, cuántas remata
+  assert.ok(todo(remate) > 0.5 && todo(remate) > todo(base) * 2, `remates ${todo(remate)} y ${todo(base)}`);
 });
 
 test('tu jugador: un guardado raro se corrige y los puntos fuertes no pasan del total', () => {
@@ -60,11 +61,44 @@ test('el juez canta primero al que saca', () => {
 });
 
 test('los entrenamientos se repiten solos, no cansan y se pueden hacer bien', () => {
-  for (const entreno of ['remate', 'globo', 'puerta']) {
+  for (const entreno of ['remate', 'bandeja', 'vibora', 'globo', 'dejada', 'cristal', 'contrapared', 'puerta']) {
     const p = new Partido({ nivel: 'normal', formato: 'rapido', entreno, azar: semilla(3) }); let listos = 0, puntos = 0;
     for (let t = 0; t < 40; t += 1 / 60) for (const e of p.actualizar(1 / 60, [{ x: 0, z: 0 }])) { if (e.tipo === 'ensayo') listos++; if (e.tipo === 'punto') puntos++; }
     assert.ok(listos >= 5, `${entreno}: ${listos} ensayos`); assert.equal(puntos, 0); assert.equal(p.yo.energia, 1); assert.ok(p.ensayos.n >= 5);
   }
+});
+
+test('en cada entrenamiento vale el golpe que toca, y si es otro dice cuál ha salido', () => {
+  // Una persona que prepara el golpe al cuarto de segundo y lo mantiene `dura`.
+  const entrena = (entreno, golpe, dura, dir = {}) => {
+    const p = new Partido({ nivel: 'normal', formato: 'rapido', entreno, azar: semilla(5) }), dicho = {}, toques = []; let desde = null, cristal = false;
+    for (let t = 0; t < 200 && p.ensayos.n < 25; t += 1 / 60) {
+      const viene = p.vieneAlHumano(); if (!viene) desde = null; else desde ??= t + 0.25;
+      for (const e of p.actualizar(1 / 60, [{ x: 0, z: 0, ...(viene && t >= desde && dir), corre: viene, golpe: viene && t >= desde && t <= desde + dura ? golpe : null }])) {
+        if (e.tipo === 'golpe') { if (e.quien === 1) toques.push(cristal); cristal = false; } else if (e.tipo === 'cristal') cristal = true;
+        if (e.tipo === 'ensayo') dicho[e.titulo] = (dicho[e.titulo] || 0) + 1;
+      }
+    }
+    return { bien: p.ensayos.bien / p.ensayos.n, dicho, toques };
+  };
+  const TOQUE = 0.05, MEDIO = 0.24, TODO = 0.8;
+  for (const [e, golpe, dura, dir] of [['bandeja', 'plano', TOQUE], ['remate', 'remate', TOQUE], ['remate', 'remate', MEDIO, { z: -1 }], ['vibora', 'plano', MEDIO], ['vibora', 'plano', MEDIO, { x: 1 }], ['dejada', 'dejada', TOQUE], ['cristal', 'plano', MEDIO], ['cristal', 'globo', MEDIO], ['vibora', 'plano', TODO], ['contrapared', 'plano', MEDIO, { z: 1 }]]) { const r = entrena(e, golpe, dura, dir); assert.ok(r.bien > 0.6, `${e}: solo bien ${r.bien}, ${JSON.stringify(r.dicho)}`); }
+  for (const [e, golpe, dura, dice, dir] of [['bandeja', 'plano', MEDIO, 'Eso es una víbora'], ['bandeja', 'remate', TODO, 'Eso es un remate', { x: 1 }], ['contrapared', 'plano', MEDIO, 'Buena, pero de cara'], ['vibora', 'plano', TOQUE, 'Eso es una bandeja'], ['dejada', 'plano', MEDIO, 'Eso no es una dejada']]) { const r = entrena(e, golpe, dura, dir); assert.equal(r.bien, 0); assert.ok(r.dicho[dice] > 8, `${e}: ${JSON.stringify(r.dicho)}`); }
+  const { toques } = entrena('cristal', 'plano', MEDIO); assert.ok(toques.length > 12 && toques.every(Boolean), 'en la salida de cristal nunca se le pega antes de que dé en él');
+});
+
+test('los rivales juegan por alto como en el pádel: encima de la red rematan y, más atrás, bandeja o víbora', () => {
+  const alto = { cerca: [0, 0], lejos: [0, 0] }, dejadas = { atras: 0, red: 0 }; let vibora = 0, bandeja = 0;
+  for (let s = 1; s <= 5; s++) {
+    const p = new Partido({ nivel: 'normal', formato: 'partido', demo: true, azar: semilla(90 + s) });
+    for (let t = 0; t < 420; t += 1 / 30) for (const e of p.actualizar(1 / 30, [])) if (e.tipo === 'golpe') {
+      if (['remate', 'bandeja', 'vibora'].includes(e.clase)) { const q = alto[Math.abs(e.z) < 4 ? 'cerca' : 'lejos']; q[0]++; q[1] += e.clase === 'remate'; vibora += e.clase === 'vibora'; bandeja += e.clase === 'bandeja'; }
+      if (e.clase === 'dejada') dejadas[p.parejas[-e.quien].filter((r) => Math.abs(r.z) < 4.8).length ? 'red' : 'atras']++;
+    }
+  }
+  const parte = ([n, r]) => r / n, todas = (alto.cerca[1] + alto.lejos[1]) / (alto.cerca[0] + alto.lejos[0]), cuenta = JSON.stringify({ alto, dejadas, vibora, bandeja });
+  assert.ok(todas > 0.12 && todas < 0.5, 'ni lo rematan todo ni no rematan nunca: ' + cuenta); assert.ok(parte(alto.cerca) > parte(alto.lejos) * 2, cuenta);
+  assert.ok(vibora > 15 && bandeja > 15, cuenta); assert.ok(dejadas.atras >= 5 && dejadas.atras > dejadas.red * 3, 'las dejadas, con los rivales atrás: ' + cuenta);
 });
 
 test('dos personas: cada una mueve a su jugador y nadie más', () => {

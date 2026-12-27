@@ -1,11 +1,11 @@
 // Teclado, pantalla táctil y mandos. Cada fotograma dice qué pide cada persona: { x, z, corre, golpe }.
 (function (P) {
   const DIR_A = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }, DIR_B = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const GOLPE_A = { Space: 'plano', KeyN: 'dejada', KeyM: 'globo' }, GOLPE_B = { Enter: 'plano', Semicolon: 'dejada', Quote: 'globo' };
+  const GOLPE_A = { Space: 'plano', KeyB: 'remate', KeyN: 'dejada', KeyM: 'globo' }, GOLPE_B = { Enter: 'plano', Backslash: 'remate', Semicolon: 'dejada', Quote: 'globo' }; // Backslash es la Ç
   // Jugando solo valen las letras y las flechas. Si sois dos, cada uno tiene su parte del teclado.
   const TECLAS = { 1: [{ dir: { ...DIR_A, ...DIR_B }, golpe: GOLPE_A }], 2: [{ dir: DIR_A, golpe: GOLPE_A, shift: 'ShiftLeft' }, { dir: DIR_B, golpe: GOLPE_B, shift: 'ShiftRight' }] };
   // Botones de un mando corriente, por su número: 0 abajo, 1 derecha, 2 izquierda, 3 arriba.
-  const BOTON = { 0: 'plano', 2: 'dejada', 1: 'globo', 3: 'globo' }, CORRE = [4, 5, 6, 7];
+  const BOTON = { 0: 'plano', 3: 'remate', 2: 'dejada', 1: 'globo' }, CORRE = [4, 5, 6, 7];
   const limitar = (v) => Math.max(-1, Math.min(1, v));
 
   // jugando(): si las teclas mueven a alguien ahora. alMando(orden): 'pausa', 'aceptar', 'atras', 'arriba', 'abajo', 'izquierda' o 'derecha', fuera del juego.
@@ -82,7 +82,7 @@
     }
 
     // Cómo se llama cada botón para esa persona, según lo que esté usando.
-    const NOMBRES = { teclas: [{ plano: 'Espacio', corre: 'Mantén Shift' }, { plano: 'Enter', corre: 'Mantén Shift derecho' }], mando: { plano: 'A', corre: 'Mantén el gatillo' }, tactil: { plano: 'Plano', corre: 'Palanca hasta el borde' } };
+    const NOMBRES = { teclas: [{ plano: 'Espacio', remate: 'B', corre: 'Mantén Shift' }, { plano: 'Enter', remate: 'Ç', corre: 'Mantén Shift derecho' }], mando: { plano: 'A', remate: 'Y', corre: 'Mantén el gatillo' }, tactil: { plano: 'Plano', remate: 'Remate', corre: 'Palanca hasta el borde' } };
     const rotulos = (i) => ({ ...(usa[i] === 'teclas' ? NOMBRES.teclas[i] : NOMBRES[usa[i]]), flechas: usa[i] !== 'teclas' || i === 1 });
 
     return { leer, soltar, mirarMandos, rotulos, cuantosMandos: () => mandos().length, ponerPersonas(n) { personas = n; if (n === 2 && usa[0] === 'tactil') usa[0] = 'teclas'; if (n === 2) usa[1] = mandos().length ? 'mando' : 'teclas'; soltar(); } };
