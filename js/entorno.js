@@ -2,7 +2,7 @@
 (function (P) {
   const { min, max, abs, sin, cos, floor, hypot, PI } = Math, mezcla = (a, b, t) => a + (b - a) * t, limitar = (v, a, b) => max(a, min(b, v));
 
-  P.crearEntorno = function (THREE, { escena, render, V, mat, malla, caja, textura, calma, ligero, potente }) {
+  P.crearEntorno = function (THREE, { escena, render, V, mat, malla, caja, textura, calma, ligero, potente, espejos }) {
     const { C } = P;
     let s = 12345; const azar = () => ((s = (s * 16807) % 2147483647) / 2147483647); // decorado siempre igual
 
@@ -28,12 +28,14 @@
     // Texturas que se miden en metros: `lado` es lo que ocupa una repetición.
     const aMetros = (geo, lado, ejeX = 'x', ejeY = 'z') => { const p = geo.attributes.position, u = geo.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p['get' + ejeX.toUpperCase()](i) / lado, p['get' + ejeY.toUpperCase()](i) / lado); return geo; };
     // Une en una sola malla todo lo inmóvil que comparte material, para dibujarlo de una vez.
-    function fundir(raiz, saltar = []) {
+    // `hermanar`: también junta los materiales que solo se diferencian en el color, que pasa a ir en cada punto; los de `sueltos` no se tocan. Cuantas menos piezas, menos trabajo para el procesador.
+    function fundir(raiz, saltar = [], hermanar = false, sueltos = []) {
+      const clase = (m) => (hermanar && m.type === 'MeshStandardMaterial' && !m.normalMap && !m.transparent && !m.alphaTest && !m.userData.brillo && !sueltos.includes(m) && (m.userData.finura || !Object.hasOwn(m, 'onBeforeCompile')) ? [m.map?.uuid, Math.round(m.roughness * 7), Math.round(m.metalness * 5), Math.round(m.envMapIntensity * 3), m.side, m.emissive.getHex() && m.emissive.getHex() + '*' + m.emissiveIntensity, m.userData.finura].join() : m.uuid);
       const grupos = new Map(), quitar = []; raiz.updateMatrixWorld(true); const inversa = raiz.matrixWorld.clone().invert();
       const visitar = (o) => {
         if (saltar.includes(o)) return;
         if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh) {
-          const k = o.material.uuid + o.castShadow + o.receiveShadow; if (!grupos.has(k)) grupos.set(k, []);
+          const k = clase(o.material) + o.castShadow + o.receiveShadow; if (!grupos.has(k)) grupos.set(k, []);
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(inversa.clone().multiply(o.matrixWorld)); grupos.get(k).push([o, g]); quitar.push(o);
         }
         o.children.forEach(visitar);
@@ -42,8 +44,22 @@
       for (const lista of grupos.values()) {
         const geo = new THREE.BufferGeometry();
         for (const [n, t] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(lista.reduce((k, [, g]) => k + g.attributes[n].count * t, 0)); let i = 0; for (const [, g] of lista) { a.set(g.attributes[n].array, i); i += g.attributes[n].array.length; } geo.setAttribute(n, new THREE.BufferAttribute(a, t)); }
-        const [o] = lista[0], m = new THREE.Mesh(geo, o.material); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; raiz.add(m);
+        const [o] = lista[0]; let { material } = o;
+        if (lista.some(([q]) => q.material !== material)) {
+          const { onBeforeCompile, customProgramCacheKey } = material, a = new Float32Array(geo.attributes.position.count * 3); let i = 0; for (const [q, g] of lista) for (let n = g.attributes.position.count; n--; i += 3) q.material.color.toArray(a, i); geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
+          material = Object.assign(material.clone(), { vertexColors: true }); material.color.set('#fff'); if (o.material.userData.finura) Object.assign(material, { onBeforeCompile, customProgramCacheKey });
+        }
+        const m = new THREE.Mesh(geo, material); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; raiz.add(m);
       }
+    }
+
+    // Dibuja un modelo en muchos sitios de una sola vez, con instancias. lista: [x, y, z, giro, escala] o la matriz ya hecha.
+    // Lo repetido lleva su propia copia del material: si la comparte con piezas sueltas, Three.js tiene que rehacer cuentas en cada cuadro al pasar de unas a otras.
+    const copias = new Map(), sombraRepetida = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    const copiar = (m) => { if (!copias.has(m)) { const c = m.clone(); c.onBeforeCompile = (...a) => m.onBeforeCompile(...a); c.customProgramCacheKey = () => m.customProgramCacheKey(); copias.set(m, c); } return copias.get(m); };
+    function repetir(modelo, lista) {
+      fundir(modelo);
+      for (const o of modelo.children.filter((q) => q.isMesh)) { const n = new THREE.InstancedMesh(o.geometry, copiar(o.material), lista.length); n.customDepthMaterial = sombraRepetida; lista.forEach((l, i) => { if (!l.isMatrix4) { const [x, y, z, giro = 0, k = 1] = l; l = new THREE.Matrix4().makeRotationY(giro).scale(V(k, k, k)).setPosition(x, y, z); } n.setMatrixAt(i, l); }); n.castShadow = o.castShadow; n.receiveShadow = o.receiveShadow; escena.add(n); }
     }
 
     // ---- Cielo y luz ---------------------------------------------------------------------------
@@ -111,17 +127,18 @@
     matMalla.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, { toque, empuje }); sh.vertexShader = 'uniform vec3 toque, empuje;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += empuje * exp(-2.5 * dot(position - toque, position - toque));'); };
     const panelMalla = (w, h, tosco) => { const geo = new THREE.PlaneGeometry(w, h, tosco ? 1 : Math.ceil(w * 4), tosco ? 1 : Math.ceil(h * 4)), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / PASO, (uv.getY(i) * h) / PASO); return new THREE.Mesh(geo, matMalla); };
     const acero = new THREE.MeshStandardMaterial({ color: '#20262b', metalness: 0.35, roughness: 0.42 }), cromo = new THREE.MeshStandardMaterial({ color: '#c9ced2', metalness: 0.9, roughness: 0.28 });
-    // El cristal casi no se ve de frente y refleja el cielo al mirarlo de lado.
-    const vidrio = (base, reflejo) => new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { cielo: { value: cubo.texture }, base: { value: base }, reflejo: { value: reflejo } },
+    // El cristal deja pasar casi todo de frente y refleja cada vez más de lado. Refleja la plaza, retratada en un cubo al empezar; el del fondo, además, lo que pasa en la pista en ese momento.
+    const plazaVista = { value: cubo.texture }, vidrio = (tinte, brillo) => new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false, uniforms: { plaza: plazaVista, tinte: { value: tinte }, brillo: { value: brillo }, tEspejo: espejos.cristal.imagen, mEspejo: espejos.cristal.matriz, uEspejo: espejos.cristal.fuerza },
       vertexShader: 'varying vec3 vP, vN; void main(){ vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: `uniform samplerCube cielo; uniform float base, reflejo; varying vec3 vP, vN;
-        void main(){ vec3 v = normalize(vP - cameraPosition), n = normalize(vN); float f = pow(1. - abs(dot(v, n)), 3.);
-          gl_FragColor = vec4(mix(vec3(.045, .1, .09), textureCube(cielo, reflect(v, n)).rgb, clamp(.25 + f * 1.4, 0., 1.)), clamp(base + reflejo * f, 0., .8));
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
+      fragmentShader: `uniform samplerCube plaza; uniform sampler2D tEspejo; uniform mat4 mEspejo; uniform float tinte, brillo, uEspejo; varying vec3 vP, vN;
+        void main(){ vec3 v = normalize(vP - cameraPosition), n = normalize(vN), d = reflect(v, n); float f = pow(1. - abs(dot(v, n)), 4.), k = .1 + .9 * f;
+          vec3 s = (vec3(18., 14., 28.) * sign(d) - vP) / d; if (d.y < 0.) s.y = -vP.y / d.y; d = vP + d * min(s.x, min(s.y, s.z)) - vec3(0., 2.2, 0.); // lo que hay a esa distancia, y no en el infinito
+          vec3 r = textureCube(plaza, d).rgb;
+          if (uEspejo > 0. && vP.z < -9.9 && cameraPosition.z > vP.z) { vec4 e = mEspejo * vec4(vP, 1.); r = texture2D(tEspejo, e.xy / e.w).rgb; k = max(k, uEspejo); }
+          k *= brillo; float a = k + tinte * (1. - k); gl_FragColor = vec4((r * k + vec3(.16, .3, .28) * tinte * (1. - k)) / a, min(a, .85));
         }` });
-    const vidrioLejos = vidrio(0.1, 0.75), vidrioCerca = vidrio(0.035, 0.3), canto = new THREE.MeshStandardMaterial({ color: '#a9cfd6', roughness: 0.2, transparent: true, opacity: 0.45 });
+    const vidrioLejos = vidrio(0.07, 1), vidrioCerca = vidrio(0.025, 0.4), canto = new THREE.MeshStandardMaterial({ color: '#a9cfd6', roughness: 0.2, transparent: true, opacity: 0.45 });
     const dorado = new THREE.MeshStandardMaterial({ color: '#cfae6c', metalness: 0.3, roughness: 0.42 }), azulRed = mat('#0f45b4', { roughness: 0.6 });
     // Una pista entera de paredes: perfil dorado por fuera, malla negra y fondos de cristal seguido, sin postes en medio. La vecina va más simple.
     function cerrar(raiz, tosco) {
@@ -156,7 +173,7 @@
       for (const y of [0.06, alto / 2, alto - 0.03]) escena.add(caja(0.04, 0.04, ancho, dorado, x, y, hoja)); for (const d of [-1, 1]) escena.add(caja(0.04, alto - 0.06, 0.04, dorado, x, alto / 2, hoja + (d * ancho) / 2)); escena.add(caja(0.05, 0.16, 0.03, cromo, x + sx * 0.03, 1.05, hoja + sz * ancho * 0.42, false));
     }
     // Focos: un brazo dorado que sale curvado del poste y sostiene una barra de led sobre cada esquina.
-    const pantalla = new THREE.MeshStandardMaterial({ color: '#e8edf0', roughness: 0.25, metalness: 0.1, emissive: '#fff6e0', emissiveIntensity: 0.3 });
+    const pantalla = new THREE.MeshStandardMaterial({ color: '#e8edf0', roughness: 0.25, metalness: 0.1, emissive: '#fff1d6', emissiveIntensity: 1.5 }); pantalla.userData.brillo = [4.2, 3.8, 3.1];
     for (const sx of [1, -1]) for (const z of [-8, 8]) {
       const brazo = new THREE.CubicBezierCurve3(V(sx * 5.05, 3.95, z), V(sx * 7.5, 3.95, z), V(sx * 7.6, 6.9, z), V(sx * 5.95, 6.9, z)); escena.add(malla(new THREE.TubeGeometry(brazo, 24, 0.035, 8), dorado));
       const f = new THREE.Shape(); f.moveTo(-0.95, 0); f.lineTo(0.95, 0); f.lineTo(0.18, 0.3); f.lineTo(-0.18, 0.3); const placa = new THREE.ExtrudeGeometry(f, { depth: 0.03, bevelEnabled: false }); placa.rotateX(-PI / 2); placa.rotateY(-PI / 2 * sx);
@@ -172,22 +189,24 @@
     for (const [z, m, r] of [[-1.75, vivo, 0.2], [2.5, paletero, -0.3]]) { const b = malla(new THREE.CapsuleGeometry(0.15, 0.42, 6, 14), m, -10.2, 0.63, z); b.rotation.set(PI / 2, 0, r); b.scale.z = 1.25; escena.add(b, malla(new THREE.CylinderGeometry(0.033, 0.033, 0.2, 10), botella, -10.1, 0.59, z - 0.62, false), malla(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 8), lona, -10.1, 0.705, z - 0.62, false)); }
 
     // ---- La plaza ------------------------------------------------------------------------------------
-    const plaza = P.crearPlaza(THREE, { escena, V, mat, malla, caja, textura, ligero, potente, azar, pintar, en, ruido: { basto, medio, fino, fibra }, N, aMetros, acero }); s = 2037854353; // el público, siempre el mismo aunque cambie la plaza
-    fundir(plaza.farola); for (const [x, z] of plaza.farolas) { const f = plaza.farola.clone(); f.position.set(x, plaza.SUELO, z); escena.add(f); }
+    const plaza = P.crearPlaza(THREE, { escena, render, V, mat, malla, caja, textura, calma, ligero, potente, azar, pintar, en, ruido: { basto, medio, fino, fibra }, N, aMetros, acero, repetir, espejo: ligero ? null : espejos.suelo }); s = 2037854353; // el público, siempre el mismo aunque cambie la plaza
+    // El metal y el hormigón también llevan su grano: ni el brillo es igual en todas partes ni la superficie es perfecta.
+    plaza.detallar(dorado, { lado: 0.8, grano: 0.03, relieve: 0.05 }); plaza.detallar(acero, { lado: 0.6, grano: 0.05, relieve: 0.05 }); plaza.detallar(matHormigon, { lado: 0.9, grano: 0.08, relieve: 0.3 }); plaza.detallar(matMoqueta, { lado: 0.5, grano: 0.16, relieve: 0.5 });
 
     // ---- Grada ----------------------------------------------------------------------------------------
     // Dos gradas de quita y pon con pasillo en medio, para que se vea la puerta de la ermita.
-    const sitios = [], asiento = new THREE.MeshStandardMaterial({ color: '#24506f', roughness: 0.55 }), GRADA = { filas: 3, ancho: 4.9, x: 4.15 };
+    const sitios = [], asiento = new THREE.MeshStandardMaterial({ color: '#24506f', roughness: 0.55 }), GRADA = { filas: 3, ancho: 4.9, x: 4.15 }, butacas = [], butaca = new THREE.Group();
     for (const lado of [-1, 1]) {
       const { filas, ancho, x: cx } = GRADA, X = lado * cx;
       for (let i = 0; i < filas; i++) {
         escena.add(caja(ancho, 0.5 * (i + 1), 1.1, matHormigon, X, 0.25 * (i + 1), -12.6 - i * 1.1), caja(ancho, 0.03, 0.05, mat('#d6cba9'), X, 0.5 * (i + 1) + 0.005, -12.07 - i * 1.1, false));
-        for (let k = 0; k < 8; k++) { const x = X + (k - 3.5) * 0.59, y = 0.5 * (i + 1), z = -12.82 - i * 1.1; escena.add(caja(0.45, 0.05, 0.42, asiento, x, y + 0.41, z), caja(0.45, 0.34, 0.045, asiento, x, y + 0.63, z - 0.21), caja(0.06, 0.4, 0.06, acero, x, y + 0.2, z, false)); if (azar() < 0.86) sitios.push({ x: x + (azar() - 0.5) * 0.06, y, z: z + 0.04 }); }
+        for (let k = 0; k < 8; k++) { const x = X + (k - 3.5) * 0.59, y = 0.5 * (i + 1), z = -12.82 - i * 1.1; butacas.push([x, y, z]); if (azar() < 0.86) sitios.push({ x: x + (azar() - 0.5) * 0.06, y, z: z + 0.04 }); }
       }
       const lema = textura(1024, 104, (g, w, h) => { g.fillStyle = '#14233f'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3ecdf'; g.font = '700 66px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lado < 0 ? 'Plaza de la Rosa' : 'Montilla', w / 2, h / 2 + 5); });
       escena.add(malla(new THREE.PlaneGeometry(ancho, 0.5), new THREE.MeshStandardMaterial({ map: lema, roughness: 0.9 }), X, 0.25, -12.03, false));
       for (const sx of [-1, 1]) { const x = X + sx * (ancho / 2 + 0.05); for (const y of [0.55, 1]) { const b = caja(0.045, 0.045, 3.9, acero, x, y + 1, -13.7); b.rotation.x = Math.atan2(2, 4.4); escena.add(b); } for (let i = 0; i < 4; i++) escena.add(caja(0.045, 1.05, 0.045, acero, x, 0.75 + i * 0.44, -12.2 - i * 1.02)); }
     }
+    butaca.add(caja(0.45, 0.05, 0.42, asiento, 0, 0.41, 0), caja(0.45, 0.34, 0.045, asiento, 0, 0.63, -0.21), caja(0.06, 0.4, 0.06, acero, 0, 0.2, 0, false)); repetir(butaca, butacas);
     sitios.push(...plaza.sitios); // y los de las terrazas
 
     // ---- Silla del juez --------------------------------------------------------------------------------
@@ -200,13 +219,14 @@
       escena.add(caja(0.52, 0.05, 0.62, azulM, x, y + 0.41, 0), caja(0.05, 0.55, 0.62, azulM, x + 0.26, y + 0.76, 0), caja(0.3, 0.04, 0.6, blanco, x - 0.42, y + 0.02, 0));
     }
 
-    fundir(escena, []);
+    const cierre = [dorado, matMalla, matRed, azulRed, lona, canto], suelos = [matCesped, matLiso, matMoqueta, ...plaza.suelos]; fundir(escena, [], true, [...cierre, ...suelos, ...plaza.debajo]);
 
     return {
       silla,
-      sitios, azar, matMalla, sol,
+      sitios, azar, matMalla, sol, plazaVista, cristales: [vidrioLejos, vidrioCerca], suelos, cierre, debajo: plaza.debajo, farolas: plaza.farolas,
       golpeMalla(e) { temblor.t = 0; toque.value.set(e.x, e.y, e.z); temblor.dir.set(0, 0, 0)[e.eje] = e.signo * (e.exterior ? -1 : 1) * min(0.3, 0.05 + 0.016 * e.fuerza); },
       mover(t, dt) {
+        if (!calma) plaza.soplar(t);
         temblor.t += dt; empuje.value.copy(temblor.dir).multiplyScalar(temblor.t < 1.2 ? Math.exp(-5 * temblor.t) * cos(26 * temblor.t) : 0);
       },
     };

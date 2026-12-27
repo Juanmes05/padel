@@ -11,6 +11,8 @@ Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `B` 
 
 Está en `js/plaza.js` y se dibuja entera con código, a escala y a partir de fotos: el Teatro Garnelo a la izquierda, la Ermita de la Rosa al fondo y la Tercia a la derecha. El plano sale de [OpenStreetMap](https://www.openstreetmap.org/copyright) (© colaboradores de OpenStreetMap, licencia ODbL). Es una recreación: hay detalles simplificados y no lleva marcas ni nombres de comercios.
 
+Las texturas llevan relieve, aspereza y sombra en las juntas, también pintados por código (`js/materia.js`). `js/efectos.js` pone los reflejos del suelo y del cristal, el halo de las luces, la luz que se ve en el aire y el color final. Si el equipo no llega, el juego baja primero la resolución interna y luego quita efectos de uno en uno, solo si con eso va más fluido. En móviles se queda con el color y unos halos sencillos.
+
 ## Cómo está hecho
 
 HTML y JavaScript sin compilar, con [Three.js](https://threejs.org) para los gráficos. Online, los navegadores se conectan entre sí (WebRTC): quien crea la sala lleva el partido, y [PeerJS](https://peerjs.com) solo los pone en contacto. Si sus redes no les dejan conectarse, los mensajes dan un rodeo, cifrados, por un servicio público de mensajería MQTT (`js/paso.js`).

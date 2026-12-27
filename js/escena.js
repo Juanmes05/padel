@@ -14,15 +14,15 @@
       const c = document.createElement('canvas'); c.width = w; c.height = h; dibuja(c.getContext('2d'), w, h);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = potente ? 16 : 8; return t;
     };
-    const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
+    const ligero = matchMedia('(pointer: coarse)').matches; // móviles y tabletas: texturas y sombras más pequeñas, y sin efectos
+    const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: ligero, powerPreference: 'high-performance' }); // en el ordenador se suaviza antes de los efectos
     render.shadowMap.enabled = true;
     render.shadowMap.type = THREE.PCFSoftShadowMap;
-    render.toneMapping = THREE.ACESFilmicToneMapping;
+    P.afinarLuz(THREE, render, ligero);
     render.toneMappingExposure = 0.92;
-    const ligero = matchMedia('(pointer: coarse)').matches; // móviles y tabletas: texturas y sombras más pequeñas
     // Con una gráfica de las buenas se dibuja con más puntos de los que tiene la pantalla y con sombras, suelos y árboles más finos.
     const potente = !ligero && (() => { const gl = render.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /RTX|GTX 1\d{3}|Radeon RX \d{4}|Arc\(TM\) [AB]\d|Apple M\d+ (Pro|Max|Ultra)/.test(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); })();
-    let densidad = Math.min(devicePixelRatio || 1, 2), extra = potente ? 2 : 1;
+    let densidad = Math.min(devicePixelRatio || 1, 2), extra = potente ? 2 : 1; const LLENO = extra;
 
     const escena = new THREE.Scene();
     // Lo que se mueve va en `mundo`. La pista es igual por los dos lados: girarlo media vuelta da la vista de quien juega al otro lado de la red.
@@ -30,7 +30,7 @@
     const crearVista = () => ({ camara: new THREE.PerspectiveCamera(40, 1, 0.2, 700), ojo: V(0, 6, 17), foco: V(0, 0.5, -1), asoma: 0, sube: 0, aparta: 0 });
     const vistas = [crearVista(), crearVista()], camara = vistas[0].camara; let partida = false; // partida: dos personas en contra, una mitad de la pantalla para cada una
 
-    const taller = { escena, render, V, mat, malla, caja, textura, calma, ligero, potente }, entorno = P.crearEntorno(THREE, taller), jugadores = P.crearJugadores(THREE, taller);
+    const taller = { escena, render, V, mat, malla, caja, textura, calma, ligero, potente, espejos: P.crearEspejos(THREE) }, entorno = P.crearEntorno(THREE, taller), jugadores = P.crearJugadores(THREE, taller);
     escena.updateMatrixWorld(true); for (const o of escena.children) if (o !== mundo) o.traverse((q) => { q.matrixAutoUpdate = false; }); // el decorado no se mueve: no hace falta recolocarlo en cada imagen
     render.compile(escena, camara); // la tarjeta gráfica va preparando el decorado mientras se terminan los cuerpos
     const cuerpos = await pedido;
@@ -40,9 +40,9 @@
     function vestir(i, ropa, mano = 1) {
       const modelo = typeof ropa.cuerpo === 'object' ? ropa.cuerpo : modelos[ropa.cuerpo ?? i];
       if (munecos[i].modelo === modelo) { munecos[i].vestir(ropa, mano); return; }
-      munecos[i].quitar(); const m = (munecos[i] = jugadores.crear(modelo, ropa, mano)); m.modelo = modelo; mundo.add(m.g);
+      munecos[i].quitar(); const m = (munecos[i] = jugadores.crear(modelo, ropa, mano)); m.modelo = modelo; mundo.add(m.g); efectos.reflejable(m.g);
     }
-    const publico = jugadores.crearPublico(cuerpos.slice(P.ELENCO.length), entorno.sitios, entorno.azar, entorno.silla); escena.add(publico.grupo);
+    const publico = jugadores.crearPublico(cuerpos.slice(P.ELENCO.length), entorno.sitios, entorno.azar, entorno.silla); escena.add(publico.grupo); Object.assign(entorno, { publico, mundo });
     const limitar = (v, a, b) => Math.max(a, Math.min(b, v)), suave = (t) => t * t * (3 - 2 * t), rampa = (v, a, b) => suave(limitar((v - a) / (b - a), 0, 1)), amortiguar = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), m4 = new THREE.Matrix4();
     let alegria = 0;
 
@@ -57,6 +57,7 @@
     borde.onBeforeRender = (r, e, camara) => { const d = lejosDe.setFromMatrixPosition(bola.matrixWorld).distanceTo(ojoDe.setFromMatrixPosition(camara.matrixWorld)); borde.matrixWorld.copy(bola.matrixWorld).scale(agranda.setScalar(1 + Math.min(0.55, 0.021 * d))); };
     const plana = (geo, color, op) => { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, toneMapped: false })); o.rotation.x = -Math.PI / 2; o.visible = false; mundo.add(o); return o; };
     const sombra = plana(new THREE.CircleGeometry(0.09, 20), '#04142e', 0.5); sombra.visible = true;
+    const efectos = ligero ? P.sinEfectos(THREE, render, escena, textura) : P.crearEfectos(THREE, { render, escena, V, potente, espejos: taller.espejos, entorno, bola }); for (const o of [bola, ...munecos.map((m) => m.g)]) efectos.reflejable(o);
     // Ayudas de una persona: dónde bota, dónde colocarse, a dónde apunta, su flecha y la fuerza que lleva.
     const crearAyudas = (color) => {
       const a = { color, carga1: new THREE.Color(color), aro: plana(new THREE.RingGeometry(0.24, 0.31, 36), '#ffffff', 0.9), punto: plana(new THREE.CircleGeometry(0.07, 16), '#ffffff', 0.9),
@@ -81,11 +82,15 @@
 
     // ---- Cámaras -----------------------------------------------------------------------------
     let sacudida = 0, lento = 0, calidad = 2;
-    const aliviar = () => { extra = 1; tamano(); }; // quita los puntos de más
+    // Si el equipo no llega se quitan primero los puntos de más y luego, uno a uno, los efectos. Se recuerda durante un día para no volver a pasar por los tirones en cada partida.
+    let quitados = 0; const grafica = (() => { const gl = render.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; })();
+    const sobra = () => extra === LLENO || efectos.sobra(), quitar = () => { if (extra === LLENO) { extra = potente ? 1 : 0.8; tamano(); } else if (efectos.sobra()) efectos.aliviar(); else return; quitados++; }, recordar = () => { try { localStorage.setItem('padel-grafica', JSON.stringify({ grafica, quitados, cuando: Date.now() })); } catch {} };
+    const aliviar = () => { quitar(); recordar(); }, volver = () => { if (!quitados) return; quitados--; if (!quitados) { extra = LLENO; tamano(); } else efectos.volver(); recordar(); };
     const apilado = matchMedia('(max-width: 760px)');
     function tamano() {
       const w = lienzo.clientWidth || innerWidth, h = lienzo.clientHeight || innerHeight;
-      render.setPixelRatio(Math.max(densidad, Math.min(densidad * extra, Math.sqrt(9e6 / (w * h))))); render.setSize(w, h, false); // como mucho, unos 9 millones de puntos
+      render.setPixelRatio(densidad); render.setSize(w, h, false);
+      efectos.tamano((w * densidad) / (partida ? 2 : 1), h * densidad, potente ? Math.max(1, Math.min(extra, Math.sqrt(9e6 / (w * h)) / densidad)) : extra * Math.min(1, Math.sqrt(1.1e6 / (w * h)) / densidad), partida ? 2 : 1); // cuántos puntos se dibujan de verdad: 9 millones como mucho, o 1,1 en las gráficas sencillas (y luego se afila)
       for (const { camara } of vistas) {
         camara.aspect = w / (partida ? 2 : 1) / h;
         // En pantallas estrechas se abre el ángulo para que quepa la pista a lo ancho.
@@ -177,7 +182,7 @@
       const v = camaraLenta, w = lienzo.clientWidth, h = lienzo.clientHeight;
       v.camara.aspect = w / h; v.camara.fov = w < h ? 68 : 52; v.camara.updateProjectionMatrix();
       v.foco.lerp(V(b.x, limitar(b.y, 0.9, 5), b.z), 1 - Math.exp(-7 * dt)); apuntar(v, dt);
-      entorno.matMalla.opacity = 0.6; mundo.rotation.y = 0; render.setScissorTest(false); render.setViewport(0, 0, w, h); render.render(escena, v.camara);
+      entorno.matMalla.opacity = 0.6; mundo.rotation.y = 0; render.setScissorTest(false); efectos.pintar(0, v.camara, 0, w, h);
       if (rep.t < rep.hasta) return true;
       rep = null; rastro.length = 0; return false;
     }
@@ -228,7 +233,7 @@
       // Si el equipo no llega a ~45 fps durante un rato, baja la resolución y luego las sombras.
       lento = dt > 0.022 && document.hasFocus() ? lento + 1 : Math.max(0, lento - 2);
       if (lento > 70 && calidad > 0) {
-        lento = 0; if (extra > 1) extra = 1; else if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) { const s = entorno.sol.shadow; s.mapSize.setScalar(1024); s.map?.dispose(); s.map = null; } else densidad = 0.75;
+        lento = 0; if (sobra()) aliviar(); else if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) { const s = entorno.sol.shadow; s.mapSize.setScalar(1024); s.map?.dispose(); s.map = null; } else densidad = 0.75;
         tamano();
       }
       const dos = !demo && !retrato && partido.modo === 'contra'; if (dos !== partida) { partida = dos; tamano(); }
@@ -252,10 +257,9 @@
       render.setScissorTest(partida);
       for (let i = 0; i < (partida ? 2 : 1); i++) {
         const v = vistas[i], x = (i * w) / 2, ancho = partida ? w / 2 : w;
-        render.setViewport(x, 0, ancho, h); render.setScissor(x, 0, ancho, h);
         entorno.matMalla.opacity = 0.85 - 0.6 * Math.min(1, Math.abs(v.asoma));
-        if (partida) { mundo.rotation.y = gente[i].id === 1 ? 0 : Math.PI; const visibles = ayudasDe[1 - i].piezas.filter((o) => o.visible); for (const o of visibles) o.visible = false; render.render(escena, v.camara); for (const o of visibles) o.visible = true; } // cada mitad, solo con sus ayudas
-        else { mundo.rotation.y = 0; render.render(escena, v.camara); }
+        if (partida) { mundo.rotation.y = gente[i].id === 1 ? 0 : Math.PI; const visibles = ayudasDe[1 - i].piezas.filter((o) => o.visible); for (const o of visibles) o.visible = false; efectos.pintar(i, v.camara, x, ancho, h); for (const o of visibles) o.visible = true; } // cada mitad, solo con sus ayudas
+        else { mundo.rotation.y = 0; efectos.pintar(0, v.camara, 0, w, h); }
       }
     }
 
@@ -279,6 +283,8 @@
     tamano();
     // Con la tarjeta gráfica ocupada (el juego abierto en varias ventanas) el aviso de que ya está puede no llegar nunca: pasado un rato se sigue igual.
     await Promise.race([render.compileAsync(escena, camara).catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
-    return { dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra: () => extra > 1, aliviar };
+    efectos.preparar(); efectos.retratar();
+    try { const g = JSON.parse(localStorage.getItem('padel-grafica')); if (g?.grafica === grafica && Date.now() - g.cuando < 864e5) for (let i = 0; i < g.quitados && sobra(); i++) quitar(); } catch {}
+    return { dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra, aliviar, volver, efectos };
   };
 })((globalThis.Padel ??= {}));

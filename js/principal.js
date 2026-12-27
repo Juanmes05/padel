@@ -258,19 +258,20 @@
   }
 
   // En pantallas de más de 60 Hz, si el equipo no llega a todos los refrescos, los fotogramas duran unos el doble que otros y se ve a tirones aunque vaya rápido.
-  // Entonces se dibuja uno de cada dos (o de cada tres), siempre igual. De vez en cuando prueba a volver a subir. Si ni así llega y se está dibujando con puntos de más, se quitan.
+  // Entonces se dibuja uno de cada dos (o de cada tres), siempre igual. De vez en cuando prueba a volver a subir. Pero antes de bajar de unas 70 por segundo prueba a quitar puntos de más y efectos, de uno en uno; si no se nota, lo devuelve y no insiste.
   function llevarRitmo() {
-    const l = []; let previo = 0, dibujado = 0, refresco = 0, cada = 1, n = 0, tarde = 0, sube = 0, espera = 20000, malas = 0;
+    const l = []; let previo = 0, dibujado = 0, refresco = 0, cada = 1, n = 0, tarde = 0, sube = 0, espera = 20000, malas = 0, desde = 0, ensayo = null, conforme = false;
     return (ahora) => {
-      const d = ahora - previo; previo = ahora; if (d > 250) { dibujado = ahora; n = tarde = 0; return true; } // venía de estar parado
+      const d = ahora - previo; previo = ahora; if (d > 250) { dibujado = desde = ahora; n = tarde = 0; return true; } // venía de estar parado
       if (d > 3) l.push(d); if (l.length >= 90) { refresco = [...l].sort((a, b) => a - b)[9]; l.length = 0; }
       if (!refresco) { dibujado = ahora; return true; }
       const van = Math.round((ahora - dibujado) / refresco); if (van < cada) return false;
       dibujado = ahora; n++; if (van > cada) tarde++;
       if (n >= 60) {
-        const mal = tarde > (cada > 1 ? 18 : 6); malas = mal ? malas + 1 : 0;
-        if (mal && (cada + 1) * refresco < 21.5) { if (sube) espera = Math.min(espera * 2, 300000); cada++; sube = ahora + espera; malas = 0; }
-        else if (malas > 3 && escena.sobra()) { escena.aliviar(); malas = 0; }
+        const mal = tarde > (cada > 1 ? 18 : 6), dura = (ahora - desde) / n; malas = mal ? malas + 1 : 0; desde = ahora;
+        if (ensayo) { if (++ensayo.van > 2) { if (dura > ensayo.antes * 0.94 && dura < 22) { escena.volver(); conforme = true; } ensayo = null; malas = 0; } }
+        else if (mal && (cada + 1) * refresco < (escena.sobra() && !conforme ? 15 : 21.5)) { if (sube) espera = Math.min(espera * 2, 300000); cada++; sube = ahora + espera; malas = 0; }
+        else if (malas > 2 && escena.sobra() && (!conforme || dura > 22)) { ensayo = { antes: dura, van: 0 }; escena.aliviar(); malas = 0; }
         else if (cada > 1 && ahora > sube) cada--;
         n = tarde = 0;
       }
