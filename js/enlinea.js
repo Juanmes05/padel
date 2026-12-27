@@ -4,6 +4,7 @@
   const FALLO = {
     red: 'No se ha podido conectar. Mira tu conexión a internet y prueba otra vez.',
     conexion: 'La sala existe, pero no se ha podido conectar con ella. Algunas redes de trabajo o de la universidad lo impiden: prueba con otra wifi o con los datos del móvil.',
+    dormida: 'La sala existe, pero quien la creó no contesta. Que tenga el juego abierto y en pantalla, recargad los dos la página y probad otra vez.',
     codigo: 'No hay ninguna sala abierta con ese código. Pide a quien la creó que mire si la tiene abierta.',
     navegador: 'Este navegador no puede conectarse con otros ordenadores. Prueba con Chrome, Edge, Firefox o Safari.',
     llena: 'La sala está llena: ya sois cuatro.', version: 'Uno de los dos tiene abierta una versión antigua del juego. Recargad la página los dos y probad otra vez.',

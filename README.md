@@ -13,6 +13,6 @@ Está en `js/plaza.js` y se dibuja entera con código, a escala y a partir de fo
 
 ## Cómo está hecho
 
-HTML y JavaScript sin compilar, con [Three.js](https://threejs.org) para los gráficos. Online, los navegadores se conectan entre sí (WebRTC): quien crea la sala lleva el partido, y [PeerJS](https://peerjs.com) solo los pone en contacto.
+HTML y JavaScript sin compilar, con [Three.js](https://threejs.org) para los gráficos. Online, los navegadores se conectan entre sí (WebRTC): quien crea la sala lleva el partido, y [PeerJS](https://peerjs.com) solo los pone en contacto. Si sus redes no les dejan conectarse, los mensajes dan un rodeo, cifrados, por un servicio público de mensajería MQTT (`js/paso.js`).
 
 Para probarlo en local, abre `index.html` o ejecuta `node servidor.js`. Las pruebas están en `pruebas/` y se ejecutan con Node, por ejemplo `node pruebas/enlinea.js`.
