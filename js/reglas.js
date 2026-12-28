@@ -104,6 +104,8 @@
     get oro() { return !this.desempate && this.puntos[0] === 3 && this.puntos[1] === 3; }
     // Se saca desde la derecha con puntos pares y desde la izquierda con impares.
     get ladoSaque() { return this.jugados % 2 === 0 ? 1 : -1; }
+    // Las parejas cambian de lado cada dos juegos, contando todos los del partido: 0, el de siempre; 1, el otro.
+    get lado() { return Math.floor([this.juegos, ...this.historial].reduce((n, [a, b]) => n + a + b, 0) / 2) % 2; }
     // Sacan los cuatro por orden: las parejas se alternan y, dentro de cada una, también sus dos jugadores (0 o 1).
     get turnoSaque() { return this.turnos[Marcador.i(this.saca)] % 2; }
     #pasarSaque(quien) { this.turnos[Marcador.i(this.saca)]++; this.saca = quien; }

@@ -147,6 +147,13 @@ test('marcador: punto de oro, set, desempate y partido', () => {
   m = new Marcador('rapido'); juego(m, 1); juego(m, 1); assert.equal(juego(m, 1), 'partido');
 });
 
+test('cada dos juegos se cambia de lado, sin perder la cuenta al acabar un set', () => {
+  const m = new Marcador('partido'), lados = [m.lado], gana = (q) => { for (let i = 0; i < 4; i++) m.punto(q); lados.push(m.lado); };
+  for (const q of [1, -1, 1, 1, 1, 1, 1]) gana(q); // 6-1: el set se cierra con siete juegos
+  assert.deepEqual(m.sets, [1, 0]); gana(-1); gana(-1); gana(1);
+  assert.deepEqual(lados, [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1]);
+});
+
 test('la puerta deja pasar la bola, y por encima o al lado hay malla', () => {
   const cruza = (y, z) => { const b = { x: 4.6, y, z, vx: 12, vy: 0, vz: 0, ef: 0, fuera: false }, ev = []; for (let i = 0; i < 20; i++) P.paso(b, C.DT, ev); return ev[0]; };
   assert.equal(cruza(1, 0.8).tipo, 'fuera'); assert.ok(cruza(1, 0.8).puerta);

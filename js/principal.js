@@ -251,11 +251,11 @@
     }
   }
 
-  // Cada dos sets las parejas cambian de lado. El cambio se hace entre punto y punto, cuando ya van a colocarse para sacar.
+  // Cada dos juegos las parejas cambian de lado. El cambio se hace entre punto y punto, cuando ya van a colocarse para sacar.
   let lado = 0;
   function ladoQueToca() {
-    const m = partido.marcador; if (estado === 'menu' || !m?.sets) return (lado = 0);
-    if (!m.ganador && ['colocar', 'saque'].includes(partido.fase)) lado = Math.floor((m.sets[0] + m.sets[1]) / 2) % 2;
+    const m = partido.marcador; if (estado === 'menu' || partido.entreno) return (lado = 0);
+    if (!m.ganador && ['colocar', 'saque'].includes(partido.fase)) lado = m.lado;
     return lado;
   }
 

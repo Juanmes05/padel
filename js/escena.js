@@ -301,6 +301,7 @@
     // Con la tarjeta gráfica ocupada (el juego abierto en varias ventanas) el aviso de que ya está puede no llegar nunca: pasado un rato se sigue igual.
     await Promise.race([render.compileAsync(escena, camara).catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
     efectos.preparar(); efectos.hora(hora === 'noche'); efectos.retratar();
+    const fondo = (h) => { document.body.dataset.hora = h; }; fondo(hora); // lo que se ve detrás mientras la imagen se funde: de noche, oscuro
     try { const g = JSON.parse(localStorage.getItem('padel-grafica')); if (g?.grafica === grafica && Date.now() - g.cuando < 864e5) for (let i = 0; i < g.quitados && sobra(); i++) quitar(); } catch {}
     // Cambia la hora, o las parejas de lado, sin tirones: la imagen se funde, se preparan los programas de la otra luz (la primera vez tarda) y vuelve. Mientras, `cambiando` avisa de que no se dibuje.
     let cambio = null; const quiere = { hora, giro }, espera = (ms) => new Promise((r) => setTimeout(r, ms)), falta = () => quiere.hora !== hora || quiere.giro !== giro;
@@ -308,7 +309,7 @@
       Object.assign(quiere, que); if (cambio || !falta()) return cambio;
       cambio = (async () => {
         while (falta()) {
-          const otra = quiere.hora !== hora; lienzo.classList.add('cambia'); await espera(calma ? 0 : 260);
+          const otra = quiere.hora !== hora; fondo(quiere.hora); lienzo.classList.add('cambia'); await espera(calma ? 0 : 260);
           if (otra) { hora = quiere.hora; entorno.ponerHora(hora); await Promise.race([render.compileAsync(escena, camara).catch(() => {}), espera(8000)]); efectos.hora(hora === 'noche'); }
           giro = quiere.giro; entorno.ponerLado(giro); efectos.ladear(giro); efectos.retratar();
         }
