@@ -57,41 +57,59 @@
     // Lo repetido lleva su propia copia del material: si la comparte con piezas sueltas, Three.js tiene que rehacer cuentas en cada cuadro al pasar de unas a otras.
     const copias = new Map(), sombraRepetida = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     const copiar = (m) => { if (!copias.has(m)) { const c = m.clone(); c.onBeforeCompile = (...a) => m.onBeforeCompile(...a); c.customProgramCacheKey = () => m.customProgramCacheKey(); copias.set(m, c); } return copias.get(m); };
-    function repetir(modelo, lista) {
+    function repetir(modelo, lista, padre = escena) {
       fundir(modelo);
-      for (const o of modelo.children.filter((q) => q.isMesh)) { const n = new THREE.InstancedMesh(o.geometry, copiar(o.material), lista.length); n.customDepthMaterial = sombraRepetida; lista.forEach((l, i) => { if (!l.isMatrix4) { const [x, y, z, giro = 0, k = 1] = l; l = new THREE.Matrix4().makeRotationY(giro).scale(V(k, k, k)).setPosition(x, y, z); } n.setMatrixAt(i, l); }); n.castShadow = o.castShadow; n.receiveShadow = o.receiveShadow; escena.add(n); }
+      for (const o of modelo.children.filter((q) => q.isMesh)) { const n = new THREE.InstancedMesh(o.geometry, copiar(o.material), lista.length); n.customDepthMaterial = sombraRepetida; lista.forEach((l, i) => { if (!l.isMatrix4) { const [x, y, z, giro = 0, k = 1] = l; l = new THREE.Matrix4().makeRotationY(giro).scale(V(k, k, k)).setPosition(x, y, z); } n.setMatrixAt(i, l); }); n.castShadow = o.castShadow; n.receiveShadow = o.receiveShadow; padre.add(n); }
     }
 
     // ---- Cielo y luz ---------------------------------------------------------------------------
-    // Se pinta una vez en un cubo: sirve de fondo y de reflejo.
-    const SOL = V(-6.6, 11.8, 17.2), BRUMA = '#d5dcdf'; // sol de tarde, bajo y por detrás de quien juega
+    // El cielo se pinta en un cubo, y otra vez cada vez que cambia la hora: sirve de fondo y de reflejo.
+    const SOL = V(-6.6, 11.8, 17.2); // sol de tarde, bajo y por detrás de quien juega
+    const HORAS = {
+      tarde: { bruma: '#d5dcdf', lejos: 420, entorno: 0.62, cielo: '#cfe0f2', suelo: '#b39a78', difusa: 0.6 },
+      noche: { bruma: '#141a2c', lejos: 300, entorno: 0.9, cielo: '#3a4c78', suelo: '#3f5a86', difusa: 0.8 }, // el azul de abajo es la luz que devuelve la pista
+    };
     const cubo = new THREE.WebGLCubeRenderTarget(ligero ? 512 : potente ? 2048 : 1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    {
-      const cielo = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 32), new THREE.ShaderMaterial({
-        side: THREE.BackSide, uniforms: { sol: { value: SOL.clone().normalize() }, bruma: { value: new THREE.Color(BRUMA) } },
-        vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `uniform vec3 sol, bruma; varying vec3 d;
-          float az(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-          float rn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(az(i), az(i + vec2(1, 0)), f.x), mix(az(i + vec2(0, 1)), az(i + 1.), f.x), f.y); }
-          float fbm(vec2 p) { float s = 0., k = .5; for (int i = 0; i < 6; i++) { s += k * rn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; k *= .5; } return s; }
-          void main() {
-            vec3 v = normalize(d); float y = v.y, s = max(dot(v, sol), 0.);
-            vec3 c = mix(bruma * 1.05, vec3(.30, .52, .80), smoothstep(0., .22, y)); c = mix(c, vec3(.085, .235, .56), smoothstep(.1, .75, y));
+    const cielo = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 32), new THREE.ShaderMaterial({
+      side: THREE.BackSide, uniforms: { sol: { value: SOL.clone().normalize() }, bruma: { value: new THREE.Color() }, luna: { value: V(-0.42, 0.36, -0.83).normalize() }, noche: { value: 0 } },
+      vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform vec3 sol, bruma, luna; uniform float noche; varying vec3 d;
+        float az(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float rn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(az(i), az(i + vec2(1, 0)), f.x), mix(az(i + vec2(0, 1)), az(i + 1.), f.x), f.y); }
+        float fbm(vec2 p) { float s = 0., k = .5; for (int i = 0; i < 6; i++) { s += k * rn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; k *= .5; } return s; }
+        vec3 az3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+        // Estrellas: en cada celda, a veces una, con su sitio, su brillo y su color.
+        vec3 estrellas(vec3 v, float n, float pocas) { vec3 q = v * n, c = floor(q), h = az3(c), s = az3(c + 71.3); float l = length(q - c - .2 - .6 * h); return step(pocas, s.x) * smoothstep(.2, .0, l) * (.15 + 1.6 * pow(s.y, 6.)) * mix(vec3(.72, .84, 1.2), vec3(1.2, .95, .74), s.z); }
+        void main() {
+          vec3 v = normalize(d); float y = v.y, s = max(dot(v, sol), 0.), abajo = smoothstep(0., -.12, y); vec3 c;
+          if (noche > 0.) {
+            c = mix(bruma, vec3(.0052, .0095, .029), smoothstep(-.02, .5, y)) + vec3(.05, .026, .01) * exp(-max(y, 0.) * 9.); // sobre los tejados queda algo del resplandor del pueblo
+            float m = dot(v, luna), nubes = 0.; if (y > 0.) { vec2 q = v.xz / (y + .2); nubes = smoothstep(.55, .95, fbm(q * .9 + 2.3)) * smoothstep(.02, .3, y); }
+            c += (estrellas(v, 95., .955) + estrellas(v.zxy, 170., .95) * .6) * smoothstep(.03, .3, y) * (1. - nubes) * (1. - smoothstep(.96, .995, m));
+            float disco = smoothstep(.99965, .99978, m), mares = .72 + .4 * rn(v.xy * 150.); c = mix(c, vec3(1.9, 1.85, 1.65) * mares, disco) + vec3(.5, .56, .7) * (pow(max(m, 0.), 900.) * .22 + pow(max(m, 0.), 60.) * .035);
+            c = mix(c, vec3(.022, .028, .05) + vec3(.12, .13, .16) * pow(max(m, 0.), 24.), nubes * .55);
+            c = mix(c, vec3(.03, .03, .036), abajo);
+          } else {
+            c = mix(bruma * 1.05, vec3(.30, .52, .80), smoothstep(0., .22, y)); c = mix(c, vec3(.085, .235, .56), smoothstep(.1, .75, y));
             c += vec3(1., .82, .58) * (pow(s, 6.) * .17 + pow(s, 60.) * .3 + pow(s, 900.) * 1.2) + vec3(1., .9, .72) * smoothstep(.99982, .99993, s) * 200.;
             if (y > .0) { // cúmulos bajos y algo de cirro
               vec2 q = v.xz / (y + .16); float n = fbm(q * 1.15 + 4.7), l = fbm(q * 1.15 + 4.7 + sol.xz * .16), m = smoothstep(.74, .92, n) * smoothstep(.015, .16, y);
               vec3 nube = mix(vec3(.62, .68, .76), vec3(1.25, 1.17, 1.05), clamp(.62 + (n - l) * 4.2, 0., 1.)); c = mix(c, nube, m * .9);
               float ci = smoothstep(.45, .85, fbm(vec2(q.x * .7 + q.y * .35, q.y * 2.6) + 11.)); c = mix(c, vec3(.95, .97, 1.), ci * .07 * smoothstep(.1, .4, y));
-            } else c = mix(bruma * .95, vec3(.30, .29, .25), smoothstep(0., -.12, y)); // hacia abajo, el suelo: para los reflejos
-            gl_FragColor = vec4(c, 1.);
-          }` }));
-      const aparte = new THREE.Scene(); aparte.add(cielo); const camCubo = new THREE.CubeCamera(1, 100, cubo); camCubo.update(render, aparte);
-      escena.background = cubo.texture; const pm = new THREE.PMREMGenerator(render); escena.environment = pm.fromCubemap(cubo.texture).texture; escena.environmentIntensity = 0.62; pm.dispose();
-    }
-    escena.fog = new THREE.Fog(BRUMA, 60, 420);
-    escena.add(new THREE.HemisphereLight('#cfe0f2', '#b39a78', 0.6));
+            } else c = mix(bruma * .95, vec3(.30, .29, .25), abajo); // hacia abajo, el suelo: para los reflejos
+          }
+          gl_FragColor = vec4(c, 1.);
+        }` }));
+    const aparte = new THREE.Scene(), camCubo = new THREE.CubeCamera(1, 100, cubo); aparte.add(cielo); escena.background = cubo.texture;
+    escena.fog = new THREE.Fog(HORAS.tarde.bruma, 60, 420);
+    const difusa = new THREE.HemisphereLight('#fff', '#fff', 1); escena.add(difusa);
     const sol = new THREE.DirectionalLight('#ffd3a0', 3.9); sol.position.copy(SOL).multiplyScalar(1.7); sol.castShadow = true;
     sol.shadow.mapSize.setScalar(potente ? 4096 : 2048); Object.assign(sol.shadow.camera, { left: -19, right: 17, top: 15, bottom: -15, near: 1, far: 80 }); sol.shadow.bias = -0.0003; sol.shadow.normalBias = 0.025; escena.add(sol);
+    // De noche alumbran los cuatro focos de la pista. Solo hacen sombra los jugadores: cada uno tiene varias a la vez, como en una pista de verdad.
+    const FOCOS = [[1, 8], [-1, -8], [-1, 8], [1, -8]].map(([sx, z], i) => {
+      const l = new THREE.SpotLight('#fff2df', 118, 70, 1.2, 0.6, 2); l.position.set(sx * 5.54, 6.8, z); l.target.position.set(sx * 0.9, 0, z * 0.5); l.visible = false;
+      l.castShadow = !ligero || i < 1; l.shadow.mapSize.setScalar(potente ? 2048 : 1024); l.shadow.camera.near = 1; l.shadow.bias = -0.0006; l.shadow.normalBias = 0.02; escena.add(l, l.target); return l;
+    });
 
     // ---- Suelo de la pista -----------------------------------------------------------------------
     const PX = ligero ? 72 : 96, ANCHO = 10 * PX, LARGO = 20 * PX, linea = 0.05;
@@ -125,37 +143,40 @@
     const toque = { value: V(0, -9, 0) }, empuje = { value: V(0, 0, 0) }, temblor = { t: 9, dir: V(0, 0, 0) };
     const matMalla = new THREE.MeshLambertMaterial({ map: texMalla, transparent: true, opacity: 0.85, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }); // de una pasada: si no, three.js rehace el material dos veces en cada imagen
     matMalla.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, { toque, empuje }); sh.vertexShader = 'uniform vec3 toque, empuje;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += empuje * exp(-2.5 * dot(position - toque, position - toque));'); };
-    const panelMalla = (w, h, tosco) => { const geo = new THREE.PlaneGeometry(w, h, tosco ? 1 : Math.ceil(w * 4), tosco ? 1 : Math.ceil(h * 4)), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / PASO, (uv.getY(i) * h) / PASO); return new THREE.Mesh(geo, matMalla); };
+    const otraMalla = () => { const m = matMalla.clone(); m.onBeforeCompile = matMalla.onBeforeCompile; return m; };
+    const panelMalla = (w, h, tosco, material = matMalla) => { const geo = new THREE.PlaneGeometry(w, h, tosco ? 1 : Math.ceil(w * 4), tosco ? 1 : Math.ceil(h * 4)), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / PASO, (uv.getY(i) * h) / PASO); return new THREE.Mesh(geo, material); };
     const acero = new THREE.MeshStandardMaterial({ color: '#20262b', metalness: 0.35, roughness: 0.42 }), cromo = new THREE.MeshStandardMaterial({ color: '#c9ced2', metalness: 0.9, roughness: 0.28 });
     // El cristal deja pasar casi todo de frente y refleja cada vez más de lado. Refleja la plaza, retratada en un cubo al empezar; el del fondo, además, lo que pasa en la pista en ese momento.
     const plazaVista = { value: cubo.texture }, vidrio = (tinte, brillo) => new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false, uniforms: { plaza: plazaVista, tinte: { value: tinte }, brillo: { value: brillo }, tEspejo: espejos.cristal.imagen, mEspejo: espejos.cristal.matriz, uEspejo: espejos.cristal.fuerza },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false, uniforms: { plaza: plazaVista, tinte: { value: tinte }, brillo: { value: brillo }, tEspejo: espejos.cristal.imagen, mEspejo: espejos.cristal.matriz, uEspejo: espejos.cristal.fuerza, uLado: espejos.cristal.lado },
       vertexShader: 'varying vec3 vP, vN; void main(){ vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: `uniform samplerCube plaza; uniform sampler2D tEspejo; uniform mat4 mEspejo; uniform float tinte, brillo, uEspejo; varying vec3 vP, vN;
+      fragmentShader: `uniform samplerCube plaza; uniform sampler2D tEspejo; uniform mat4 mEspejo; uniform float tinte, brillo, uEspejo, uLado; varying vec3 vP, vN;
         void main(){ vec3 v = normalize(vP - cameraPosition), n = normalize(vN), d = reflect(v, n); float f = pow(1. - abs(dot(v, n)), 4.), k = .1 + .9 * f;
           vec3 s = (vec3(18., 14., 28.) * sign(d) - vP) / d; if (d.y < 0.) s.y = -vP.y / d.y; d = vP + d * min(s.x, min(s.y, s.z)) - vec3(0., 2.2, 0.); // lo que hay a esa distancia, y no en el infinito
           vec3 r = textureCube(plaza, d).rgb;
-          if (uEspejo > 0. && vP.z < -9.9 && cameraPosition.z > vP.z) { vec4 e = mEspejo * vec4(vP, 1.); r = texture2D(tEspejo, e.xy / e.w).rgb; k = max(k, uEspejo); }
+          if (uEspejo > 0. && vP.z * uLado < -9.9 && cameraPosition.z * uLado > vP.z * uLado) { vec4 e = mEspejo * vec4(vP, 1.); r = texture2D(tEspejo, e.xy / e.w).rgb; k = max(k, uEspejo); }
           k *= brillo; float a = k + tinte * (1. - k); gl_FragColor = vec4((r * k + vec3(.16, .3, .28) * tinte * (1. - k)) / a, min(a, .85));
         }` });
-    const vidrioLejos = vidrio(0.07, 1), vidrioCerca = vidrio(0.025, 0.4), canto = new THREE.MeshStandardMaterial({ color: '#a9cfd6', roughness: 0.2, transparent: true, opacity: 0.45 });
+    const vidrioLejos = vidrio(0.07, 1), canto = new THREE.MeshStandardMaterial({ color: '#a9cfd6', roughness: 0.2, transparent: true, opacity: 0.45 });
     const dorado = new THREE.MeshStandardMaterial({ color: '#cfae6c', metalness: 0.3, roughness: 0.42 }), azulRed = mat('#0f45b4', { roughness: 0.6 });
+    // Los dos fondos son iguales, cada uno con sus materiales: el que queda entre la cámara y la pista se aclara, para que se vea la pared sin que tape el juego.
+    const FONDOS = [1, -1].map((s) => { const q = { s, vidrio: vidrio(0.07, 1), malla: otraMalla(), oro: dorado.clone(), hierro: acero.clone() }; q.oro.transparent = q.hierro.transparent = true; return q; });
+    const mirarDesde = (z, malla) => { for (const f of FONDOS) { const cerca = z * f.s > 10, u = f.vidrio.uniforms; u.tinte.value = cerca ? 0.03 : 0.07; u.brillo.value = cerca ? 0.45 : 1; f.malla.opacity = cerca ? 0.2 : malla; f.oro.opacity = cerca ? 0.42 : 1; f.hierro.opacity = cerca ? 0.3 : 1; } matMalla.opacity = malla; };
     // Una pista entera de paredes: perfil dorado por fuera, malla negra y fondos de cristal seguido, sin postes en medio. La vecina va más simple.
     function cerrar(raiz, tosco) {
-      const pared = (w, alto, cristal, x, z, giro, cerca) => {
+      const pared = (w, alto, cristal, x, z, giro, f) => { // f: si es un fondo, sus materiales
         const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = giro;
         if (cristal) {
-          const v = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.012, cristal - 0.02), cerca ? vidrioCerca : vidrioLejos); v.position.y = cristal / 2; g.add(v);
+          const v = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.012, cristal - 0.02), f ? f.vidrio : vidrioLejos); v.position.y = cristal / 2; g.add(v);
           if (!tosco) for (const sx of [-1, 1]) g.add(caja(0.006, cristal - 0.02, 0.012, canto, sx * (w / 2 - 0.006), cristal / 2, 0, false));
-          if (cerca) g.add(caja(w, 0.008, 0.014, canto, 0, cristal - 0.012, 0, false));
         }
-        if (alto > cristal && !cerca) { const m = panelMalla(w, alto - cristal, tosco); m.position.y = (alto + cristal) / 2; g.add(m); }
-        if (!cerca) g.add(caja(w, 0.12, 0.1, dorado, 0, alto, 0, !tosco)); if (alto > cristal && cristal && !cerca) g.add(caja(w, 0.03, 0.03, acero, 0, cristal + 0.01, 0, false));
+        if (alto > cristal) { const m = panelMalla(w, alto - cristal, tosco, f?.malla); m.position.y = (alto + cristal) / 2; g.add(m); }
+        g.add(caja(w, 0.12, 0.1, f ? f.oro : dorado, 0, alto, 0, !tosco)); if (alto > cristal && cristal) g.add(caja(w, f ? 0.022 : 0.03, 0.03, f ? f.hierro : acero, 0, cristal + 0.01, 0, false));
         g.add(giro ? caja(w, 0.05, 0.05, acero, 0, 0.03, 0, false) : caja(w + 0.02, 0.09, 0.1, dorado, 0, 0.045, sz0(z), false)); raiz.add(g);
       };
       const sz0 = (z) => Math.sign(z) * 0.06; // el perfil de abajo, por fuera del cristal
-      for (const sz of [1, -1]) for (let x = -4; x <= 4; x += 2) pared(2, 4, 3, x, sz * 10, 0, sz === 1 && !tosco);
-      for (const sx of [1, -1]) for (let z = -9; z <= 9; z += 2) { const d = 10 - abs(z); if (d < 9 || tosco) pared(2, d < 2 ? 4 : 3, d < 2 ? 3 : d < 4 ? 2 : 0, sx * 5, z, PI / 2, false); }
+      for (const sz of [1, -1]) for (let x = -4; x <= 4; x += 2) pared(2, 4, 3, x, sz * 10, 0, FONDOS[sz === 1 ? 0 : 1]);
+      for (const sx of [1, -1]) for (let z = -9; z <= 9; z += 2) { const d = 10 - abs(z); if (d < 9 || tosco) pared(2, d < 2 ? 4 : 3, d < 2 ? 3 : d < 4 ? 2 : 0, sx * 5, z, PI / 2); }
       for (const sx of [1, -1]) for (let z = -10; z <= 10; z += 2) { const alto = abs(z) >= 8, g = alto ? 0.11 : 0.055, h = alto ? 4.06 : 3; raiz.add(caja(g, h, g, alto ? dorado : acero, sx * 5, h / 2, z, !tosco)); }
       // Red, con su caída en el centro.
       const hr = P.alturaRed, forma = new THREE.PlaneGeometry(10, 1, 20, 1), p = forma.attributes.position, uv = forma.attributes.uv; for (let i = 0; i < p.count; i++) { const y = p.getY(i) > 0 ? hr(p.getX(i)) : 0.02; p.setY(i, y); uv.setXY(i, p.getX(i) / 0.09, y / 0.09); }
@@ -173,7 +194,7 @@
       for (const y of [0.06, alto / 2, alto - 0.03]) escena.add(caja(0.04, 0.04, ancho, dorado, x, y, hoja)); for (const d of [-1, 1]) escena.add(caja(0.04, alto - 0.06, 0.04, dorado, x, alto / 2, hoja + (d * ancho) / 2)); escena.add(caja(0.05, 0.16, 0.03, cromo, x + sx * 0.03, 1.05, hoja + sz * ancho * 0.42, false));
     }
     // Focos: un brazo dorado que sale curvado del poste y sostiene una barra de led sobre cada esquina.
-    const pantalla = new THREE.MeshStandardMaterial({ color: '#e8edf0', roughness: 0.25, metalness: 0.1, emissive: '#fff1d6', emissiveIntensity: 1.5 }); pantalla.userData.brillo = [4.2, 3.8, 3.1];
+    const pantalla = new THREE.MeshStandardMaterial({ color: '#e8edf0', roughness: 0.25, metalness: 0.1, emissive: '#fff1d6', emissiveIntensity: 1.5, userData: { noche: { emissiveIntensity: 5 } } }); Object.assign(pantalla.userData, { brillo: [4.2, 3.8, 3.1], abajo: true });
     for (const sx of [1, -1]) for (const z of [-8, 8]) {
       const brazo = new THREE.CubicBezierCurve3(V(sx * 5.05, 3.95, z), V(sx * 7.5, 3.95, z), V(sx * 7.6, 6.9, z), V(sx * 5.95, 6.9, z)); escena.add(malla(new THREE.TubeGeometry(brazo, 24, 0.035, 8), dorado));
       const f = new THREE.Shape(); f.moveTo(-0.95, 0); f.lineTo(0.95, 0); f.lineTo(0.18, 0.3); f.lineTo(-0.18, 0.3); const placa = new THREE.ExtrudeGeometry(f, { depth: 0.03, bevelEnabled: false }); placa.rotateX(-PI / 2); placa.rotateY(-PI / 2 * sx);
@@ -189,24 +210,26 @@
     for (const [z, m, r] of [[-1.75, vivo, 0.2], [2.5, paletero, -0.3]]) { const b = malla(new THREE.CapsuleGeometry(0.15, 0.42, 6, 14), m, -10.2, 0.63, z); b.rotation.set(PI / 2, 0, r); b.scale.z = 1.25; escena.add(b, malla(new THREE.CylinderGeometry(0.033, 0.033, 0.2, 10), botella, -10.1, 0.59, z - 0.62, false), malla(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 8), lona, -10.1, 0.705, z - 0.62, false)); }
 
     // ---- La plaza ------------------------------------------------------------------------------------
-    const plaza = P.crearPlaza(THREE, { escena, render, V, mat, malla, caja, textura, calma, ligero, potente, azar, pintar, en, ruido: { basto, medio, fino, fibra }, N, aMetros, acero, repetir, espejo: ligero ? null : espejos.suelo }); s = 2037854353; // el público, siempre el mismo aunque cambie la plaza
+    const plaza = P.crearPlaza(THREE, { escena, render, V, mat, malla, caja, textura, calma, ligero, potente, azar, pintar, en, ruido: { basto, medio, fino, fibra }, N, aMetros, acero, repetir, espejo: ligero ? null : espejos.suelo }); P.alumbrar(THREE, plaza.luces, ligero); s = 2037854353; // el público, siempre el mismo aunque cambie la plaza
     // El metal y el hormigón también llevan su grano: ni el brillo es igual en todas partes ni la superficie es perfecta.
-    plaza.detallar(dorado, { lado: 0.8, grano: 0.03, relieve: 0.05 }); plaza.detallar(acero, { lado: 0.6, grano: 0.05, relieve: 0.05 }); plaza.detallar(matHormigon, { lado: 0.9, grano: 0.08, relieve: 0.3 }); plaza.detallar(matMoqueta, { lado: 0.5, grano: 0.16, relieve: 0.5 });
+    for (const m of [dorado, ...FONDOS.map((f) => f.oro)]) plaza.detallar(m, { lado: 0.8, grano: 0.03, relieve: 0.05 }); plaza.detallar(acero, { lado: 0.6, grano: 0.05, relieve: 0.05 }); plaza.detallar(matHormigon, { lado: 0.9, grano: 0.08, relieve: 0.3 }); plaza.detallar(matMoqueta, { lado: 0.5, grano: 0.16, relieve: 0.5 });
 
     // ---- Grada ----------------------------------------------------------------------------------------
     // Dos gradas de quita y pon con pasillo en medio, para que se vea la puerta de la ermita.
+    // Está siempre enfrente de quien juega: al cambiar de lado, se pasa al otro fondo.
+    const grada = new THREE.Group(); escena.add(grada);
     const sitios = [], asiento = new THREE.MeshStandardMaterial({ color: '#24506f', roughness: 0.55 }), GRADA = { filas: 3, ancho: 4.9, x: 4.15 }, butacas = [], butaca = new THREE.Group();
     for (const lado of [-1, 1]) {
       const { filas, ancho, x: cx } = GRADA, X = lado * cx;
       for (let i = 0; i < filas; i++) {
-        escena.add(caja(ancho, 0.5 * (i + 1), 1.1, matHormigon, X, 0.25 * (i + 1), -12.6 - i * 1.1), caja(ancho, 0.03, 0.05, mat('#d6cba9'), X, 0.5 * (i + 1) + 0.005, -12.07 - i * 1.1, false));
-        for (let k = 0; k < 8; k++) { const x = X + (k - 3.5) * 0.59, y = 0.5 * (i + 1), z = -12.82 - i * 1.1; butacas.push([x, y, z]); if (azar() < 0.86) sitios.push({ x: x + (azar() - 0.5) * 0.06, y, z: z + 0.04 }); }
+        grada.add(caja(ancho, 0.5 * (i + 1), 1.1, matHormigon, X, 0.25 * (i + 1), -12.6 - i * 1.1), caja(ancho, 0.03, 0.05, mat('#d6cba9'), X, 0.5 * (i + 1) + 0.005, -12.07 - i * 1.1, false));
+        for (let k = 0; k < 8; k++) { const x = X + (k - 3.5) * 0.59, y = 0.5 * (i + 1), z = -12.82 - i * 1.1; butacas.push([x, y, z]); if (azar() < 0.86) sitios.push({ x: x + (azar() - 0.5) * 0.06, y, z: z + 0.04, grada: true }); }
       }
       const lema = textura(1024, 104, (g, w, h) => { g.fillStyle = '#14233f'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3ecdf'; g.font = '700 66px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lado < 0 ? 'Plaza de la Rosa' : 'Montilla', w / 2, h / 2 + 5); });
-      escena.add(malla(new THREE.PlaneGeometry(ancho, 0.5), new THREE.MeshStandardMaterial({ map: lema, roughness: 0.9 }), X, 0.25, -12.03, false));
-      for (const sx of [-1, 1]) { const x = X + sx * (ancho / 2 + 0.05); for (const y of [0.55, 1]) { const b = caja(0.045, 0.045, 3.9, acero, x, y + 1, -13.7); b.rotation.x = Math.atan2(2, 4.4); escena.add(b); } for (let i = 0; i < 4; i++) escena.add(caja(0.045, 1.05, 0.045, acero, x, 0.75 + i * 0.44, -12.2 - i * 1.02)); }
+      grada.add(malla(new THREE.PlaneGeometry(ancho, 0.5), new THREE.MeshStandardMaterial({ map: lema, roughness: 0.9 }), X, 0.25, -12.03, false));
+      for (const sx of [-1, 1]) { const x = X + sx * (ancho / 2 + 0.05); for (const y of [0.55, 1]) { const b = caja(0.045, 0.045, 3.9, acero, x, y + 1, -13.7); b.rotation.x = Math.atan2(2, 4.4); grada.add(b); } for (let i = 0; i < 4; i++) grada.add(caja(0.045, 1.05, 0.045, acero, x, 0.75 + i * 0.44, -12.2 - i * 1.02)); }
     }
-    butaca.add(caja(0.45, 0.05, 0.42, asiento, 0, 0.41, 0), caja(0.45, 0.34, 0.045, asiento, 0, 0.63, -0.21), caja(0.06, 0.4, 0.06, acero, 0, 0.2, 0, false)); repetir(butaca, butacas);
+    butaca.add(caja(0.45, 0.05, 0.42, asiento, 0, 0.41, 0), caja(0.45, 0.34, 0.045, asiento, 0, 0.63, -0.21), caja(0.06, 0.4, 0.06, acero, 0, 0.2, 0, false)); repetir(butaca, butacas, grada);
     sitios.push(...plaza.sitios); // y los de las terrazas
 
     // ---- Silla del juez --------------------------------------------------------------------------------
@@ -219,16 +242,34 @@
       escena.add(caja(0.52, 0.05, 0.62, azulM, x, y + 0.41, 0), caja(0.05, 0.55, 0.62, azulM, x + 0.26, y + 0.76, 0), caja(0.3, 0.04, 0.6, blanco, x - 0.42, y + 0.02, 0));
     }
 
-    const cierre = [dorado, matMalla, matRed, azulRed, lona, canto], suelos = [matCesped, matLiso, matMoqueta, ...plaza.suelos]; fundir(escena, [], true, [...cierre, ...suelos, ...plaza.debajo]);
+    const cierre = [dorado, matMalla, ...FONDOS.flatMap((f) => [f.oro, f.malla, f.hierro]), matRed, azulRed, lona, canto], suelos = [matCesped, matLiso, matMoqueta, ...plaza.suelos]; fundir(grada, [], true); fundir(escena, [grada], true, [...cierre, ...suelos, ...plaza.debajo]);
 
-    return {
-      silla,
-      sitios, azar, matMalla, sol, plazaVista, cristales: [vidrioLejos, vidrioCerca], suelos, cierre, debajo: plaza.debajo, farolas: plaza.farolas,
-      golpeMalla(e) { temblor.t = 0; toque.value.set(e.x, e.y, e.z); temblor.dir.set(0, 0, 0)[e.eje] = e.signo * (e.exterior ? -1 : 1) * min(0.3, 0.05 + 0.016 * e.fuerza); },
+    // ---- La hora ---------------------------------------------------------------------------------------
+    let reflejo = null;
+    // hora: 'tarde' o 'noche'. Los materiales que cambian llevan apuntado en `userData.noche` cómo son entonces.
+    function ponerHora(hora) {
+      const q = HORAS[hora], noche = hora === 'noche', u = cielo.material.uniforms, tocados = new Set();
+      u.noche.value = +noche; u.bruma.value.set(q.bruma); camCubo.update(render, aparte); reflejo?.dispose(); const pm = new THREE.PMREMGenerator(render); reflejo = pm.fromCubemap(cubo.texture); escena.environment = reflejo.texture; pm.dispose(); escena.environmentIntensity = q.entorno;
+      escena.fog.color.set(q.bruma); escena.fog.far = q.lejos; difusa.color.set(q.cielo); difusa.groundColor.set(q.suelo); difusa.intensity = q.difusa; sol.visible = !noche; for (const l of FOCOS) l.visible = noche; plaza.noche(noche);
+      const visitar = (o) => {
+        if (o === este.mundo) return; if (o.isMesh) { o.userData.sombra ??= o.castShadow; o.castShadow = o.userData.sombra && !noche; } // lo que no se mueve solo da sombra con el sol
+        for (const m of [o.material].flat()) if (m?.userData.noche && !tocados.has(m)) { tocados.add(m); m.userData.tarde ??= Object.fromEntries(Object.keys(m.userData.noche).map((k) => [k, m[k]])); Object.assign(m, m.userData[hora]); }
+        o.children.forEach(visitar);
+      };
+      visitar(escena);
+    }
+
+    const este = {
+      ponerHora, focos: FOCOS, silla,
+      sitios, azar, mirarDesde, grada, sol, plazaVista, cristales: [vidrioLejos, ...FONDOS.map((f) => f.vidrio)], suelos, cierre, debajo: plaza.debajo, farolas: plaza.farolas,
+      // s: 1, o -1 si las parejas han cambiado de lado.
+      ponerLado(s) { grada.rotation.y = s < 0 ? PI : 0; grada.updateMatrix(); grada.updateMatrixWorld(true); espejos.cristal.lado.value = s; este.s = s; }, s: 1,
+      golpeMalla(e) { temblor.t = 0; toque.value.set(e.x * este.s, e.y, e.z * este.s); temblor.dir.set(0, 0, 0)[e.eje] = este.s * e.signo * (e.exterior ? -1 : 1) * min(0.3, 0.05 + 0.016 * e.fuerza); },
       mover(t, dt) {
         if (!calma) plaza.soplar(t);
         temblor.t += dt; empuje.value.copy(temblor.dir).multiplyScalar(temblor.t < 1.2 ? Math.exp(-5 * temblor.t) * cos(26 * temblor.t) : 0);
       },
     };
+    return este;
   };
 })((globalThis.Padel ??= {}));

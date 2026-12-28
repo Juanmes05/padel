@@ -23,11 +23,36 @@
 			if ( todas < 0.5 || todas > 4.5 ) shadow = todas * 0.2; else shadow = (`);
   };
 
+  // De noche alumbran las farolas. Van escritas en el programa de cada material, con su sitio, en vez de como luces sueltas: son muchas y así cuestan muy poco.
+  // Solo cuentan cuando están encendidos los focos de la pista. luces: [x, y, z, cuánto alumbra].
+  P.alumbrar = function (THREE, luces, ligero) {
+    const C = THREE.ShaderChunk, n = (v) => v.toFixed(3), MARCA = '// farolas'; if (C.lights_fragment_begin.includes(MARCA)) return;
+    C.lights_fragment_begin = C.lights_fragment_begin.replace(/#if defined\( RE_IndirectSpecular \)\s+vec3 radiance/, (fin) => `#if defined( RE_IndirectDiffuse ) && ( NUM_SPOT_LIGHTS > 0 ) ${MARCA}
+	{
+		vec3 aqui = cameraPosition + geometryPosition * mat3( viewMatrix ), cara = geometryNormal * mat3( viewMatrix ), hacia; float d2, da = 0.0, brilla = 0.0;
+		#ifdef STANDARD
+		vec3 rebota = reflect( - geometryViewDir, geometryNormal ) * mat3( viewMatrix ); float punta = exp2( 9.0 * ( 1.0 - material.roughness ) );
+		#endif
+		${luces.map(([x, y, z, k]) => `hacia = vec3( ${n(x)}, ${n(y)}, ${n(z)} ) - aqui; d2 = dot( hacia, hacia ); hacia *= inversesqrt( d2 ); d2 = ${n(k)} / ( 1.5 + d2 ); da += max( 0.0, 0.2 + 0.8 * dot( cara, hacia ) ) * d2;${ligero ? '' : `
+		#ifdef STANDARD
+		brilla += pow( max( 0.0, dot( rebota, hacia ) ), punta ) * d2;
+		#endif`}`).join('\n\t\t')}
+		irradiance += vec3( 1.0, 0.6, 0.27 ) * da * 26.0;
+		#ifdef STANDARD
+		reflectedLight.directSpecular += vec3( 1.0, 0.6, 0.27 ) * brilla * ( punta + 2.0 ) * 0.16 * mix( material.specularColor, vec3( 1.0 ), pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 5.0 ) );
+		#endif
+	}
+#endif
+
+${fin}`);
+    if (!C.lights_fragment_begin.includes(MARCA)) console.error('Three.js ha cambiado: lights_fragment_begin');
+  };
+
   // Los datos que comparten los materiales que reflejan y quien dibuja los reflejos.
-  P.crearEspejos = (THREE) => { const uno = () => ({ imagen: { value: null }, matriz: { value: new THREE.Matrix4() }, fuerza: { value: 0 } }); return { suelo: uno(), cristal: uno() }; };
+  P.crearEspejos = (THREE) => { const uno = () => ({ imagen: { value: null }, matriz: { value: new THREE.Matrix4() }, fuerza: { value: 0 } }); return { suelo: uno(), cristal: { ...uno(), lado: { value: 1 } } }; };
 
   // Para móviles: se dibuja derecho en la pantalla y las luces llevan un halo pintado, que se dibuja todo de una vez.
-  P.sinEfectos = (THREE, render, escena, textura) => ({ retratar() {}, tamano() {}, reflejable() {}, sobra: () => false, aliviar() {}, volver() {},
+  P.sinEfectos = (THREE, render, escena, textura) => ({ retratar() {}, tamano() {}, reflejable() {}, sobra: () => false, aliviar() {}, volver() {}, ladear() {}, hora(noche) { this.noche = noche; if (this.pinta) this.pinta.size = noche ? 3.4 : 2.4; },
     preparar() {
       const sitios = [], tonos = [], p = new THREE.Vector3(), m = new THREE.Matrix4(); escena.updateMatrixWorld(true);
       escena.traverse((o) => {
@@ -38,8 +63,8 @@
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(sitios, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tonos, 3));
       const mapa = textura(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [d, v] of [[0, 1], [0.1, 0.85], [0.2, 0.45], [0.45, 0.17], [0.75, 0.04], [1, 0]]) r.addColorStop(d, `rgba(255,255,255,${v})`); c.fillStyle = r; c.fillRect(0, 0, 64, 64); });
       const pinta = new THREE.PointsMaterial({ map: mapa, vertexColors: true, size: 2.4, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
-      pinta.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz *= 1. - .45 / length(mvPosition.xyz); gl_Position = projectionMatrix * mvPosition;'); }; // algo más cerca que la bombilla, para que no lo tape su propio farol
-      const halos = new THREE.Points(g, pinta); halos.renderOrder = 6; halos.frustumCulled = false; escena.add(halos);
+      pinta.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz *= 1. - .45 / length(mvPosition.xyz); gl_Position = projectionMatrix * mvPosition; if (position.y > 6.) vColor *= smoothstep(-.35, -.02, (position.y - cameraPosition.y) / distance(position, cameraPosition));'); }; // algo más cerca que la bombilla, para que no lo tape su propio farol. Los focos de la pista, que van por encima de todo, no deslumbran desde arriba
+      this.pinta = pinta; this.hora(this.noche); const halos = new THREE.Points(g, pinta); halos.renderOrder = 6; halos.frustumCulled = false; escena.add(halos);
     },
     pintar(i, camara, x, ancho, alto) { render.setViewport(x, 0, ancho, alto); render.setScissor(x, 0, ancho, alto); render.render(escena, camara); } });
 
@@ -58,10 +83,11 @@
 
     // ---- Luces encendidas -------------------------------------------------------------------------------------
     // Una escena aparte con solo lo que da luz, tapada por lo que tenga delante. De ahí sale el halo.
-    const luces = new THREE.Scene(), tapa = { value: null }, trozo = { value: new THREE.Vector2() };
-    const encendido = (color) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, uniforms: { color: { value: new THREE.Vector3(...color) }, tapa, trozo },
-      vertexShader: 'void main(){ vec4 p = vec4(position, 1.);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\ngl_Position = projectionMatrix * modelViewMatrix * p; }',
-      fragmentShader: `uniform vec3 color; uniform sampler2D tapa; uniform vec2 trozo; void main(){ vec2 u = gl_FragCoord.xy * trozo, e = trozo * .5; float z = min(1., (1. / gl_FragCoord.w - .4) / ${HONDO.toFixed(1)}); float s = step(z, texture2D(tapa, u + e).a) + step(z, texture2D(tapa, u - e).a) + step(z, texture2D(tapa, u + vec2(e.x, -e.y)).a) + step(z, texture2D(tapa, u + vec2(-e.x, e.y)).a); gl_FragColor = vec4(color * s * .25, 1.); }` });
+    const luces = new THREE.Scene(), tapa = { value: null }, mas = { value: 1 }, trozo = { value: new THREE.Vector2() };
+    // `abajo`: solo alumbra hacia abajo, así que visto desde arriba no deslumbra.
+    const encendido = (color, abajo) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, uniforms: { color: { value: new THREE.Vector3(...color) }, tapa, trozo, mas },
+      vertexShader: 'varying float da; void main(){ vec4 p = vec4(position, 1.);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\n' + (abajo ? 'vec3 w = (modelMatrix * p).xyz; da = smoothstep(-.35, -.02, (w.y - cameraPosition.y) / distance(w, cameraPosition));' : 'da = 1.;') + ' gl_Position = projectionMatrix * modelViewMatrix * p; }',
+      fragmentShader: `uniform vec3 color; uniform sampler2D tapa; uniform vec2 trozo; uniform float mas; varying float da; void main(){ vec2 u = gl_FragCoord.xy * trozo, e = trozo * .5; float z = min(1., (1. / gl_FragCoord.w - .4) / ${HONDO.toFixed(1)}); float s = step(z, texture2D(tapa, u + e).a) + step(z, texture2D(tapa, u - e).a) + step(z, texture2D(tapa, u + vec2(e.x, -e.y)).a) + step(z, texture2D(tapa, u + vec2(-e.x, e.y)).a); gl_FragColor = vec4(color * mas * da * s * .25, 1.); }` });
     const chispa = new THREE.Mesh(bola.geometry, encendido([0.5, 0.62, 0.05])); chispa.matrixAutoUpdate = false; luces.add(chispa); // la bola, un poco: ayuda a no perderla
 
     // ---- Halo: se va encogiendo la imagen de las luces y se suma de vuelta, cada vez más ancha y suave ----------
@@ -74,22 +100,22 @@
     // Las sombras de árboles, postes y edificios dejan huecos oscuros entre los rayos. Los focos de la pista y las farolas también iluminan su trozo de aire.
     const focos = [[1, 8], [1, -8], [-1, 8], [-1, -8]].map(([x, z]) => new THREE.Vector4(x * 5.54, 6.8, z, -x * 0.42)), faroles = entorno.farolas.map(([x, z]) => new THREE.Vector3(x, 4.75, z));
     const PASOS = potente ? 28 : 8, aire = pasada({
-      tapa, tSombra: { value: null }, rayo: { value: new THREE.Matrix3() }, aSol: { value: sol.shadow.matrix }, ojo: { value: V() }, haciaSol: { value: sol.position.clone().normalize() }, focos: { value: focos }, faroles: { value: faroles },
+      tapa, tSombra: { value: null }, rayo: { value: new THREE.Matrix3() }, aSol: { value: sol.shadow.matrix }, ojo: { value: V() }, haciaSol: { value: sol.position.clone().normalize() }, focos: { value: focos }, faroles: { value: faroles }, luce: { value: V(1, 1, 1) }, // luce: cuánto se ven en el aire el sol, los focos y las farolas
     }, `#include <packing>
-      uniform sampler2D tapa, tSombra; uniform mat3 rayo; uniform mat4 aSol; uniform vec3 ojo, haciaSol, faroles[${faroles.length}]; uniform vec4 focos[4];
+      uniform sampler2D tapa, tSombra; uniform mat3 rayo; uniform mat4 aSol; uniform vec3 ojo, haciaSol, luce, faroles[${faroles.length}]; uniform vec4 focos[4];
       float azar(vec2 p) { p = floor(mod(p, 4.)); float a = mod(p.x, 2.), b = mod(p.y, 2.), c = floor(p.x * .5), d = floor(p.y * .5); return (abs(a - b) * 8. + b * 4. + abs(c - d) * 2. + d + .5) / 16.; } // reparte 16 arranques distintos en cada cuadro de 4 x 4
       void main() {
         float z = texture2D(tapa, vUv).a; vec3 r = rayo * vec3(vUv * 2. - 1., 1.); float largo = length(r), L = z * ${HONDO.toFixed(1)} * largo; r /= largo; // rayo: hacia dónde mira cada punto, a un metro de fondo
         float ini = 1.5, fin = min(L, 46.); if (r.y > .001) fin = min(fin, max(ini, (11. - ojo.y) / r.y)); else if (ojo.y > 11.) ini = max(ini, (11. - ojo.y) / r.y);
         float tramo = max(0., fin - ini) / ${PASOS.toFixed(1)}, t = ini + tramo * azar(gl_FragCoord.xy), s = 0.; vec3 f = vec3(0.);
         for (int i = 0; i < ${PASOS}; i++, t += tramo) {
-          vec3 p = ojo + r * t; vec4 c = aSol * vec4(p, 1.); vec2 b = abs(c.xy - .5); float denso = exp(-max(p.y, 0.) * .13);
-          float da = max(b.x, b.y) > .5 ? 1. : step(c.z - .001, unpackRGBAToDepth(texture2D(tSombra, c.xy))); s += da * denso;
+          vec3 p = ojo + r * t;
+          if (luce.x > 0.) { vec4 c = aSol * vec4(p, 1.); vec2 b = abs(c.xy - .5); s += (max(b.x, b.y) > .5 ? 1. : step(c.z - .001, unpackRGBAToDepth(texture2D(tSombra, c.xy)))) * exp(-max(p.y, 0.) * .13); }
           for (int k = 0; k < 4; k++) { vec3 v = p - focos[k].xyz; float d2 = dot(v, v), baja = dot(v, normalize(vec3(focos[k].w, -1., 0.))) / sqrt(d2); f += vec3(1., .93, .8) * smoothstep(.76, .97, baja) * exp(-d2 * .05) / (1.4 + d2); }
         }
         float mu = dot(r, haciaSol), fase = .36 + 2.2 * pow(max(0., mu), 5.) + .12 * mu * mu; // mirando hacia el sol el aire brilla más
-        vec3 luz = vec3(1., .8, .54) * s * tramo * fase * .0024 + f * tramo * .13;
-        for (int k = 0; k < ${faroles.length}; k++) { vec3 v = faroles[k] - ojo; float b = dot(v, r), h = sqrt(max(.35, dot(v, v) - b * b)); luz += vec3(1., .6, .25) * (atan((L - b) / h) + atan(b / h)) / h * .011 * smoothstep(5., 0., h); }
+        vec3 luz = vec3(1., .8, .54) * s * tramo * fase * .0024 * luce.x + f * tramo * .13 * luce.y;
+        for (int k = 0; k < ${faroles.length}; k++) { vec3 v = faroles[k] - ojo; float b = dot(v, r), h = sqrt(max(.35, dot(v, v) - b * b)); luz += vec3(1., .6, .25) * (atan((L - b) / h) + atan(b / h)) / h * .011 * luce.z * smoothstep(5., 0., h); }
         gl_FragColor = vec4(luz, z);
       }`);
     // Promedia los 16 arranques, sin mezclar lo que está cerca con lo que está lejos.
@@ -138,7 +164,7 @@
       q4.set((Math.sign(corte.x) + m[8]) / m[0], (Math.sign(corte.y) + m[9]) / m[5], -1, (1 + m[10]) / m[14]); corte.multiplyScalar(2 / corte.dot(q4)); m[2] = corte.x; m[6] = corte.y; m[10] = corte.z + 1; m[14] = corte.w; falsa.projectionMatrixInverse.copy(falsa.projectionMatrix).invert();
       falsa.layers.set(capa);
       if (cual === 'cristal') { // solo el rectángulo que ocupa el cristal
-        let a = 1, b = 1, c = 0, d = 0; for (const [x, y] of ESQUINAS) { q4.set(x, y, -10, 1).applyMatrix4(e.matriz.value); if (q4.w <= 0) { a = b = 0; c = d = 1; break; } const u = q4.x / q4.w, v = q4.y / q4.w; a = Math.min(a, u); b = Math.min(b, v); c = Math.max(c, u); d = Math.max(d, v); }
+        let a = 1, b = 1, c = 0, d = 0; for (const [x, y] of ESQUINAS) { q4.set(x, y, punto.z, 1).applyMatrix4(e.matriz.value); if (q4.w <= 0) { a = b = 0; c = d = 1; break; } const u = q4.x / q4.w, v = q4.y / q4.w; a = Math.min(a, u); b = Math.min(b, v); c = Math.max(c, u); d = Math.max(d, v); }
         a = Math.max(0, a); b = Math.max(0, b); c = Math.min(1, c); d = Math.min(1, d); if (c <= a || d <= b) return false;
         const { width: w, height: h } = destino, x = Math.max(0, Math.floor(a * w) - 1), y = Math.max(0, Math.floor(b * h) - 1); destino.scissor.set(x, y, Math.min(w - x, Math.ceil((c - a) * w) + 3), Math.min(h - y, Math.ceil((d - b) * h) + 3)); destino.scissorTest = true;
       }
@@ -149,23 +175,28 @@
     const reflejable = (o, ...capas) => o.traverse((q) => { for (const c of capas) q.layers.enable(c); });
     // Metros cuadrados de una pieza. Las menudas no salen en los espejos: no se distinguirían.
     const superficie = (o) => { const p = o.geometry.attributes.position, i = o.geometry.index, n = i ? i.count : p.count, a = V(), b = V(), c = V(); let s = 0; for (let k = 0; k < n; k += 3) { const [x, y, z] = [0, 1, 2].map((q) => (i ? i.getX(k + q) : k + q)); a.fromBufferAttribute(p, x); b.fromBufferAttribute(p, y).sub(a); c.fromBufferAttribute(p, z).sub(a); s += b.cross(c).length() / 2; } if (o.isInstancedMesh) { const m = new THREE.Matrix4(); o.getMatrixAt(0, m); s *= o.count * m.getMaxScaleOnAxis() ** 2; } return s; };
+    // El espejo está en el cristal del fondo que se tiene enfrente, y en él sale lo que queda de ese cristal para acá.
+    const enfrente = []; function ladear(s) { CARAS.cristal.punto.z = -10 * s; CARAS.cristal.normal.z = s; for (const [o, { min, max }] of enfrente) { const z = s > 0 ? max.z : -min.z; if (z > -9.5 && (potente || z > 8)) o.layers.enable(CAPA.CRISTAL); else o.layers.disable(CAPA.CRISTAL); } for (const v of vistas) v.listos = [false, false]; }
     function preparar() {
       const suelos = new Set(entorno.suelos), cristales = new Set(entorno.cristales), { grupo } = entorno.publico;
       escena.traverse((o) => {
         for (const m of [o.material].flat()) if (m?.transparent && m.blending === THREE.NormalBlending) Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); // lo transparente no toca la distancia que hay apuntada
         if (o.isLight) { o.layers.enableAll(); return; } if (!o.isMesh || cristales.has(o.material)) return; let r = o; while (r && r !== grupo && r !== entorno.mundo) r = r.parent; if (r === entorno.mundo) return;
-        const { brillo } = o.material.userData; if (brillo) { const l = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, encendido(brillo), 0) : new THREE.Mesh(o.geometry, encendido(brillo)); if (o.isInstancedMesh) { l.instanceMatrix = o.instanceMatrix; l.count = o.count; } l.matrixAutoUpdate = false; l.matrix.copy(o.matrixWorld); l.frustumCulled = false; luces.add(l); }
+        const { brillo, abajo } = o.material.userData; if (brillo) { const l = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, encendido(brillo, abajo), 0) : new THREE.Mesh(o.geometry, encendido(brillo, abajo)); if (o.isInstancedMesh) { l.instanceMatrix = o.instanceMatrix; l.count = o.count; } l.matrixAutoUpdate = false; l.matrix.copy(o.matrixWorld); l.frustumCulled = false; luces.add(l); if (potente) o.layers.enable(CAPA.SUELO); }
         const caja = new THREE.Box3().setFromObject(o), grande = superficie(o) > 14, piso = suelos.has(o.material); if (entorno.debajo.includes(o.material)) o.renderOrder = 1; const bajo = caja.max.y < 0.12;
         if (r === grupo) { if (potente) o.layers.enable(CAPA.SUELO); return; }
         if (!piso && !bajo && grande) o.layers.enable(CAPA.SUELO);
-        if (piso || (!bajo && grande && caja.max.z > -9.5 && (potente || caja.max.z > 8))) o.layers.enable(CAPA.CRISTAL);
+        if (piso) o.layers.enable(CAPA.CRISTAL); else if (!bajo && grande && o.parent !== entorno.grada) enfrente.push([o, caja]);
         if (!piso && !entorno.cierre.includes(o.material)) o.layers.enable(CAPA.LEJOS); if (piso) o.layers.enable(CAPA.LEJOS);
       });
-      luces.updateMatrixWorld(true);
+      luces.updateMatrixWorld(true); ladear(1);
     }
-    // Un retrato de la plaza en un cubo, una sola vez, para los cristales que no tienen espejo propio.
+    let deNoche = false; // de noche no hay sol: el aire se ve bajo los focos y alrededor de las farolas
+    function hora(noche) { deNoche = noche; aire.uniforms.luce.value.set(...(noche ? [0, 1.5, 2.4] : [1, 1, 1])); mas.value = noche ? 1.35 : 1; for (const v of vistas) v.listos = [false, false]; }
+    // Un retrato de la plaza en un cubo, cada vez que cambia la hora, para los cristales que no tienen espejo propio.
+    let retrato = null;
     function retratar() {
-      const cubo = new THREE.WebGLCubeRenderTarget(potente ? 512 : 256, { colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8', generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cubo.isXRRenderTarget = true;
+      retrato?.dispose(); const cubo = retrato = new THREE.WebGLCubeRenderTarget(potente ? 512 : 256, { colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8', generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cubo.isXRRenderTarget = true;
       const c = new THREE.CubeCamera(0.3, 400, cubo); c.position.set(0, 2.2, 0); for (const k of c.children) k.layers.set(CAPA.LEJOS); render.shadowMap.needsUpdate = true; c.update(render, escena); entorno.plazaVista.value = cubo.texture;
     }
 
@@ -181,7 +212,7 @@
       render.shadowMap.needsUpdate = true; render.setRenderTarget(v.color); render.render(escena, camara);
 
       render.autoClear = false; tapa.value = v.color.texture; const p = camara.projectionMatrix.elements, c = camara.matrixWorld.elements, X = 1 / p[0], Y = 1 / p[5]; aire.uniforms.rayo.value.set(c[0] * X, c[4] * Y, -c[8], c[1] * X, c[5] * Y, -c[9], c[2] * X, c[6] * Y, -c[10]); aire.uniforms.ojo.value.setFromMatrixPosition(camara.matrixWorld);
-      if (hay.aire && sol.shadow.map) { aire.uniforms.tSombra.value = sol.shadow.map.texture; aire.uniforms.aSol.value = sol.shadow.matrix; pasar(aire, v.aire[0]); alisar.uniforms.t.value = v.aire[0].texture; alisar.uniforms.p.value.set(1 / v.aire[0].width, 1 / v.aire[0].height); pasar(alisar, v.aire[1]); U.tAire.value = v.aire[1].texture; U.pAire.value.copy(alisar.uniforms.p.value); U.nAire.value.set(v.aire[0].width, v.aire[0].height); }
+      if (hay.aire && (deNoche || sol.shadow.map)) { aire.uniforms.tSombra.value = sol.shadow.map?.texture ?? null; aire.uniforms.aSol.value = sol.shadow.matrix; pasar(aire, v.aire[0]); alisar.uniforms.t.value = v.aire[0].texture; alisar.uniforms.p.value.set(1 / v.aire[0].width, 1 / v.aire[0].height); pasar(alisar, v.aire[1]); U.tAire.value = v.aire[1].texture; U.pAire.value.copy(alisar.uniforms.p.value); U.nAire.value.set(v.aire[0].width, v.aire[0].height); }
       if (hay.brillo) {
         chispa.visible = bola.visible; chispa.matrix.copy(bola.matrixWorld); chispa.matrixWorld.copy(bola.matrixWorld); trozo.value.set(1 / v.luz.width, 1 / v.luz.height); render.autoClear = true; render.setRenderTarget(v.luz); render.render(luces, camara); render.autoClear = false;
         let de = v.luz; for (const h of v.halo) { encoger.uniforms.t.value = de.texture; encoger.uniforms.p.value.set(1 / de.width, 1 / de.height); pasar(encoger, h); de = h; }
@@ -192,7 +223,7 @@
     }
 
     return {
-      preparar, retratar, reflejable: (o) => reflejable(o, CAPA.CRISTAL), pintar,
+      preparar, retratar, hora, ladear, reflejable: (o) => reflejable(o, CAPA.CRISTAL), pintar,
       tamano(ancho, alto, fino, cuantas) { medidas = { ancho, alto, fino }; if (cuantas < 2 && vistas[1]) { soltar(vistas[1]); vistas.length = 1; } },
       sobra: () => orden.some((k) => hay[k]), aliviar() { hay[orden.find((k) => hay[k])] = false; }, volver() { hay[orden.findLast((k) => !hay[k])] = true; }, hay, vistas,
     };

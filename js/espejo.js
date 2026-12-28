@@ -10,7 +10,7 @@
   function fotografiar(p, vistos = [0, 0, 0, 0]) {
     const { bola: b, arb: a } = p, n = (j) => (j ? j.n : -1);
     return {
-      t: r3(p.t), n: p.nEv, a: vistos, b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ef || 0, b.fuera ? 1 : 0].map(r3),
+      t: r3(p.t), n: p.nEv, a: vistos, b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ef || 0, b.fuera ? 1 : 0, b.gl || 0].map(r3),
       e: [FASES.indexOf(p.fase), r3(p.tFase), r3(p.carga || 0), p.golpes, p.faltas, n(p.sacador), n(p.restador), p.cuadro, n(p.va[1]), n(p.va[-1])],
       r: [a.golpeador, a.cuadro, a.esSaque ? 1 : 0, a.botes, a.cinta ? 1 : 0, a.red ? 1 : 0, a.salio, a.cerrado ? 1 : 0, p.pared ? 1 : 0],
       j: p.todos.map((j) => {
@@ -32,7 +32,7 @@
   const girarDatos = (d, s) => ({ ...d, ganados: par(d.ganados, s), directos: par(d.directos, s), efectos: par(d.efectos, s) });
   function girarFoto(f, orden, s) {
     const n = (i) => (i < 0 ? -1 : orden.indexOf(i)), [fase, tFase, carga, golpes, faltas, saca, resta, cuadro, vaA, vaB] = f.e, r = [...f.r], b = [...f.b];
-    r[0] *= s; r[1] *= s; for (const i of [0, 2, 3, 5]) b[i] *= s;
+    r[0] *= s; r[1] *= s; for (const i of [0, 2, 3, 5, 8]) b[i] = (b[i] || 0) * s;
     return {
       t: f.t, n: f.n, visto: f.a[orden[0]], b, r, e: [fase, tFase, carga, golpes, faltas, n(saca), n(resta), cuadro * s, ...(s === 1 ? [n(vaA), n(vaB)] : [n(vaB), n(vaA)])],
       j: orden.map((i) => { const l = [...f.j[i]]; for (const k of [0, 1, 2, 3]) l[k] *= s; if (l[11]) { l[11] = [...l[11]]; for (const k of [0, 1, 9, 11]) l[11][k] *= s; } return l; }),
@@ -86,8 +86,8 @@
     #poner(a, b, u) {
       const [fase, tFase, carga, golpes, faltas, saca, resta, cuadro, vaA, vaB] = a.e, T = this.todos, dt = Math.max(0, this.t - a.t), v = b === a ? Math.min(dt, 0.06) : 0;
       Object.assign(this, { fase: FASES[fase], tFase: tFase + dt, carga: mezcla(carga, b.e[2], u), golpes, faltas, sacador: T[saca], restador: T[resta], cuadro, va: { [1]: T[vaA] || null, [-1]: T[vaB] || null }, foto: a });
-      const [x, y, z, vx, vy, vz, ef, fuera] = a.b; // sin foto siguiente, la bola sigue un instante por donde iba
-      Object.assign(this.bola, { x: mezcla(x, b.b[0], u) + vx * v, y: Math.max(C.R, mezcla(y, b.b[1], u) + vy * v), z: mezcla(z, b.b[2], u) + vz * v, vx, vy, vz, ef, fuera: !!fuera });
+      const [x, y, z, vx, vy, vz, ef, fuera, gl] = a.b; // sin foto siguiente, la bola sigue un instante por donde iba
+      Object.assign(this.bola, { x: mezcla(x, b.b[0], u) + vx * v, y: Math.max(C.R, mezcla(y, b.b[1], u) + vy * v), z: mezcla(z, b.b[2], u) + vz * v, vx, vy, vz, ef, gl, fuera: !!fuera });
       const [golpeador, cu, esSaque, botes, cinta, red, salio, cerrado, pared] = a.r; this.pared = !!pared; Object.assign(this.arb, { golpeador, cuadro: cu, esSaque: !!esSaque, botes, cinta: !!cinta, red: !!red, salio, cerrado: !!cerrado });
       if (a.n !== this.predN) { this.predN = a.n; this.pred = null; }
       T.forEach((j, i) => {
@@ -102,7 +102,7 @@
     // Recorrido de la bola, calculado con la foto exacta y no con el punto intermedio que se está dibujando.
     prediccion() {
       if (this.pred || !this.foto) return super.prediccion();
-      const { bola, t } = this, [x, y, z, vx, vy, vz, ef, fuera] = this.foto.b; this.bola = { x, y, z, vx, vy, vz, ef, fuera: !!fuera }; this.t = this.foto.t;
+      const { bola, t } = this, [x, y, z, vx, vy, vz, ef, fuera, gl] = this.foto.b; this.bola = { x, y, z, vx, vy, vz, ef, gl, fuera: !!fuera }; this.t = this.foto.t;
       try { return super.prediccion(); } finally { this.bola = bola; this.t = t; }
     }
 

@@ -18,7 +18,7 @@
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:#b9e2e0;color:var(--tinta);font:16px/1.5 Barlow,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
 #lienzo{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;opacity:0;transition:opacity .6s}
-.lista #lienzo{opacity:1}
+.lista #lienzo{opacity:1}[data-hora=noche]{background:#0c1222}.lista #lienzo.cambia{opacity:0;transition-duration:.25s}
 h1,h2,#aviso strong,.puntos,.juegos,.sets{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.02}
 button{font:600 17px/1 Barlow,"Segoe UI",system-ui,sans-serif;min-height:46px;padding:0 20px;border:0;border-radius:8px;background:#fff;color:var(--tinta);cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--linea)}
 button:hover{background:#fffaf2}
@@ -147,6 +147,7 @@ h2{margin:0;font-size:40px}
 .elige span{display:flex;align-items:center;gap:7px;min-height:38px;padding:4px 12px 4px 6px;border-radius:8px;background:var(--cal);font-weight:600}
 .alta span{padding:4px 12px;min-height:32px;font-size:clamp(13px,3.6vw,16px)}@media(max-width:480px){.alta{gap:4px}.alta span{padding:4px 8px}}
 .con{display:flex;align-items:center;padding:4px 10px;border-radius:8px;background:var(--tinta);color:#fff;font-weight:700;text-decoration:none}.tactil .con{display:none}
+.elige [data-efecto=vuelve]{padding-left:12px}
 .elige .elegido{background:#ffab2e}
 .elige .no{opacity:.45}
 .elige i{display:none;font-style:normal;padding-left:6px}
@@ -249,25 +250,36 @@ h2{margin:0;font-size:40px}
     <div id="colores"></div>
     <button id="de-serie">Volver al jugador de siempre</button>
   </div>
+  <div data-en="partido torneo entreno online"><fieldset><legend>Hora</legend><div class="opciones dos">
+    <label><input type="radio" id="hora-tarde" name="hora" value="tarde" checked>Tarde</label>
+    <label><input type="radio" id="hora-noche" name="hora" value="noche">Noche</label>
+  </div></fieldset></div>
   <button id="jugar" class="fuerte grande" data-en="partido torneo entreno online" disabled>Preparando la pista…</button>
   <div data-en="online"><div id="sin-sala"><label class="dato" for="o-codigo">¿Te han pasado un código?</label><div class="junto"><input type="text" id="o-codigo" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cinco letras"><button id="o-entrar">Entrar</button></div></div><button id="o-salir" hidden>Salir de la sala</button></div>
   <p id="error" role="alert" hidden></p>
   <div data-en="torneo"><button id="otro-torneo" hidden>Dejarlo y empezar otro torneo</button><div id="cuadro"></div></div>
+  <div data-en="partido torneo entreno online"><fieldset><legend>Cámara</legend><div class="opciones dos">
+    <label><input type="radio" id="camara-normal" name="camara" value="normal" checked>Normal</label>
+    <label><input type="radio" id="camara-cerca" name="camara" value="cerca">Cerca</label>
+    <label><input type="radio" id="camara-alta" name="camara" value="alta">Alta</label>
+    <label><input type="radio" id="camara-tele" name="camara" value="tele">Televisión</label>
+  </div></fieldset></div>
   <dl data-en="partido online">
     <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar y apuntar</dd>
     <dt><kbd>Shift</kbd></dt><dd>Mantenida, corres: llegas antes, pero te cansas mucho más</dd>
     <dt><kbd>Espacio</kbd></dt><dd>Plano: un toque, suave; mantenida, fuerte. Si viene alta: un toque, bandeja; mantenida, víbora</dd>
-    <dt><kbd>B</kbd></dt><dd>Remate, si viene alta: con W por 4, con A o D por 3 y con S te la traes. Sin apuntar, el que salga desde donde estés</dd>
+    <dt><kbd>B</kbd></dt><dd>Remate, si viene alta: solo, te la traes; con A o D, por 3; con W, por 4. El por 3 sale también desde lejos y, cuanto más mantienes, más efecto pilla en la pared</dd>
     <dt><kbd>S</kbd><kbd>Espacio</kbd></dt><dd>Con la bola ya botada y yendo hacia atrás: contrapared, contra tu propio cristal</dd>
     <dt>Saque</dt><dd>Mantén Espacio y suelta en la zona verde, apuntando a un lado</dd>
     <dt><kbd>N</kbd></dt><dd>Dejada, corta junto a la red. Con W, cortado al fondo</dd>
     <dt><kbd>M</kbd></dt><dd>Globo: un toque, corto y bajo; mantenida, alto y al fondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
     <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Al devolverla desde fuera: por encima de la pared o por la puerta</dd>
+    <dt><kbd>C</kbd></dt><dd>Cambiar de cámara: normal, cerca, alta o televisión</dd>
     <dt><kbd>P</kbd></dt><dd>Pausa</dd>
   </dl>
   <p class="nota" data-en="partido online">Con mando: palanca para moverte, A plano, Y remate, X dejada, B globo y gatillo para correr.</p>
   <p class="nota" data-en="partido online">Aro blanco: bola tuya. Aro azul oscuro: va tu compañero, salvo que prepares tú el golpe. Si la bola os da en el cuerpo, perdéis el punto. En el cristal la bola sale limpia; en la malla se queda corta y se tuerce. Los cuatro empezáis al 100 % de energía y no se recupera: cansado se corre menos, se pega más flojo y se falla más.</p>
-  <p id="toque">Muévete con la palanca: un poco, andas; hasta el borde, corres, pero te cansas mucho más. La energía empieza al 100 % y no se recupera: cansado se corre menos, se pega más flojo y se falla más. Un toque corto prepara un golpe suave; mantenlo pulsado para pegar fuerte, y apunta con la palanca. Al sacar, mantén Plano y suelta en la zona verde. La dejada cae junto a la red; hacia arriba, va cortada al fondo. Con la bola alta, un toque de Plano es bandeja y mantenido, víbora. Para rematar está Remate: hacia arriba por 4, a un lado por 3 y hacia abajo te la traes a tu campo; sin apuntar, el que salga desde donde estés. Con la bola ya botada, hacia abajo y Plano es una contrapared, contra tu propio cristal. El globo, cuanto más lo mantienes, más alto y más hondo; con mucha fuerza y cerca de la red se te va, y la marca se pone roja. Si la bola se sale por el lateral, mantén Plano y corres por la puerta a buscarla. Desde fuera, hacia arriba la echas por encima de la pared y hacia abajo la metes por la puerta.</p>
+  <p id="toque">Muévete con la palanca: un poco, andas; hasta el borde, corres, pero te cansas mucho más. La energía empieza al 100 % y no se recupera: cansado se corre menos, se pega más flojo y se falla más. Un toque corto prepara un golpe suave; mantenlo pulsado para pegar fuerte, y apunta con la palanca. Al sacar, mantén Plano y suelta en la zona verde. La dejada cae junto a la red; hacia arriba, va cortada al fondo. Con la bola alta, un toque de Plano es bandeja y mantenido, víbora. Para rematar está Remate: sin apuntar, te la traes a tu campo; a un lado, por 3, y hacia arriba, por 4. Con la bola ya botada, hacia abajo y Plano es una contrapared, contra tu propio cristal. El globo, cuanto más lo mantienes, más alto y más hondo; con mucha fuerza y cerca de la red se te va, y la marca se pone roja. Si la bola se sale por el lateral, mantén Plano y corres por la puerta a buscarla. Desde fuera, hacia arriba la echas por encima de la pared y hacia abajo la metes por la puerta.</p>
   <div class="ajustes" id="ajustes-menu" style="margin-top:18px"></div>
 </section>
 
@@ -283,7 +295,7 @@ h2{margin:0;font-size:40px}
   <div id="aviso" role="status"><strong></strong><span></span></div>
   <div class="indica" data-de="0"><div class="pista" hidden></div>
     <div class="alta elige" hidden><u class="con"></u><span data-alta="bandeja">Toque: bandeja</span><span data-alta="vibora">Mantén: víbora</span></div>
-    <div class="remate elige" hidden><u class="con"></u><span data-efecto="por4"><kbd>W</kbd><i>↑</i>Por 4</span><span data-efecto="por3"><kbd>A</kbd><kbd>D</kbd><i>←→</i>Por 3</span><span data-efecto="vuelve"><kbd>S</kbd><i>↓</i>Te la traes</span></div>
+    <div class="remate elige" hidden><u class="con"></u><span data-efecto="vuelve">Solo: te la traes</span><span data-efecto="por3"><kbd>A</kbd><kbd>D</kbd><i>←→</i>Por 3</span><span data-efecto="por4"><kbd>W</kbd><i>↑</i>Por 4</span></div>
     <div class="vuelta elige" hidden><span data-via="encima"><kbd>W</kbd><i>↑</i>Por encima</span><span data-via="puerta"><kbd>S</kbd><i>↓</i>Por la puerta</span></div>
     <div class="fuerza" hidden><div class="zona"></div><div class="pasada"></div><div class="aguja"></div></div></div>
   <div id="tactil"><div id="palanca"><div id="pomo"></div></div>

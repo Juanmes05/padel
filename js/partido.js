@@ -70,16 +70,16 @@
   // Qué golpe sale de verdad según el botón y cómo llega la bola: alta, sin botar o por fuera de la pista.
   // Por alto, el golpe plano es siempre bandeja o víbora, según lo fuerte que se le dé. Para sacarla por 3, por 4 o traérsela está el remate, si desde ahí sale.
   const VIBORA = 0.3, REMATE = 0.55; // REMATE: con cuánta fuerza sale un remate de un solo toque
-  // La dirección elige el remate: arriba por 4, a un lado por 3, abajo para traerla de vuelta.
-  const efectoDe = (a) => (a.z > 0.5 ? 'vuelve' : a.z < -0.5 ? 'por4' : Math.abs(a.x) > 0.5 ? 'por3' : null);
-  // Qué remate quiere la persona: el que apunta o, si no apunta a ninguno, el primero que salga desde donde está. En `remates`, null es que ya se sabe que no sale.
-  const RUMBOS = ['por4', 'por3', 'vuelve'], remateDe = (j) => { const r = j.remates || {}, t = efectoDe(j.dir) || r.auto; return (t ? [t] : RUMBOS).find((k) => r[k] !== null) || null; };
+  // La dirección elige el remate: sola, te la traes; a un lado, por 3; arriba, por 4. En diagonal hacia la red, por 4 y, si desde ahí no sale, por 3.
+  const quiereDe = (a) => (Math.abs(a.x) > 0.5 ? (a.z < -0.5 ? ['por4', 'por3'] : ['por3']) : a.z < -0.5 ? ['por4'] : ['vuelve']);
+  // Qué remate va a dar la persona: el primero de los que pide que salga desde donde está. En `remates`, null es que ya se sabe que no sale.
+  const remateDe = (j) => { const r = j.remates || {}; return quiereDe(j.dir).find((k) => r[k] !== null) || null; };
   const rematando = (j) => (j.humano ? !!remateDe(j) : !!j.ia.golpe?.efecto && j.ia.golpe.sale !== null);
   const porAlto = (tipo, j) => (tipo === (j.humano ? 'remate' : 'plano') && rematando(j) ? 'remate' : j.fuerza >= (j.humano ? VIBORA : 0.5) ? 'vibora' : 'bandeja');
   // Contrapared: hacia atrás y golpe plano, con la bola ya botada y al fondo.
   // Lo mejor es pegarle a la altura de la cadera; si vuelve de la pared, a la del pecho, para bajarla.
   const incomoda = ({ y, pared }) => (!pared ? Math.abs(y - 1) * 0.9 : y > 1 ? Math.abs(y - 1.5) * 0.25 : 0.125 + (1 - y) * 0.9);
-  const pideContra = (j) => j.tipo === 'plano' && (j.humano ? efectoDe(j.dir) === 'vuelve' : !!j.ia.golpe?.contra);
+  const pideContra = (j) => j.tipo === 'plano' && (j.humano ? j.dir.z > 0.5 : !!j.ia.golpe?.contra);
   const claseDe = (tipo, { alto, volea, fuera, contra }, j) => (tipo === 'globo' ? 'globo' : fuera ? 'fuera' : tipo === 'dejada' ? 'dejada' : contra && pideContra(j) ? 'contrapared' : alto ? porAlto(tipo, j)
     : tipo === 'corte' ? tipo : volea ? 'volea' : 'plano'); // el remate, con la bola baja, es un golpe plano
   const ANCHO_TIRO = 3.4;
@@ -99,7 +99,7 @@
   // Remates con efecto: puntos de bote que se prueban (metros desde el centro y desde la red).
   const EFECTOS = {
     por4:   { xs: [-3, -1.5, 0, 1.5, 3], zs: [1, 1.4, 1.8, 2.3, 2.8, 3.4] },
-    por3:   { xs: [0.6, 1.2, 1.7, 2, 2.4, 3, 3.8], zs: [1.5, 2.6, 3, 3.5, 4, 4.5] },
+    por3:   { xs: [0.6, 1.2, 1.7, 2, 2.4, 3, 3.8], zs: [1.5, 2.6, 3.2, 3.8, 4.5, 5.2, 6] },
     vuelve: { xs: [-3, -1, 1, 3], zs: [2.4, 3.2, 4, 5, 6.2, 7.4, 8.6] },
   };
   const EFECTO_BOLA = 1.3, MARGEN_MIN = 0.12, RIESGO = 1.5; // RIESGO: cuánto más se desvían que un golpe normal
@@ -107,8 +107,10 @@
 
   // Busca el mejor bote para que un remate desde `p` haga ese efecto. Devuelve null si desde ahí no sale:
   // el por 4 pide estar muy cerca de la red; el por 3, algo menos; traerla se puede desde casi cualquier sitio.
-  function buscarEfecto(p, tipo, ax, c, xRivales) {
-    if (tipo === 'por3' && Math.abs(p.z) > 7) return null; // desde detrás de la línea de saque no sale
+  // `gira`: cuánto efecto de lado lleva el por 3. Cuanto más fuerte, más: a tope no hay quien la alcance; flojo, se puede salir a buscarla.
+  const giraCon = (c) => limitar((c - 0.4) / 0.5, 0, 1), GIRA_IA = 0.25; // el ordenador le saca menos, para que se pueda ir a por las suyas
+  function buscarEfecto(p, tipo, ax, c, xRivales, gira = giraCon(c)) {
+    if (tipo === 'por3' && Math.abs(p.z) > 8.4) return null; // pegado al cristal propio no sale
     const lado = p.z > 0 ? 1 : -1, { xs, zs } = EFECTOS[tipo], vel = { por4: 32 + 12 * c, por3: 32 + 14 * c, vuelve: 34.5 + 16 * c }[tipo];
     let mejor = null;
     for (const x0 of xs) {
@@ -116,12 +118,12 @@
       if (tipo !== 'por3' && Math.abs(ax) > 0.3 && x * ax < 0) continue;
       for (const z0 of zs) {
         const z = -lado * z0, t = Math.hypot(x - p.x, p.y, z - p.z) / vel;
-        const v = resolverTiro(p, { x, z }, { t, margen: -9, ef: EFECTO_BOLA });
+        const v = resolverTiro(p, { x, z }, { t, margen: -9, ef: EFECTO_BOLA }), gl = tipo === 'por3' ? Math.sign(x) * gira : 0; v.gl = gl;
         if (v.libra < 0.14) continue;
         const r = trasElBote(p, v, EFECTO_BOLA, ALTURA_MAX);
         if (r.fin !== tipo || r.margen < MARGEN_MIN) continue;
         const nota = Math.min(r.margen, v.libra * 1.5, 0.6) - 0.5 * r.aTiro + 0.04 * Math.min(...[xRivales].flat().map((r) => Math.abs(x - r)));
-        if (!mejor || nota > mejor.nota) mejor = { nota, x, z, t, tipo };
+        if (!mejor || nota > mejor.nota) mejor = { nota, x, z, t, tipo, gl };
       }
     }
     return mejor;
@@ -170,7 +172,7 @@
       this.mandos = demo ? [] : { una: [0], juntos: [0, 1], contra: [0, 2] }[modo]; this.remotos = remotos; this.rasgos = rasgos;
       this.marcador = Object.assign(new Marcador(formato), marcador);
       this.arb = new Arbitro().saque(1, -1);
-      this.bola = { x: 0, y: 1, z: 8, vx: 0, vy: 0, vz: 0, ef: 0, fuera: false };
+      this.bola = { x: 0, y: 1, z: 8, vx: 0, vy: 0, vz: 0, ef: 0, gl: 0, fuera: false }; // ef: liftado o cortado · gl: efecto de lado
       const otro = puesto === 'drive' ? 'reves' : 'drive';
       this.todos = [this.#jugador(0, 1, puesto), this.#jugador(1, 1, otro), this.#jugador(2, -1, 'drive'), this.#jugador(3, -1, 'reves')];
       this.personas = this.mandos.map((n) => this.todos[n]); this.yo = this.todos[0];
@@ -366,7 +368,7 @@
 
     #bolaEnMano() {
       const j = this.sacador;
-      Object.assign(this.bola, { x: j.x + j.id * j.mano * BOLA_MANO[0], y: this.#botando(), z: j.z + j.id * BOLA_MANO[2], vx: 0, vy: 0, vz: 0, ef: 0, fuera: false });
+      Object.assign(this.bola, { x: j.x + j.id * j.mano * BOLA_MANO[0], y: this.#botando(), z: j.z + j.id * BOLA_MANO[2], vx: 0, vy: 0, vz: 0, ef: 0, gl: 0, fuera: false });
     }
 
     // Antes de sacar la bota contra el suelo unas cuantas veces. En cuanto empieza a cargar el saque, vuelve a la mano.
@@ -406,7 +408,7 @@
     #soltar(j, v, ef, clase, efecto = null, via = null) {
       const b = this.bola;
       j.contacto = { x: b.x, y: b.y, z: b.z };
-      Object.assign(b, { vx: v.vx, vy: v.vy, vz: v.vz, ef, fuera: esFuera(b.x) });
+      Object.assign(b, { vx: v.vx, vy: v.vy, vz: v.vz, ef, gl: v.gl || 0, fuera: esFuera(b.x) });
       Object.assign(j, { desdeGolpe: 0, clase, plan: null, tipo: null, prep: 0, buffer: 0, bloqueado: true, vueltas: null });
       const fuera = esFuera(b.x);
       j.tras = !!this.pared; this.pared = false; this.pred = null; this.golpes++;
@@ -632,7 +634,7 @@
       if (especial) {
         const s = sigma * (j.humano ? RIESGO : RIESGO_IA), obj = { x: especial.x + this.gauss() * s, z: especial.z + this.gauss() * s };
         const v = resolverTiro(b, obj, { t: especial.t, margen: -9, ef: EFECTO_BOLA });
-        v.vy += this.gauss() * s * 0.3;
+        v.vy += this.gauss() * s * 0.3; v.gl = especial.gl;
         this.#soltar(j, v, EFECTO_BOLA, clase, especial.tipo);
         return;
       }
@@ -663,11 +665,11 @@
     #efecto(j, a, c) {
       const b = this.bola, rival = this.parejas[-j.id].map((r) => r.x);
       if (j.humano) { // si con esa fuerza no sale pero con toda sí, le pega con toda
-        const todo = j.r.pot * this.#cansado(j, -FLOJO), t = efectoDe(a) || j.remates?.auto;
-        for (const k of t ? [t] : RUMBOS) { const e = buscarEfecto(b, k, a.x, c, rival) || buscarEfecto(b, k, a.x, todo, rival); if (e) return e; }
+        const todo = j.r.pot * this.#cansado(j, -FLOJO);
+        for (const k of quiereDe(a)) { const e = buscarEfecto(b, k, a.x, c, rival) || buscarEfecto(b, k, a.x, todo, rival); if (e) return e; }
         return null;
       }
-      for (const t of a.efecto || []) { const e = buscarEfecto(b, t, t === 'por3' ? a.x : 0, c * SUAVE[t], rival); if (e) return e; }
+      for (const t of a.efecto || []) { const e = buscarEfecto(b, t, t === 'por3' ? a.x : 0, c * SUAVE[t], rival, GIRA_IA * giraCon(c)); if (e) return e; }
       return null;
     }
 
@@ -685,13 +687,12 @@
       // La búsqueda cuesta unos milisegundos: se hace un remate por fotograma.
       // Al cambiar la bola se empieza por el que está eligiendo, y de los otros vale lo que se sabía: si no, el gesto y las ayudas irían y vendrían.
       if (j.remates?.clave !== clave) {
-        const de = this.golpes, antes = j.remates?.de === de ? j.remates : {}, quiere = efectoDe(j.dir), { por4, por3, vuelve, auto } = antes; // sin calcular todavía: undefined; null: no sale
-        j.remates = { clave, de, por4, por3, vuelve, auto, en: antes.en, faltan: ['vuelve', 'por3', 'por4'].sort((a, b) => (a === quiere) - (b === quiere)) };
+        const de = this.golpes, antes = j.remates?.de === de ? j.remates : {}, quiere = quiereDe(j.dir), { por4, por3, vuelve } = antes; // sin calcular todavía: undefined; null: no sale
+        j.remates = { clave, de, por4, por3, vuelve, en: antes.en, faltan: ['vuelve', 'por3', 'por4'].sort((a, b) => quiere.includes(a) - quiere.includes(b)) };
       }
       const t = j.remates.en !== this.t && j.remates.faltan.pop();
       if (t) { j.remates[t] = buscarEfecto(q, t, lado, 1, this.parejas[-j.id].map((r) => r.x)); j.remates.en = this.t; }
-      if (!j.remates[j.remates.auto]) j.remates.auto = RUMBOS.find((k) => j.remates[k]); // sin apuntar: elegido uno, no se cambia mientras salga
-      return { ...j.remates, elegido: !j.tipo ? efectoDe(j.dir) : claseDe(j.tipo, p, j) === 'remate' ? remateDe(j) : null, sitio: p };
+      return { ...j.remates, elegido: !j.tipo ? quiereDe(j.dir)[0] : claseDe(j.tipo, p, j) === 'remate' ? remateDe(j) : null, sitio: p };
     }
 
     // Qué remate con efecto está preparando `j`, para que se le note desde que arma el brazo. Null si es uno normal o no remata.
@@ -700,7 +701,7 @@
       if (j.humano) { const r = this.remates(j), t = remateDe(j); return t && r?.[t] ? t : null; }
       const a = j.ia.golpe; if (!a?.efecto) return null;
       a.faltan ??= [...a.efecto]; // en el mismo orden en que lo intenta al pegar, y uno por fotograma
-      if (!a.sale && a.faltan.length) { const t = a.faltan.shift(); if (buscarEfecto(p.bola, t, t === 'por3' ? a.x : 0, j.fuerza * SUAVE[t], this.parejas[-j.id].map((r) => r.x))) a.sale = t; else if (!a.faltan.length) a.sale = null; }
+      if (!a.sale && a.faltan.length) { const t = a.faltan.shift(); if (buscarEfecto(p.bola, t, t === 'por3' ? a.x : 0, j.fuerza * SUAVE[t], this.parejas[-j.id].map((r) => r.x), GIRA_IA * giraCon(j.fuerza))) a.sale = t; else if (!a.faltan.length) a.sale = null; }
       return a.sale || null;
     }
     // Qué golpe va a dar `j`, para que el cuerpo lo prepare.
@@ -817,7 +818,7 @@
       if (tipo === 'contrapared') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: 1.2 * this.yo.px + (a() * 2 - 1) * 1.2, z: 6.3 + 0.7 * a() }, { t: 1.35 + 0.15 * a(), margen: 1.2, ef: 0 }) };
       if (tipo === 'globo') tiro = { clase: 'volea', ef: -0.2, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.8, z: 5.6 + 1.6 * a() }, { t: 0.95 + 0.2 * a(), margen: 0.3, ef: -0.2 }) };
       // Para salir por la puerta, un remate por 3 flojito: el más flojo que se vaya fuera.
-      for (const c of tipo === 'puerta' ? [0, 0.15, 0.3, 0.5] : []) { const e = !tiro && buscarEfecto(p, 'por3', s, c, []); if (e) tiro = { clase: 'remate', efecto: 'por3', ef: EFECTO_BOLA, v: resolverTiro(p, e, { t: e.t, margen: -9, ef: EFECTO_BOLA }) }; }
+      for (const c of tipo === 'puerta' ? [0, 0.15, 0.3, 0.5] : []) { const e = !tiro && buscarEfecto(p, 'por3', s, c, []); if (e) { tiro = { clase: 'remate', efecto: 'por3', ef: EFECTO_BOLA, v: resolverTiro(p, e, { t: e.t, margen: -9, ef: EFECTO_BOLA }) }; tiro.v.gl = e.gl; } }
       this.tiro = { ...tiro, p }; this.fase = 'lanza'; this.tFase = 0;
       j.ia.golpe = tiro.efecto ? { efecto: [tiro.efecto], faltan: [], sale: tiro.efecto } : null;
       Object.assign(j, { tipo: tiro.clase === 'globo' ? 'globo' : 'plano', fuerza: 0.6, plan: { x: j.x, z: j.z, t: this.t + LANZA, bola: { ...p, t: this.t + LANZA }, alto: p.y > ALTO, volea: true, llega: true } });

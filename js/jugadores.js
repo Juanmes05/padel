@@ -47,7 +47,7 @@
       } else if (z < 1.5) { // camiseta técnica: costadillos, puños y cuello de otro color, dorsal y escudo
         float t = (ax - uManga) * .77 - (p.y - 1.402) * .638;
         c = cCamiseta; c = mix(c, cDetalle, smoothstep(.004, 0., abs(p.z - .004) - .03 + .06 * smoothstep(1.0, 1.24, p.y)) * smoothstep(.09, .1, ax) * step(p.y, 1.27));
-        c = mix(c, cDetalle, smoothstep(.003, 0., .022 - t + uPuno) * step(.17, ax)); c = mix(c, cDetalle, smoothstep(.003, 0., length(p - vec3(0., 1.455, -.004)) - .073));
+        c = mix(c, cDetalle, smoothstep(.003, 0., .022 - t + uPuno) * step(.17, ax)); c = mix(c, cDetalle, smoothstep(.003, 0., length(p - vec3(0., 1.455, -.004)) - .08));
         if (p.z > .02) { vec4 d = texture2D(tDorsal, vec2(uEspejo * p.x / .24 + .5, (p.y - 1.13) / .24)); if (ax < .12 && abs(p.y - 1.25) < .12) c = mix(c, cDetalle, d.r); }
         else c = mix(c, cDetalle, zonaElip(vec2(uEspejo * p.x, p.y), vec2(-.075, 1.335), vec2(.016, .02), .1));
         gRug = .9; gRelieve = .0042 * (ruido(p * vec3(26., 17., 26.)) + .5 * ruido(p * vec3(52., 40., 52.) + 7.)); c *= .95 + .1 * ruido(p * 300.);
@@ -80,7 +80,11 @@
         s.fragmentShader = g.replace('uniform float uBarba', 'uniform float uPuno, uEspejo, uBarba') + '\n' + s.fragmentShader
           .replace('#include <color_fragment>', 'diffuseColor.rgb = vestir(vRep, floor(vZona + .5));')
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRug;')
-          .replace('#include <normal_fragment_maps>', publico ? '' : `if (gRelieve > 0.) { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
+          .replace('#include <normal_fragment_maps>', publico ? '' : `
+#if NUM_SPOT_LIGHTS > 0
+ gRelieve *= .3; // con los focos encima, las arrugas parecían manchas
+#endif
+ if (gRelieve > 0.) { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
               vec3 g = sign(det) * (dFdx(gRelieve) * r1 + dFdy(gRelieve) * r2); normal = normalize(abs(det) * normal - g); }`)
           .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vOclu; reflectedLight.indirectSpecular *= vOclu * vOclu; reflectedLight.directDiffuse *= .55 + .45 * vOclu;
               if (vZona < .5 || vZona > 6.5) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.09, .035, .02) * (1. - abs(dot(normal, normalize(vViewPosition))));`); // la piel deja pasar algo de luz en el borde
@@ -478,11 +482,13 @@
       formas.forEach((g, i) => lote(g, personas.filter((p) => p.forma === i), false)); deFiesta.forEach((g, i) => lote(g, personas.filter((p) => p.fiesta === i), true));
       lote(posar(cuerpos[0], postura(cuerpos[0].medidas, POSTURAS[1])), [{ ...silla, juez: true, fiesta: -1, talla: 1, f: 0, k: 1, colores: ['#c28a66', '#2a1c14', '#12304a', '#d6cfc0'].map((c) => new THREE.Color(c)) }], false);
       const e = new THREE.Euler(), q = new THREE.Quaternion(), donde = V(), tam = V();
-      function mover(t, alegria, bola) {
+      // s: -1 si las parejas han cambiado de lado; la grada se pasa al otro fondo con su gente.
+      function mover(t, alegria, { x, z }, s = 1) {
+        const bola = { x: x * s, z: z * s };
         for (const [o, lista, pie] of lotes) {
           o.visible = !pie || alegria > 0.3; if (!o.visible) continue;
-          lista.forEach((p, i) => {
-            const arriba = p.fiesta >= 0 && alegria > 0.3 + 0.1 * p.k, visible = pie === arriba, bote = calma || p.juez ? 0 : pie ? Math.abs(Math.sin(t * 6.5 * p.k + p.f)) * 0.11 * Math.min(1, alegria) : Math.sin(t * 1.1 + p.f) * 0.003 + Math.abs(Math.sin(t * 8 * p.k + p.f)) * 0.03 * Math.min(1, alegria);
+          lista.forEach((q0, i) => {
+            const p = s < 0 && q0.grada ? (q0.alla ??= { ...q0, x: -q0.x, z: -q0.z, mira: q0.mira + Math.PI, giro: q0.giro + Math.PI }) : q0, arriba = p.fiesta >= 0 && alegria > 0.3 + 0.1 * p.k, visible = pie === arriba, bote = calma || p.juez ? 0 : pie ? Math.abs(Math.sin(t * 6.5 * p.k + p.f)) * 0.11 * Math.min(1, alegria) : Math.sin(t * 1.1 + p.f) * 0.003 + Math.abs(Math.sin(t * 8 * p.k + p.f)) * 0.03 * Math.min(1, alegria);
             const a = Math.atan2(bola.x - p.x, bola.z - p.z) - p.mira, sigue = p.juez ? limitar(Math.atan2(p.x - bola.x, p.z - bola.z) - p.giro, -0.7, 0.7) * 0.8 : limitar(Math.atan2(Math.sin(a), Math.cos(a)), -0.5, 0.5) * 0.45;
             m4.compose(donde.set(p.x + (pie ? 0.22 * Math.sin(p.mira) : 0), p.y + bote, p.z + (pie ? 0.22 * Math.cos(p.mira) : 0)), q.setFromEuler(e.set(0, p.giro + sigue, calma || pie ? 0 : Math.sin(t * 0.7 * p.k + p.f) * 0.02)), tam.setScalar(visible ? p.talla : 0)); o.setMatrixAt(i, m4);
           });

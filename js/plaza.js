@@ -51,17 +51,20 @@
     };
     let otra = 99; const suerte = () => ((otra = (otra * 16807) % 2147483647) / 2147483647); // cómo es cada pieza y dónde cae cada hoja, sin mover lo que ya estaba
 
+    let velas = 4021; const vela = () => ((velas = (velas * 16807) % 2147483647) / 2147483647); // qué ventanas están encendidas
+
     // ---- Pintar fachadas --------------------------------------------------------------------------
     // Un paño de w x h metros con su revoco y sus manchas. `f` pinta encima, en metros y con la altura hacia arriba.
     // Devuelve { map, normalMap }: el color y, a la mitad de tamaño, cómo es la superficie.
-    const lamina = (w, h, [r, v, b], f, { ppm = PPM, sucio = 1, encima } = {}) => { const m = ligero ? null : materia.lienzo((w * ppm) / 2, (h * ppm) / 2); const map = textura(Math.round(w * ppm), Math.round(h * ppm), (g, W, H) => {
-      g.m = m; m?.setTransform(ppm / 2, 0, 0, -ppm / 2, 0, m.canvas.height);
+    const vanosDe = new Map(), conLuz = []; // qué ventanas tiene cada dibujo y, ya colocadas en su fachada, cuáles se encienden de noche
+    const lamina = (w, h, [r, v, b], f, { ppm = PPM, sucio = 1, encima } = {}) => { const vanos = [], m = ligero ? null : materia.lienzo((w * ppm) / 2, (h * ppm) / 2); const map = textura(Math.round(w * ppm), Math.round(h * ppm), (g, W, H) => {
+      g.m = m; g.vanos = vanos; m?.setTransform(ppm / 2, 0, 0, -ppm / 2, 0, m.canvas.height);
       const e = min(ppm, 44), A = Math.round(w * e), B = Math.round(h * e), c = document.createElement('canvas'); c.width = A; c.height = B; const q = c.getContext('2d'), d = q.createImageData(A, B), k = 64 / e; // las manchas son grandes: se pintan en pequeño y se estiran
       for (let y = 0, i = 0; y < B; y++) { const pie = max(0, 1 - (B - y) / e / 1.1); for (let x = 0; x < A; x++, i += 4) { const X = x * k, Y = y * k, l = 0.97 + ((en(basto, X * 0.6, Y * 0.45) - 0.5) * 0.19 + (en(medio, X * 0.7, Y * 0.7) - 0.5) * 0.07 - pie * 0.24 * en(medio, X, Y)) * sucio; d.data[i] = r * l; d.data[i + 1] = v * l; d.data[i + 2] = b * l; d.data[i + 3] = 255; } }
       q.putImageData(d, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, W, H); g.setTransform(ppm, 0, 0, -ppm, 0, H);
       for (let i = 0; i < (sucio * w * h) / 26; i++) { let x = dado() * w, y = h * (0.35 + 0.65 * dado()); const largo = 0.4 + dado() * 1.3; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 10; j++) g.lineTo((x += (dado() - 0.5) * 0.15), (y -= largo / 10)); g.lineWidth = 0.008; g.strokeStyle = `rgba(62,42,28,${0.18 + dado() * 0.26})`; g.stroke(); } // grietas
       f(g); g.setTransform(1, 0, 0, 1, 0, 0); encima?.(g, ppm, H);
-    }); return { map, ...(m && { normalMap: materia.cocer(m, { ppm: ppm / 2, fuerza: 0.42, ladeo: 0.05, rincon: 0.8 }) }) }; };
+    }); vanosDe.set(map, [w, vanos]); return { map, ...(m && { normalMap: materia.cocer(m, { ppm: ppm / 2, fuerza: 0.42, ladeo: 0.05, rincon: 0.8 }) }) }; };
     // Lo mismo en el segundo dibujo: altura y aspereza de 0 a 255 (128 es el paño de la pared) y, si hace falta, el número de la pieza.
     const talla = (g, alto, aspero, traza, pieza = 0) => { const { m } = g; if (!m) return; m.fillStyle = `rgb(${alto},${aspero},${pieza})`; traza(m); }, tallar = (g, alto, aspero, x, y, w, h, pieza) => talla(g, alto, aspero, (m) => m.fillRect(x, y, w, h), pieza);
     const rect = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
@@ -74,6 +77,7 @@
     const ladrillos = (g, x0, y0, W, H) => { rect(g, 'rgba(84,58,28,.38)', x0, y0, W, H); tallar(g, 112, 246, x0, y0, W, H); for (let y = y0, k = 0; y < y0 + H; y += 0.072, k++) for (let x = x0 - (k % 2) * 0.135; x < x0 + W; x += 0.27) { const t = dado(); g.fillStyle = `rgb(${148 + t * 40},${110 + t * 34},${48 + t * 22})`; const a = max(x, x0); g.fillRect(a, y, min(x + 0.258, x0 + W) - a, 0.06); tallar(g, 126 + t * 10, 196 + t * 36, a, y, min(x + 0.258, x0 + W) - a, 0.06, 30 + floor(t * 200)); g.fillStyle = 'rgba(255,226,160,.2)'; g.fillRect(a, y + 0.05, min(x + 0.258, x0 + W) - a, 0.01); } };
     // Un hueco con su marco y sus molduras, el hundido en sombra, cada cristal con su reflejo, visillos o persiana, y el alféizar.
     function hueco(g, x, y, w, h, { redondo = false, marco = '#e9e0d0', grueso = 0.1, dentro = '#1d262c', claro = '#4b6270', persiana = 0, tono = '#5a3d2b', cruz = 2, filas = 3, palillo = '#2a2521' } = {}) {
+      if (!redondo && persiana < 0.8 && w > 0.7) g.vanos?.push([x, y, w, h * (1 - persiana)]);
       const x0 = x - w / 2, forma = (e, q = g) => (redondo ? arco(q, x, y, w + e * 2, h + e) : (q.beginPath(), q.rect(x0 - e, y - e, w + e * 2, h + e * 2))), linea = (e, c, l = 0.014) => { forma(e); g.lineWidth = l; g.strokeStyle = c; g.stroke(); };
       const hunde = (alto, aspero, e) => talla(g, alto, aspero, (m) => { forma(e, m); m.fill(); }); if (grueso) { hunde(150, 206, grueso); hunde(141, 206, grueso * 0.42); } hunde(70, 24, 0);
       if (grueso) { forma(grueso + 0.03); g.fillStyle = 'rgba(50,32,20,.26)'; g.fill(); forma(grueso); g.fillStyle = marco; g.fill(); if (grueso > 0.045) { linea(grueso - 0.012, 'rgba(255,255,255,.34)'); linea(grueso * 0.42, 'rgba(48,30,20,.32)', 0.012); linea(grueso * 0.42 - 0.012, 'rgba(255,255,255,.22)', 0.01); } }
@@ -111,7 +115,7 @@
     // Una fachada va de `a` a `b` (de izquierda a derecha para quien la mira). Devuelve su grupo: x a lo largo, y hacia arriba, z hacia la plaza.
     function frente(a, b, h, mapa, { fondo = 7, y = 0, color = encalado, sombra = false } = {}) {
       const L = hypot(b[0] - a[0], b[1] - a[1]), g = new THREE.Group(); g.position.set(a[0], y, a[1]); g.rotation.y = atan2(-(b[1] - a[1]), b[0] - a[0]); g.L = L;
-      const p = malla(new THREE.PlaneGeometry(L, h), detallar(new THREE.MeshStandardMaterial({ ...mapa, roughness: 0.93, envMapIntensity: 0.75 }), { cristales: 1 }), L / 2, h / 2, 0.02, false); g.add(p, caja(L, h, fondo, piedra(color), L / 2, h / 2, -fondo / 2, sombra)); escena.add(g); return g;
+      const p = malla(new THREE.PlaneGeometry(L, h), detallar(new THREE.MeshStandardMaterial({ ...mapa, roughness: 0.93, envMapIntensity: 0.75 }), { cristales: 1 }), L / 2, h / 2, 0.02, false); g.add(p, caja(L, h, fondo, piedra(color), L / 2, h / 2, -fondo / 2, sombra)); escena.add(g); const [ancho, vanos] = vanosDe.get(mapa.map) || [1, []]; for (const [X, Y, w, H] of vanos) if (vela() < (Y < 1 ? 0.75 : 0.5)) conLuz.push([g, (X * L) / ancho, Y + H / 2, (w * L) / ancho, H]); return g;
     }
     const bloque = (g, w, h, d, m, x, y, z) => { const o = caja(w, h, d, typeof m === 'string' ? piedra(m) : m, x, y + h / 2, z, false); g.add(o); return o; }; // `y`: por abajo
     // Tejado a dos aguas con la cumbrera a lo largo de la fachada.
@@ -130,7 +134,7 @@
     }
     const fronton = (g, w, h, d, m, x, y, z) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); const e = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.add(malla(e, typeof m === 'string' ? piedra(m) : m, x, y, z, false)); };
     const poste = (g, r0, r1, h, m, x, y, z, n = 12) => { const o = malla(new THREE.CylinderGeometry(r1, r0, h, n), typeof m === 'string' ? piedra(m) : m, x, y + h / 2, z); g.add(o); return o; };
-    const farolillo = (g, x, y, z) => { bloque(g, 0.05, 0.05, 0.5, hierro, x, y, z + 0.25); linterna(g, x, y - 0.02, z + 0.5, 0.75); };
+    const farolillos = [], farolillo = (g, x, y, z) => { farolillos.push([g, x, y, z + 0.7]); bloque(g, 0.05, 0.05, 0.5, hierro, x, y, z + 0.25); linterna(g, x, y - 0.02, z + 0.5, 0.75); };
 
     // ---- Suelo -------------------------------------------------------------------------------------------
     // La plaza es una plataforma que acaba redonda y baja a la calle en escalones; la calle sube hasta ponerse a su altura junto a la ermita.
@@ -175,7 +179,7 @@
     { const g = new THREE.PlaneGeometry(190, 190, 1, 95); g.rotateX(-PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, calle(p.getX(i), p.getZ(i)) - 0.03); aMetros(g, 6.2); g.computeVertexNormals(); const o = new THREE.Mesh(g, matCalle); o.receiveShadow = true; escena.add(o); }
 
     // ---- Farolas -------------------------------------------------------------------------------------------
-    const cristalFarol = new THREE.MeshStandardMaterial({ color: '#dfe5e2', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.62, envMapIntensity: 1.3, emissive: '#ffb765', emissiveIntensity: 0.5, depthWrite: false });
+    const cristalFarol = new THREE.MeshStandardMaterial({ color: '#dfe5e2', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.62, envMapIntensity: 1.3, emissive: '#ffb765', emissiveIntensity: 0.5, depthWrite: false }); cristalFarol.userData.noche = { emissiveIntensity: 1.6 };
     const bombilla = new THREE.MeshBasicMaterial({ color: '#ffd9a0' }); bombilla.userData.brillo = [6.5, 3.5, 1.25]; // encendidas: es por la tarde
     function linterna(g, x, y, z, k = 1) {
       const v = (r0, r1, h, m, Y, n = 8) => { const o = malla(new THREE.CylinderGeometry(r1 * k, r0 * k, h * k, n), m, x, y + Y * k, z, m !== cristalFarol); g.add(o); };
@@ -380,13 +384,27 @@
       mesas.push([x, SUELO, z, giro]); if (sombra) sombrillas.push([x, SUELO, z, giro]);
       for (let i = 0; i < 4; i++) { const a = (i * PI) / 2 + PI / 4 + giro, X = x + sin(a) * 0.85, Z = z + cos(a) * 0.85; sillas.push([X, SUELO, Z, a + PI]); if (i < gente) sentado(X, Z, a + PI); }
     }
-    const loneta = new THREE.MeshStandardMaterial({ color: '#f2efe6', roughness: 0.9, side: THREE.DoubleSide, emissive: '#f2efe6', emissiveIntensity: 0.1 }), t = modelo(malla(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 20), negro, 0, 0.73, 0)), q = modelo(malla(new THREE.ConeGeometry(1.55, 0.5, 8, 1, true), loneta, 0, 2.45, 0));
+    const loneta = new THREE.MeshStandardMaterial({ color: '#f2efe6', roughness: 0.9, side: THREE.DoubleSide, emissive: '#f2efe6', emissiveIntensity: 0.1, userData: { noche: { emissiveIntensity: 0 } } }), t = modelo(malla(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 20), negro, 0, 0.73, 0)), q = modelo(malla(new THREE.ConeGeometry(1.55, 0.5, 8, 1, true), loneta, 0, 2.45, 0));
     poste(t, 0.035, 0.035, 0.72, negro, 0, 0, 0, 8); poste(t, 0.24, 0.24, 0.03, negro, 0, 0, 0, 14); poste(q, 0.025, 0.025, 2.5, '#d8d4ca', 0, 0, 0, 8); repetir(s, sillas); repetir(t, mesas); repetir(q, sombrillas); }
     { const g = modelo(malla(new THREE.SphereGeometry(0.075, 10, 8), hierro, 0, 0.77, 0)); poste(g, 0.075, 0.06, 0.72, hierro, 0, 0, 0, 10); repetir(g, Array.from({ length: 11 }, (_, i) => { const z = -26 + i * 5.1; return [18, calle(18, z), z]; })); }
     escena.add(malla(new THREE.CylinderGeometry(0.26, 0.24, 0.85, 14), negro, 11.5, 0.4, 3.4)); // papelera
 
     repetir(farola, farolas.map(([x, z]) => [x, SUELO, z]));
 
-    return { sitios, SUELO, detallar, farolas, suelos: [matLosa, matMarmol, matPeldano], debajo: [matLosa, matMarmol, matCalle], soplar(t) { viento.value = t; } };
+    // ---- Ventanas con la luz dada ----------------------------------------------------------------------------------------------------
+    // Solo salen de noche: un rectángulo encendido delante de cada cristal elegido, con visillos o sin ellos.
+    const dentro = [0, 1].map((visillos) => {
+      const mapa = textura(128, 192, (g, w, h) => {
+        const q = g.createRadialGradient(w * 0.5, h * 0.24, 4, w * 0.5, h * 0.4, h * 0.8); q.addColorStop(0, '#fff3d2'); q.addColorStop(0.35, '#f3cd8c'); q.addColorStop(1, '#8d5c2c'); g.fillStyle = q; g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(70,40,20,.55)'; if (visillos) for (const s of [0, 1]) for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? 'rgba(255,240,214,.5)' : 'rgba(196,150,96,.55)'; g.fillRect(s ? w - 5 - i * 5 : i * 5, 0, 5, h); } else { g.fillRect(w * 0.1, h * 0.72, w * 0.36, h * 0.28); g.fillRect(w * 0.62, h * 0.5, w * 0.2, h * 0.06); g.fillRect(w * 0.7, h * 0.56, w * 0.03, h * 0.44); }
+        g.fillStyle = '#2a1d14'; for (let i = 0; i <= 2; i++) g.fillRect((i * w) / 2 - 3, 0, 6, h); for (let i = 0; i <= 3; i++) g.fillRect(0, (i * h) / 3 - 2.5, w, 5);
+      });
+      const l = conLuz.filter((_, i) => i % 2 === visillos), o = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: mapa }), l.length), c = new THREE.Color();
+      l.forEach(([g, x, y, w, h], i) => { g.updateWorldMatrix(true, false); o.setMatrixAt(i, new THREE.Matrix4().makeScale(w, h, 1).setPosition(x, y, 0.045).premultiply(g.matrixWorld)); const t = vela(), k = 0.75 + vela() * 0.75; o.setColorAt(i, t < 0.12 ? c.setRGB(0.55 * k, 0.75 * k, 1.05 * k) : c.setRGB(k, k * (0.8 + t * 0.16), k * (0.55 + t * 0.3))); }); // alguna, azulada: la tele
+      o.visible = false; escena.add(o); return o;
+    });
+    const luces = [...farolas.map(([x, z]) => [x, SUELO + 4.85, z, 1]), ...farolillos.map(([g, ...l]) => { g.updateWorldMatrix(true, false); return [...V(...l).applyMatrix4(g.matrixWorld), 0.22]; })]; // dónde está cada luz y cuánto alumbra
+
+    return { sitios, SUELO, detallar, luces, noche(si) { for (const o of dentro) o.visible = si; }, farolas, suelos: [matLosa, matMarmol, matPeldano], debajo: [matLosa, matMarmol, matCalle], soplar(t) { viento.value = t; } };
   };
 })((globalThis.Padel ??= {}));

@@ -29,6 +29,8 @@
   // El cristal es duro y liso: sale rápida y siempre igual. La malla cede y engancha: la bola se queda muerta y sale torcida.
   const REBOTE = { cristal: { e: 0.76, f: 0.93, raro: 0 }, malla: { e: 0.34, f: 0.5, raro: 0.32 } };
 
+  const GIRO = [0.3, 0.2]; // cuánto de la fuerza con la que llega se va hacia el lado y hacia arriba
+
   function mover(b, dt) {
     const v = Math.hypot(b.vx, b.vy, b.vz), k = C.ROCE * v;
     b.vx -= k * b.vx * dt;
@@ -82,6 +84,8 @@
     b[n] = s * (limite - C.R);
     b[vn] *= -(m.e - 0.012 * Math.min(15, Math.max(0, fuerza - 10))); b[vt] *= m.f; // cuanto más fuerte, menos devuelve
     b.vy *= m.f; b.ef = (b.ef || 0) * 0.5;
+    // Efecto de lado (`gl`, hacia +x o -x): en el cristal del fondo agarra, y la bola sale despedida hacia ese lado y hacia arriba. Es lo que saca un remate por 3.
+    if (b.gl) { if (n === 'z' && material === 'cristal') { const k = Math.min(fuerza, 15); b.vx += b.gl * GIRO[0] * k; b.vy += Math.abs(b.gl) * GIRO[1] * k; b.gl = 0; } else b.gl *= 0.5; }
     if (m.raro && azar) {
       const suerte = () => (azar() - 0.5) * m.raro;
       b[vn] *= 1 + 2.5 * suerte(); b[vt] += suerte() * fuerza; b.vy += 0.7 * suerte() * fuerza;
@@ -103,7 +107,7 @@
   // El cuerpo casi no devuelve la bola: cae cerca.
   function rebotarCuerpo(b, j, { nx, nz, vn, r }) {
     b.x = j.x + nx * r; b.z = j.z + nz * r;
-    b.vx = (b.vx - 1.3 * vn * nx) * 0.6; b.vz = (b.vz - 1.3 * vn * nz) * 0.6; b.vy *= 0.6; b.ef = 0;
+    b.vx = (b.vx - 1.3 * vn * nx) * 0.6; b.vz = (b.vz - 1.3 * vn * nz) * 0.6; b.vy *= 0.6; b.ef = b.gl = 0;
   }
 
   // Una bola golpeada desde fuera vuelve por encima de la valla o por el hueco de la puerta; si no, choca.
@@ -186,7 +190,7 @@
   // (null si no es ninguno), `margen` los metros que le sobran y `aTiro` los segundos que pasa por
   // debajo de `alcance` metros, es decir, los que tiene el rival para devolverlo.
   function trasElBote(p, v, ef, alcance) {
-    const b = { x: p.x, y: p.y, z: p.z, vx: v.vx, vy: v.vy, vz: v.vz, ef, fuera: false }, lado = p.z > 0 ? 1 : -1;
+    const b = { x: p.x, y: p.y, z: p.z, vx: v.vx, vy: v.vy, vz: v.vz, ef, gl: v.gl || 0, fuera: false }, lado = p.z > 0 ? 1 : -1;
     let botes = 0, aTiro = 0, margen = 9;
     for (let t = 0; t < 3.5; t += C.DT) {
       const ev = [], z0 = b.z;

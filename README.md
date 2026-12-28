@@ -4,8 +4,10 @@ Pádel en 3D para el navegador, dos contra dos, en una pista montada en el centr
 
 - **Partido, torneo y entrenamientos** contra el ordenador, para una persona o dos en el mismo teclado.
 - **Online**, de dos a cuatro personas: en la pestaña «Online», crea una sala y pasa el enlace. Los puestos libres los juega el ordenador.
+- **De tarde o de noche**, con focos en la pista y la plaza iluminada, y con cuatro cámaras: normal, cerca, alta y tele. Se eligen en el menú o en la pausa.
+- Cada dos sets se cambia de lado de la pista.
 
-Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `B` remate, `N` dejada, `M` globo, `P` pausa. Con la bola alta, un toque de `Espacio` es bandeja y mantenido, víbora; con `B` se remata: `W` por 4, `A` o `D` por 3 y `S` te la traes. Con la bola ya botada, `S` + `Espacio` es una contrapared. El globo sube y se alarga cuanto más lo mantienes, y se puede ir. También con mando o en el móvil.
+Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `B` remate, `N` dejada, `M` globo, `C` cambia de cámara, `P` pausa. Con la bola alta, un toque de `Espacio` es bandeja y mantenido, víbora; con `B` se remata: sola, te la traes; con `A` o `D`, por 3; con `W`, por 4. El por 3 sale también desde lejos y, cuanto más fuerte, más efecto pilla en el cristal del fondo. Con la bola ya botada, `S` + `Espacio` es una contrapared. El globo sube y se alarga cuanto más lo mantienes, y se puede ir. También con mando o en el móvil.
 
 ## La plaza
 

@@ -79,21 +79,21 @@ test('reglas en juego', () => {
   a = j(); assert.equal(a.evento(afuera(7, -3)).gana, -1, 'si no entra en la pista es fallo');
 });
 
-test('por 4 solo cerca de la red, por 3 desde media pista y traerla desde casi cualquier sitio', () => {
+test('por 4 solo cerca de la red, por 3 desde más lejos y traerla desde casi cualquier sitio', () => {
   const sale = (tipo, z, y = 2.6) => !!buscarEfecto({ x: 0.5, y, z }, tipo, tipo === 'por3' ? 1 : 0, 1, 0);
   assert.deepEqual([2.5, 5, 7].map((z) => sale('por4', z)), [true, false, false]);
-  assert.deepEqual([2.5, 5, 7.5].map((z) => sale('por3', z)), [true, true, false]);
+  assert.deepEqual([2.5, 5, 7.5, 9].map((z) => sale('por3', z)), [true, true, true, false], 'el por 3, también desde detrás de la línea de saque'); assert.equal(!!buscarEfecto({ x: 0.5, y: 2.4, z: 7.5 }, 'por3', 1, 0.2, 0), false, 'pero desde ahí hay que darle fuerte');
   assert.deepEqual([2.5, 5, 7.5].map((z) => sale('vuelve', z)), [true, true, true]);
   const [a, b] = [2.5, -2.5].map((z) => buscarEfecto({ x: 0, y: 2.9, z }, 'por4', 0, 1, 0));
   assert.ok(Math.abs(a.z + b.z) < 1e-9 && Math.abs(a.nota - b.nota) < 1e-6, 'los dos lados son iguales');
 });
 
-test('en el remate la dirección elige: arriba por 4, a un lado por 3, abajo te la traes; sin apuntar, el que salga. Con el golpe plano, víbora', () => {
+test('en el remate la dirección elige: arriba por 4, a un lado por 3; sin apuntar, te la traes. Con el golpe plano, víbora', () => {
   // Globo corto del rival a un jugador que espera junto a la red, con los dos rivales lejos de la jugada.
   const remata = (dir, boton = 'remate') => {
     const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: 4.4 }, { t: 1.8, margen: 1.4 });
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 });
-    Object.assign(p.yo, { x: 0, z: 3, bloqueado: false }); const lejos = () => p.parejas[-1].forEach((r) => Object.assign(r, { x: -4.5, z: -9.5 })); lejos();
+    Object.assign(p.yo, { x: 0, z: 3, bloqueado: false }); const lejos = () => p.parejas[-1].forEach((r) => Object.assign(r, { x: dir.x < 0 ? 4.5 : -4.5, z: -9.5 })); lejos();
     let golpe = null;
     for (let i = 0; i < 300; i++) for (const e of p.actualizar(1 / 60, { x: 0, z: 0, ...dir, golpe: golpe ? null : boton })) {
       if (e.tipo === 'golpe') { golpe ??= e; lejos(); }
@@ -103,8 +103,14 @@ test('en el remate la dirección elige: arriba por 4, a un lado por 3, abajo te 
   assert.deepEqual(remata({ z: -1 }), ['remate', 'por4', 'por4', 1]);
   assert.deepEqual(remata({ x: 1 }), ['remate', 'por3', 'por3', 1]);
   assert.deepEqual(remata({ z: 1 }), ['remate', 'vuelve', 'vuelve', 1]);
-  assert.deepEqual(remata({}), ['remate', 'por4', 'por4', 1]);
+  assert.deepEqual(remata({}), ['remate', 'vuelve', 'vuelve', 1]); assert.deepEqual(remata({ x: -1 }), ['remate', 'por3', 'por3', 1]); assert.deepEqual(remata({ x: 0.7, z: -0.7 }).slice(0, 2), ['remate', 'por4']); assert.deepEqual(remata({ x: 0.7, z: 0.7 }).slice(0, 2), ['remate', 'por3']);
   for (const dir of [{}, { z: -1 }, { x: 1 }, { z: 1 }]) assert.deepEqual(remata(dir, 'plano').slice(0, 2), ['vibora', null], 'con Espacio no se remata nunca');
+});
+
+test('el remate por 3 pilla efecto en el cristal del fondo: sale despedida hacia su lado y hacia arriba', () => {
+  const contra = (gl) => { const b = { x: 2, y: 1.6, z: -9.9, vx: 2, vy: 3, vz: -14, ef: 0.5, gl, fuera: false }, ev = []; while (!ev.length) paso(b, C.DT, ev); assert.equal(ev[0].tipo, 'cristal'); return b; };
+  const liso = contra(0), der = contra(1), izq = contra(-1); assert.ok(der.vx > liso.vx + 4 && izq.vx < liso.vx - 4 && der.vy > liso.vy + 1.5 && izq.vy > liso.vy + 1.5); assert.equal(der.gl, 0, 'solo una vez');
+  assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'por3', 1, 1, 0).gl, 1); assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'por3', -1, 1, 0).gl, -1); assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'vuelve', 0, 1, 0).gl, 0);
 });
 
 test('reglas del saque', () => {
@@ -155,7 +161,7 @@ test('manteniendo el golpe se sale por la puerta a buscar la bola, se devuelve y
   for (const lado of [1, -1]) {
     const p = new P.Partido({ nivel: 'normal', puesto: lado > 0 ? 'drive' : 'reves', azar: semilla(7) }), b = { x: lado * 0.5, y: 2.9, z: -3.6 }, e = P.buscarEfecto(b, 'por3', lado, 0.3, -lado * 2), j = p.yo;
     p.sacador = p.todos[2]; p.fase = 'juego'; p.arb.saque(-1, 1); p.arb.golpe(-1); p.pred = null; p.ultimo = { clase: 'remate' };
-    Object.assign(p.bola, b, P.resolverTiro(b, { x: e.x, z: e.z }, { t: e.t, margen: -9, ef: 1.3 }), { ef: 1.3, fuera: false });
+    Object.assign(p.bola, b, P.resolverTiro(b, { x: e.x, z: e.z }, { t: e.t, margen: -9, ef: 1.3 }), { ef: 1.3, gl: e.gl, fuera: false });
     Object.assign(j, { x: 0, z: 5, bloqueado: false }); Object.assign(p.todos[2], { x: b.x, z: b.z });
     let golpe = null, entra = false;
     for (let i = 0; i < 260; i++) {
@@ -172,7 +178,7 @@ function aBuscarla(lado, tipo, z, azar) {
   // Juega en el lado por el que sale la bola: por el otro iría su pareja.
   const p = new P.Partido({ nivel: 'normal', puesto: lado > 0 ? 'drive' : 'reves', azar: semilla(azar) }), b = { x: lado * 0.5, y: 2.9, z: -3.6 }, e = P.buscarEfecto(b, 'por3', lado, 0.3, -lado * 2), j = p.yo;
   p.sacador = p.todos[2]; p.fase = 'juego'; p.arb.saque(-1, 1); p.arb.golpe(-1); p.pred = null; p.ultimo = { clase: 'remate' };
-  Object.assign(p.bola, b, P.resolverTiro(b, { x: e.x, z: e.z }, { t: e.t, margen: -9, ef: 1.3 }), { ef: 1.3, fuera: false });
+  Object.assign(p.bola, b, P.resolverTiro(b, { x: e.x, z: e.z }, { t: e.t, margen: -9, ef: 1.3 }), { ef: 1.3, gl: e.gl, fuera: false });
   Object.assign(j, { x: 0, z: 5, bloqueado: false }); Object.assign(p.todos[2], { x: b.x, z: b.z });
   const r = {};
   for (let i = 0; i < 260 && !r.entra; i++) {
@@ -245,12 +251,12 @@ test('bola alta: con el golpe plano, bandeja o víbora según la fuerza; con el 
   assert.ok(b.alLado > r.alLado + 0.15 && b.y < r.y, 'la bandeja se pega más a un lado y más baja');
   assert.equal(pega(0.08, { z: -1 }).clase, 'bandeja'); assert.equal(pega(0.7, { x: 1 }).clase, 'vibora', 'apuntar no la convierte en remate');
   const toque = pega(0.08, { x: 1 }, 5.4, 'remate'); assert.deepEqual([toque.clase, toque.efecto, toque.dice], ['remate', 'por3', 'remate'], 'al remate le basta un toque'); assert.ok(toque.fuerza < r.fuerza, 'pero mantenido va más fuerte');
-  const libre = pega(0.7, {}, 5.4, 'remate'); assert.equal(libre.clase, 'remate'); assert.ok(libre.efecto, 'sin apuntar, el que salga');
+  const libre = pega(0.7, {}, 5.4, 'remate'); assert.deepEqual([libre.clase, libre.efecto], ['remate', 'vuelve'], 'sin apuntar, te la traes');
   const lejos = pega(0.7, { z: -1 }, 7.6, 'remate'); assert.deepEqual([lejos.clase, lejos.efecto, lejos.dice], ['vibora', null, 'vibora'], 'si desde ahí no sale por 4, víbora');
   // Y los que lleva el ordenador, igual: cuando rematan es para sacarla o traérsela.
   const p = new Partido({ nivel: 'normal', formato: 'partido', demo: true, azar: semilla(12) }), n = { remate: 0, vibora: 0, bandeja: 0 };
-  for (let t = 0; t < 300; t += 1 / 30) for (const e of p.actualizar(1 / 30, [])) if (e.tipo === 'golpe' && e.clase in n) { n[e.clase]++; assert.ok(e.clase !== 'remate' || e.efecto, 'remate sin efecto'); }
-  assert.ok(n.remate > 5 && n.vibora > 5 && n.bandeja > 5, JSON.stringify(n));
+  for (let t = 0; t < 600; t += 1 / 30) for (const e of p.actualizar(1 / 30, [])) if (e.tipo === 'golpe' && e.clase in n) { n[e.clase]++; assert.ok(e.clase !== 'remate' || e.efecto, 'remate sin efecto'); }
+  assert.ok(n.remate > 9 && n.vibora > 9 && n.bandeja > 9, JSON.stringify(n));
 });
 
 test('contrapared: hacia atrás y golpe, con la bola botada y de espaldas a la red, vuelve desde el cristal y pasa la red', () => {
@@ -360,11 +366,11 @@ test('el remate que se está preparando se sabe antes de pegar', () => {
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(j, { x: 0.4, z: 3, bloqueado: false }); Object.assign(p.todos[1], { x: -4, z: 9 });
     for (let i = 0; i < 240; i++) { const ev = p.actualizar(1 / 60, { ...dir, golpe: boton }); for (const e of ev) if (e.tipo === 'golpe') return { antes, efecto: e.efecto || null }; antes = p.intencion(j); }
   };
-  for (const [dir, tipo] of [[{ x: 0, z: -1 }, 'por4'], [{ x: 1, z: 0 }, 'por3'], [{ x: 0, z: 1 }, 'vuelve'], [{ x: 0, z: 0 }, 'por4']]) { assert.deepEqual(prepara(dir), { antes: tipo, efecto: tipo }); assert.deepEqual(prepara(dir, 'plano'), { antes: null, efecto: null }); }
+  for (const [dir, tipo] of [[{ x: 0, z: -1 }, 'por4'], [{ x: 1, z: 0 }, 'por3'], [{ x: 0, z: 1 }, 'vuelve'], [{ x: 0, z: 0 }, 'vuelve']]) { assert.deepEqual(prepara(dir), { antes: tipo, efecto: tipo }); assert.deepEqual(prepara(dir, 'plano'), { antes: null, efecto: null }); }
 });
 
 test('mientras se prepara un remate con efecto, el gesto no va y viene', () => {
-  for (const [dir, tipo] of [[{ x: 0, z: -1 }, 'por4'], [{ x: 1, z: 0 }, 'por3'], [{ x: 0, z: 1 }, 'vuelve'], [{ x: 0, z: 0 }, 'por4']]) {
+  for (const [dir, tipo] of [[{ x: 0, z: -1 }, 'por4'], [{ x: 1, z: 0 }, 'por3'], [{ x: 0, z: 1 }, 'vuelve'], [{ x: 0, z: 0 }, 'vuelve']]) {
     const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.6, z: 4.4 }, { t: 1.5, margen: 3 }), j = p.yo; let cambios = 0, antes = null, sale = false;
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(j, { x: 0.4, z: 3, bloqueado: false }); Object.assign(p.todos[1], { x: -4, z: 9 });
     for (let i = 0; i < 240; i++) {

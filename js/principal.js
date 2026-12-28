@@ -7,7 +7,7 @@
   // ---- Lo que se guarda en este navegador ----------------------------------------------------
   const leer = (k, si) => { try { return JSON.parse(localStorage.getItem('padel-' + k)) ?? si; } catch { return si; } };
   const guardar = (k, v) => { try { if (v === null) localStorage.removeItem('padel-' + k); else localStorage.setItem('padel-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
-  const ajustes = { nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', ejercicio: 'remate', hoja: 'partido', sonido: true, voz: true, repeticiones: true, torneos: 0, titulos: 0, ...leer('ajustes', {}) };
+  const ajustes = { nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', ejercicio: 'remate', hora: 'tarde', camara: 'normal', hoja: 'partido', sonido: true, voz: true, repeticiones: true, torneos: 0, titulos: 0, ...leer('ajustes', {}) };
   // Una partida guardada: { cfg, marcador, energias, datos }. Hay sitio para una suelta y otra del torneo.
   const vale = (g) => { const m = g?.marcador, dos = (l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger); return m && NIVELES[g.cfg?.nivel] && FORMATOS[m.formato] && dos(m.puntos) && dos(m.juegos) && dos(m.sets) && !m.ganador ? g : null; };
   const guardadas = leer('partidas', {}), dato = leer('torneo', null);
@@ -25,7 +25,7 @@
     mandos: () => entrada.cuantosMandos(),
     cambia(que) {
       if (que === 'jugador') { guardar('jugador', datos.yo); vestir(); enlinea?.perfil(); return; }
-      guardar('ajustes', ajustes); if (que === 'ajustes') { sonido.poner(); enlinea?.opciones(); }
+      guardar('ajustes', ajustes); if (que === 'ajustes') { sonido.poner(); escena?.cambiarHora(ajustes.hora); escena?.ponerCamara(ajustes.camara); enlinea?.opciones(); }
     },
   } });
   addEventListener('gamepadconnected', () => menu.pintar()); addEventListener('gamepaddisconnected', () => { menu.pintar(); if (estado === 'juego' && cfg.modo !== 'una') pausar(); });
@@ -217,9 +217,11 @@
     // Quien aún aporrea el espacio al acabar el partido no debe lanzar la revancha sin ver el resultado.
     if ((e.code === 'Space' || e.code === 'Enter') && estado === 'final' && performance.now() - llegada < 900) e.preventDefault();
     if (estado === 'repeticion') { if (!e.repeat && ['Space', 'Enter', 'Escape', 'KeyP'].includes(e.code)) { e.preventDefault(); saltar(); } return; }
+    if (e.code === 'KeyC' && !e.repeat && (estado === 'juego' || estado === 'pausa')) { menu.otra('camara'); return; }
     if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (estado === 'juego') pausar(); else if (estado === 'pausa') seguir(); }
   });
   function alMando(orden) {
+    if (orden === 'camara') { if (estado === 'juego' || estado === 'pausa') menu.otra('camara'); return; }
     if (estado === 'juego') { if (orden === 'pausa') pausar(); return; }
     if (estado === 'repeticion') { saltar(); return; }
     if (estado === 'pausa' && (orden === 'pausa' || orden === 'atras')) { seguir(); return; }
@@ -228,7 +230,7 @@
   }
 
   // ---- Bucle ---------------------------------------------------------------------------------------
-  const AYUDA = { remate: (r) => `Mantén ${r.remate} y apunta: arriba por 4, a un lado por 3, abajo te la traes`, bandeja: (r) => `Un toque corto de ${r.plano}: al fondo y sin fuerza`, vibora: (r) => `Mantén ${r.plano} hasta que se encienda «víbora»`, globo: () => 'Prepara un globo: cuanto más mantienes, más alto y más hondo. En rojo, se va', dejada: () => 'Prepara una dejada: que bote pegada a la red',
+  const AYUDA = { remate: (r) => `Mantén ${r.remate}: sin apuntar te la traes, a un lado por 3 y arriba por 4`, bandeja: (r) => `Un toque corto de ${r.plano}: al fondo y sin fuerza`, vibora: (r) => `Mantén ${r.plano} hasta que se encienda «víbora»`, globo: () => 'Prepara un globo: cuanto más mantienes, más alto y más hondo. En rojo, se va', dejada: () => 'Prepara una dejada: que bote pegada a la red',
     cristal: (r) => `Déjala pasar y prepara el golpe con ${r.plano}: le pega a la vuelta`, contrapared: (r) => `Corre hacia atrás y mantén ${r.plano} con abajo pulsado`, puerta: (r) => `Mantén ${r.plano}: sales solo a por ella` };
   const pon = (n, texto) => { if (n.textContent !== texto) n.textContent = texto; n.hidden = !texto; };
   function indicaciones(j, i) {
@@ -247,6 +249,14 @@
     for (const [caja, v, campo] of [[q('.alta'), viene ? p.porAlto(j) : null, 'alta'], [q('.remate'), viene ? p.remates(j) : null, 'efecto'], [q('.vuelta'), p.vueltas(j), 'via']]) {
       caja.hidden = !v; if (v) for (const f of caja.querySelectorAll('span')) { const k = f.dataset[campo]; f.className = !v[k] ? 'no' : v.elegido === k ? 'elegido' : ''; }
     }
+  }
+
+  // Cada dos sets las parejas cambian de lado. El cambio se hace entre punto y punto, cuando ya van a colocarse para sacar.
+  let lado = 0;
+  function ladoQueToca() {
+    const m = partido.marcador; if (estado === 'menu' || !m?.sets) return (lado = 0);
+    if (!m.ganador && ['colocar', 'saque'].includes(partido.fase)) lado = Math.floor((m.sets[0] + m.sets[1]) / 2) % 2;
+    return lado;
   }
 
   // Un paso del partido, sea de este ordenador o de una sala.
@@ -283,7 +293,7 @@
     try {
       const cuerpos = P.pedirCuerpos(), THREE = await import(THREE_URL);
       await Promise.race([document.fonts?.load?.('700 40px "Barlow Condensed"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-      escena = await P.crearEscena(THREE, $('lienzo'), cuerpos);
+      escena = await P.crearEscena(THREE, $('lienzo'), cuerpos, ajustes.hora); escena.ponerCamara(ajustes.camara);
     } catch (e) {
       console.error(e);
       $('jugar').textContent = 'No se ha podido cargar';
@@ -301,7 +311,7 @@
     let antes = performance.now();
     const toca = llevarRitmo();
     const cuadro = (ahora) => {
-      requestAnimationFrame(cuadro); if (!toca(ahora)) return;
+      requestAnimationFrame(cuadro); if (!toca(ahora)) return; const cambia = escena.cambiando; if (cambia && !(enRed() && estado !== 'repeticion')) { antes = ahora; return; } // está anocheciendo: el partido espera, salvo que haya más gente jugando
       const dt = Math.min(0.05, (ahora - antes) / 1000); antes = ahora; entrada.mirarMandos();
       if (estado === 'repeticion') { sonido.ambiente(partido, true); if (!escena.dibujarRepeticion(dt, reloj, (e) => sonido.evento(e, partido, 0.45))) acabarRepeticion(); return; }
       const enMenu = estado === 'menu', activo = estado === 'juego' || enMenu, retrato = enMenu && ajustes.hoja === 'jugador';
@@ -316,8 +326,8 @@
           if (!repite && luego && reloj >= luego.en) { const { hacer } = luego; luego = null; hacer(); }
         }
       }
-      sonido.ambiente(partido, estado === 'juego');
-      escena.dibujar(retrato ? pose : partido, activo ? dt : 0.0001, reloj, { demo: enMenu, ayudas: !enMenu, retrato, hueco: $('menu').offsetWidth / innerWidth });
+      escena.ponerLado(ladoQueToca()); sonido.ambiente(partido, estado === 'juego');
+      if (!cambia) escena.dibujar(retrato ? pose : partido, activo ? dt : 0.0001, reloj, { real: dt, demo: enMenu, ayudas: !enMenu, retrato, hueco: $('menu').offsetWidth / innerWidth });
     };
     requestAnimationFrame(cuadro);
   }

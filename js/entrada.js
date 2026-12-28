@@ -64,8 +64,8 @@
     }
     // Botones recién apretados para pausar y moverse por los menús. Se llama en cada fotograma.
     function mirarMandos() {
-      const ORDEN = { 9: 'pausa', 0: 'aceptar', 1: 'atras', 12: 'arriba', 13: 'abajo', 14: 'izquierda', 15: 'derecha' };
-      mandos().forEach((g, k) => { const a = (antes[k] ??= {}); for (const i in ORDEN) { const v = apretado(g, i); if (v && !a[i] && (i === '9' || !jugando())) alMando(ORDEN[i]); a[i] = v; } });
+      const ORDEN = { 9: 'pausa', 8: 'camara', 0: 'aceptar', 1: 'atras', 12: 'arriba', 13: 'abajo', 14: 'izquierda', 15: 'derecha' };
+      mandos().forEach((g, k) => { const a = (antes[k] ??= {}); for (const i in ORDEN) { const v = apretado(g, i); if (v && !a[i] && (i === '9' || i === '8' || !jugando())) alMando(ORDEN[i]); a[i] = v; } });
     }
 
     function leer() {

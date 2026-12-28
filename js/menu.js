@@ -4,6 +4,8 @@
   const nodo = (etiqueta, texto, clase) => { const n = document.createElement(etiqueta); if (texto !== undefined) n.textContent = texto; if (clase) n.className = clase; return n; };
   const NIVEL = { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }, DURA = { rapido: 'a 3 juegos', set: 'a 1 set', partido: 'al mejor de 3 sets' };
   const AJUSTE = { sonido: 'Sonido', voz: 'Voz del juez', repeticiones: 'Repeticiones' };
+  // Los ajustes con más de dos valores: en el menú se eligen de una lista; en la pausa, cada pulsación pasa al siguiente.
+  const VARIOS = { camara: ['Cámara', { normal: 'normal', cerca: 'cerca', alta: 'alta', tele: 'televisión' }], hora: ['Hora', { tarde: 'tarde', noche: 'noche' }] };
   const LA_RONDA = ['los cuartos', 'la semifinal', 'la final'];
 
   P.TEXTOS = { NIVEL, DURA };
@@ -13,12 +15,15 @@
     const { ajustes } = datos, marca = (nombre, valor) => { const i = [...document.querySelectorAll(`input[name="${nombre}"]`)].find((x) => x.value === String(valor)); if (i) i.checked = true; return !!i; };
 
     // ---- Opciones de partido -------------------------------------------------------------------
-    for (const campo of ['modo', 'puesto', 'nivel', 'formato', 'ejercicio']) {
+    for (const campo of ['modo', 'puesto', 'nivel', 'formato', 'ejercicio', 'hora', 'camara']) {
       if (!marca(campo, ajustes[campo])) ajustes[campo] = document.querySelector(`input[name=${campo}]:checked`).value;
       document.querySelectorAll(`input[name=${campo}]`).forEach((i) => i.addEventListener('change', () => { ajustes[campo] = i.value; al.cambia('ajustes'); pintar(); }));
     }
+    function otra(k) { const l = Object.keys(VARIOS[k][1]); ajustes[k] = l[(l.indexOf(ajustes[k]) + 1) % l.length]; marca(k, ajustes[k]); al.cambia('ajustes'); pintarAjustes(); }
+    $('ajustes-pausa').append(...Object.keys(VARIOS).map((k) => { const b = nodo('button'); b.dataset.varios = k; b.addEventListener('click', () => otra(k)); return b; }));
     for (const sitio of ['ajustes-menu', 'ajustes-pausa']) $(sitio).append(...Object.keys(AJUSTE).map((k) => { const b = nodo('button'); b.dataset.ajuste = k; return b; }));
-    const pintarAjustes = () => document.querySelectorAll('[data-ajuste]').forEach((b) => { const k = b.dataset.ajuste; b.textContent = `${AJUSTE[k]}: ${ajustes[k] ? 'sí' : 'no'}`; b.setAttribute('aria-pressed', !!ajustes[k]); });
+    const pintarAjustes = () => { pintarVarios(); pintarSiNo(); }, pintarSiNo = () => document.querySelectorAll('[data-ajuste]').forEach((b) => { const k = b.dataset.ajuste; b.textContent = `${AJUSTE[k]}: ${ajustes[k] ? 'sí' : 'no'}`; b.setAttribute('aria-pressed', !!ajustes[k]); });
+    const pintarVarios = () => document.querySelectorAll('[data-varios]').forEach((b) => { const [que, son] = VARIOS[b.dataset.varios]; b.textContent = `${que}: ${son[ajustes[b.dataset.varios]]}`; });
     document.querySelectorAll('[data-ajuste]').forEach((b) => b.addEventListener('click', () => { ajustes[b.dataset.ajuste] = !ajustes[b.dataset.ajuste]; al.cambia('ajustes'); pintarAjustes(); }));
 
     // ---- Hojas ---------------------------------------------------------------------------------
@@ -119,6 +124,6 @@
       const n = todos[(i < 0 ? 0 : i + (orden === 'arriba' || orden === 'izquierda' ? -1 : 1) + todos.length) % todos.length]; n?.focus(); n?.scrollIntoView({ block: 'nearest' });
     }
 
-    return { hoja, pintar, pintarEditor, navegar, llamar, LA_RONDA };
+    return { hoja, otra, pintar, pintarEditor, navegar, llamar, LA_RONDA };
   };
 })((globalThis.Padel ??= {}));

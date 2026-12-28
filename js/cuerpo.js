@@ -60,7 +60,7 @@
   // Zonas que distingue el material, para darles color y brillo.
   const ZONA = { piel: 0, camiseta: 1, pantalon: 2, calcetin: 3, zapatilla: 4, pelo: 5, gorra: 6, cara: 7 };
   const BASE = { hombro: 0.192, torax: 1, cintura: 1, cadera: 1, grosor: 1, mandibula: 1, busto: 0, bajo: 0.572, manga: 0.185 };
-  const TIPOS = { hombre: BASE, mujer: { ...BASE, hombro: 0.168, torax: 0.87, cintura: 0.84, cadera: 1.03, grosor: 0.87, mandibula: 0.86, busto: 1, bajo: 0.665, manga: 0.1 } };
+  const TIPOS = { hombre: BASE, mujer: { ...BASE, hombro: 0.168, torax: 0.87, cintura: 0.82, cadera: 1.07, grosor: 0.87, mandibula: 0.86, busto: 1, bajo: 0.665, manga: 0.1 } };
 
   function piezas(m) {
     const g = m.grosor, S = [m.hombro, 1.402, 0], lista = [];
@@ -83,34 +83,34 @@
       d = une(d, elip(x + 0.016, y - 0.305, z - 0.03, 0.031 * g, 0.105, 0.036 * g), 0.025); d = une(d, elip(x - 0.018, y - 0.315, z - 0.026, 0.029 * g, 0.09, 0.034 * g), 0.025); // gemelos
       return une(d, elip(x, y - 0.02, z, 0.041 * g, 0.02, 0.03 * g), 0.02);
     };
-    lista.push({ zona: 'piel', paso: 0.0125, caja: [[-0.22, -0.02, -0.13], [0.22, m.bajo + 0.16, 0.13]], f: (x, y, z) => max(pielPierna(x, y, z), y - m.bajo - 0.12, 0.05 - y), huesos: ['musloD', 'piernaD', 'pieD', 'musloI', 'piernaI', 'pieI'] });
+    lista.push({ zona: 'piel', paso: 0.0125, caja: [[-0.22, -0.02, -0.13], [0.22, m.bajo + 0.16, 0.13]], f: (x, y, z) => max(pielPierna(x, y, z) + 0.02 * rampa(y, m.bajo - 0.012, m.bajo + 0.03), y - m.bajo - 0.12, 0.05 - y), huesos: ['musloD', 'piernaD', 'pieD', 'musloI', 'piernaI', 'pieI'] });
 
     // Camiseta: el torso con algo de holgura, mangas abiertas por abajo y pliegues que nacen en la cintura y las axilas.
-    const hombros = cono([0.035, 1.43, 0.012], [m.hombro - 0.012, 1.404, 0.002], 0.043, 0.055 * (0.5 + 0.5 * g)), manga = cono([0, 0, 0], [0.24, 0, 0], 0.061 * g, 0.064 * g);
-    const escote = cono([0, 1.40, 0.004], [0, 1.6, -0.02], 0.052, 0.082), T = m.torax;
+    const hombros = cono([0.03, 1.453, 0.016], [m.hombro - 0.016, 1.4, 0.004], 0.037, 0.046 * (0.5 + 0.5 * g)), deltoide = cono([0, 0, 0], [0.095, 0, 0], 0.045 * g, 0.057 * g), boca = cono([0.095, 0, 0], [0.24, 0, 0], 0.057 * g, 0.061 * g), manga = (t, q, w) => min(deltoide(t, q, w), boca(t, q, w));
+    const escote = cono([0, 1.40, 0.004], [0, 1.6, -0.02], 0.057, 0.087), T = m.torax;
     const torso = (x, y, z) => {
-      const a = abs(x); let d = elip(x, y - 1.285, z - 0.004, 0.156 * T, 0.17, 0.103 * T);
-      d = une(d, elip(x, y - 1.1, z, 0.137 * m.cintura, 0.2, 0.095 * (0.35 + 0.65 * m.cintura)), 0.07); d = une(d, elip(x, y - 0.945, z - 0.006, 0.157 * m.cadera, 0.13, 0.11), 0.07);
-      d = une(d, elip(a - 0.068, y - 1.312, z + 0.068, 0.07 * T, 0.05, 0.034), 0.05); d = une(d, elip(a - 0.08, y - 1.3, z - 0.058, 0.068 * T, 0.1, 0.044), 0.05);
+      const a = abs(x); let d = elip(x, y - 1.29, z - 0.008, 0.163 * T, 0.17, 0.104 * T); // pecho ancho, cintura estrecha y vientre plano
+      d = une(d, elip(x, y - 1.1, z - 0.004, 0.134 * m.cintura, 0.2, 0.087 * (0.35 + 0.65 * m.cintura)), 0.07); d = une(d, elip(x, y - 0.945, z - 0.012, 0.147 * m.cadera, 0.13, 0.1), 0.07);
+      d = une(d, elip(a - 0.068, y - 1.312, z + 0.068, 0.07 * T, 0.05, 0.034), 0.05); d = une(d, elip(a - 0.086, y - 1.3, z - 0.06, 0.072 * T, 0.105, 0.043), 0.05);
       if (m.busto) d = une(d, elip(a - 0.066, y - 1.272, z + 0.082, 0.056, 0.055, 0.05), 0.045);
       return une(d, hombros(a, y, z), 0.05);
     };
     const tela = (x, y, z) => {
-      const [t, q, w] = brazo(abs(x), y, z), baja = 1 - rampa(y, 0.88, 1.16); let d = torso(x, y, z) - 0.009 - 0.017 * baja;
+      const [t, q, w] = brazo(abs(x), y, z), baja = 1 - rampa(y, 0.88, 1.16); let d = torso(x, y, z) - 0.009 - 0.011 * baja;
       d = une(d, corta(manga(t, q, w), t - m.manga, 0.012), 0.04);
       const pliegue = ruido(x * 13 + y * 5, y * 21 - abs(x) * 9, z * 13) * 0.0075 * (0.35 + 0.65 * baja) + ruido(x * 7 + 9, y * 8, z * 8 + 3) * 0.004;
       d = (d + pliegue * rampa(abs(x) + abs(z), 0.03, 0.09)) * 0.85;
       d = quita(d, escote(x, y, z), 0.008);
-      return corta(d, 0.862 + 0.004 * sin(x * 21 + z * 15) - y, 0.014);
+      return corta(d, 0.862 + 0.003 * sin(x * 21 + z * 15) - y, 0.012);
     };
     lista.push({ zona: 'camiseta', paso: 0.0125, caja: [[-0.42, 0.85, -0.17], [0.42, 1.52, 0.17]], f: tela, huesos: ['pelvis', 'espina', 'pecho', 'cabeza', 'brazoD', 'brazoI'] });
 
-    const pernera = cono([0.092, 0.87, 0], [0.124, m.bajo - 0.03, -0.004], 0.079 * (0.4 + 0.6 * g), 0.089 * (0.3 + 0.7 * g));
+    const pernera = cono([0.092, 0.87, 0], [0.122, m.bajo - 0.03, -0.006], 0.08 * (0.4 + 0.6 * g), 0.095 * (0.3 + 0.7 * g));
     const corto = (x, y, z) => {
       const a = abs(x); let d = elip(x, y - 0.93, z - 0.005, 0.147 * m.cadera, 0.13, 0.102);
       d = une(d, elip(a - 0.068, y - 0.87, z - 0.052, 0.07, 0.075, 0.056), 0.04); d = une(d, une(pernera(x, y, z), pernera(-x, y, z), 0.004), 0.03);
       d = (d + ruido(x * 12 + 4, y * 10 + abs(x) * 14, z * 12) * 0.007 * (1 - rampa(y, 0.72, 0.98)) + ruido(x * 26, y * 18, z * 26 + 7) * 0.0025) * 0.88;
-      return max(corta(d, m.bajo + 0.003 * sin(x * 30 + z * 23) - y, 0.014), y - 0.97);
+      return max(corta(d + 0.012 * rampa(y, 0.855, 0.885), m.bajo + 0.002 * sin(x * 30 + z * 23) - y, 0.014), y - 0.97); // por dentro de la camiseta
     };
     lista.push({ zona: 'pantalon', paso: 0.0135, caja: [[-0.26, m.bajo - 0.03, -0.18], [0.26, 1.02, 0.18]], f: corto, huesos: ['pelvis', 'musloD', 'musloI'] });
 
@@ -127,7 +127,7 @@
     lista.push({ zona: 'zapatilla', paso: 0.0085, caja: [[-0.17, -0.1, -0.215], [0.17, 0.045, 0.1]], f: zapato, huesos: ['pieD', 'pieI'] });
 
     // Cabeza, con el origen en su centro: cráneo, pómulos, mandíbula, nariz, cuencas de los ojos, labios, orejas y cuello.
-    const J = m.mandibula, quijada = cono([0.046 * J, -0.05, 0.002], [0.012, -0.1, -0.058], 0.021, 0.018 * J), nariz = cono([0, 0.018, -0.0905], [0, -0.0235, -0.1095], 0.0072, 0.0105), cuello = cono([0, -0.055, 0.022], [0, -0.215, 0.026], 0.05 * (0.4 + 0.6 * g), 0.056 * (0.4 + 0.6 * g));
+    const J = m.mandibula, quijada = cono([0.049 * J, -0.052, 0.002], [0.0145, -0.1, -0.057], 0.021, 0.0185 * J), nariz = cono([0, 0.018, -0.0905], [0, -0.0235, -0.1095], 0.0072, 0.0105), cuello = cono([0, -0.055, 0.02], [0, -0.215, 0.028], 0.0545 * (0.3 + 0.7 * g), 0.063 * (0.3 + 0.7 * g));
     const craneo = (x, y, z) => elip(x, y - 0.034, z - 0.012, 0.0745, 0.0875, 0.0955);
     const cabeza = (x0, y0, z0) => {
       const x = abs(x0), y = y0 - CABEZA[1], z = z0 - CABEZA[2]; let d = craneo(x, y, z);
@@ -175,10 +175,10 @@
     const enCabeza = (f) => (x, y, z) => f(x, y - CABEZA[1], z - CABEZA[2]), caja = (a, b) => [a, b].map((p) => [p[0], p[1] + CABEZA[1], p[2] + CABEZA[2]]);
     const cara = (x, y, z) => min(elip(x, y + 0.045, z + 0.09, 0.0735, 0.118, 0.082), elip(abs(x) - 0.078, y + 0.012, z - 0.004, 0.02, 0.036, 0.026)); // hasta el nacimiento del pelo y las orejas
     if (pelo) {
-      const largo = pelo === 'coleta' ? 0.009 : pelo === 'rapado' ? 0.0035 : 0.015;
+      const corto = pelo === 'corto', largo = pelo === 'coleta' ? 0.009 : corto ? 0.0055 : 0.0035;
       const f = (x, y, z) => {
         const mecha = pelo === 'rapado' ? 0 : ruido(x * 62 + z * 14, y * 16, z * 24 - x * 10) * 0.0042 + ruido(x * 120, y * 30, z * 46) * 0.0016;
-        let d = craneo(x, y, z) - largo - (pelo === 'corto' ? 0.008 * rampa(y, 0.05, 0.12) : 0) + mecha;
+        let d = craneo(x, y, z) - largo - (corto ? 0.0065 * rampa(y, 0, 0.07) + 0.0075 * rampa(y, 0.06, 0.125) : 0) + mecha; // rebajado a los lados y más largo arriba
         d = quita(d, cara(x, y, z), 0.006); return max(d, -0.052 - y + 0.25 * max(0, 0.05 - z), pelo === 'corto' ? -1 : -1) * 0.85;
       };
       lista.push({ zona: 'pelo', paso: 0.0068, caja: caja([-0.11, -0.09, -0.14], [0.11, 0.16, 0.14]), f: enCabeza(gorra === 'gorra' ? (x, y, z) => max(f(x, y, z), y - 0.052) : f), huesos: ['cabeza'] });

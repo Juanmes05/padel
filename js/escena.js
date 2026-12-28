@@ -2,7 +2,16 @@
 (function (P) {
   const COLOR = { companero: '#071d4d', bola: '#dcf511', efecto: '#ffab2e', persona: ['#dcf511', '#ff8fcf'] }; // persona: la flecha y el aro de cada una, si juegan dos
 
-  P.crearEscena = async function (THREE, lienzo, pedido) {
+  // Las cámaras, todas detrás de quien juega, para que arriba sea siempre hacia la red. Altura, distancia, cuánto acompaña a los lados, hacia dónde mira, zum y cuánto se asoma si alguien sale por la puerta.
+  // `sigue`: además va y viene con el jugador, a esa distancia. `alta`: lo mismo en pantallas más altas que anchas.
+  P.CAMARAS = {
+    normal: { y: 6.1, z: 17, k: 0.3, mira: [0.3, 0.6], zoom: 1, asoma: 4.6, alta: { y: 7.6, z: 18.5, k: 0.42, asoma: 3.4 } },
+    cerca: { y: 3.4, sigue: 6.2, k: 0.72, mira: [0.9, -3], zoom: 1, asoma: 2.4, alta: { y: 5.4, sigue: 8.8, k: 0.8, asoma: 1.6 } },
+    alta: { y: 14.4, z: 15.6, k: 0.12, mira: [0, 0.9], zoom: 1, asoma: 2.6, alta: { y: 17, z: 16, k: 0.3, asoma: 2.4 } },
+    tele: { y: 9.6, z: 26, k: 0.08, mira: [0.3, 0.2], zoom: 0.6, asoma: 1.6, alta: { y: 11, z: 27, k: 0.3, zoom: 0.68, asoma: 2 } },
+  };
+
+  P.crearEscena = async function (THREE, lienzo, pedido, hora = 'tarde') {
     const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
     const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
@@ -27,12 +36,12 @@
     const escena = new THREE.Scene();
     // Lo que se mueve va en `mundo`. La pista es igual por los dos lados: girarlo media vuelta da la vista de quien juega al otro lado de la red.
     const mundo = new THREE.Group(); escena.add(mundo);
-    const crearVista = () => ({ camara: new THREE.PerspectiveCamera(40, 1, 0.2, 700), ojo: V(0, 6, 17), foco: V(0, 0.5, -1), asoma: 0, sube: 0, aparta: 0 });
+    const crearVista = () => ({ camara: new THREE.PerspectiveCamera(40, 1, 0.2, 700), ojo: V(0, 6, 17), foco: V(0, 0.5, -1), asoma: 0, sube: 0, aparta: 0, abre: 46, zoom: 1 });
     const vistas = [crearVista(), crearVista()], camara = vistas[0].camara; let partida = false; // partida: dos personas en contra, una mitad de la pantalla para cada una
 
     const taller = { escena, render, V, mat, malla, caja, textura, calma, ligero, potente, espejos: P.crearEspejos(THREE) }, entorno = P.crearEntorno(THREE, taller), jugadores = P.crearJugadores(THREE, taller);
     escena.updateMatrixWorld(true); for (const o of escena.children) if (o !== mundo) o.traverse((q) => { q.matrixAutoUpdate = false; }); // el decorado no se mueve: no hace falta recolocarlo en cada imagen
-    render.compile(escena, camara); // la tarjeta gráfica va preparando el decorado mientras se terminan los cuerpos
+    entorno.ponerHora(hora); render.compile(escena, camara); // la tarjeta gráfica va preparando el decorado mientras se terminan los cuerpos
     const cuerpos = await pedido;
     const modelos = cuerpos.slice(0, P.ELENCO.length), { animar } = jugadores;
     const munecos = P.ELENCO.map((ropa, i) => { const m = jugadores.crear(modelos[i], ropa); m.modelo = modelos[i]; mundo.add(m.g); return m; });
@@ -42,7 +51,7 @@
       if (munecos[i].modelo === modelo) { munecos[i].vestir(ropa, mano); return; }
       munecos[i].quitar(); const m = (munecos[i] = jugadores.crear(modelo, ropa, mano)); m.modelo = modelo; mundo.add(m.g); efectos.reflejable(m.g);
     }
-    const publico = jugadores.crearPublico(cuerpos.slice(P.ELENCO.length), entorno.sitios, entorno.azar, entorno.silla); escena.add(publico.grupo); Object.assign(entorno, { publico, mundo });
+    const publico = jugadores.crearPublico(cuerpos.slice(P.ELENCO.length), entorno.sitios, entorno.azar, entorno.silla); escena.add(publico.grupo); Object.assign(entorno, { publico, mundo }); if (hora === 'noche') entorno.ponerHora(hora); // otra vez, ya con el público
     const limitar = (v, a, b) => Math.max(a, Math.min(b, v)), suave = (t) => t * t * (3 - 2 * t), rampa = (v, a, b) => suave(limitar((v - a) / (b - a), 0, 1)), amortiguar = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), m4 = new THREE.Matrix4();
     let alegria = 0;
 
@@ -91,10 +100,11 @@
       const w = lienzo.clientWidth || innerWidth, h = lienzo.clientHeight || innerHeight;
       render.setPixelRatio(densidad); render.setSize(w, h, false);
       efectos.tamano((w * densidad) / (partida ? 2 : 1), h * densidad, potente ? Math.max(1, Math.min(extra, Math.sqrt(9e6 / (w * h)) / densidad)) : extra * Math.min(1, Math.sqrt(1.1e6 / (w * h)) / densidad), partida ? 2 : 1); // cuántos puntos se dibujan de verdad: 9 millones como mucho, o 1,1 en las gráficas sencillas (y luego se afila)
-      for (const { camara } of vistas) {
+      for (const v of vistas) {
+        const { camara } = v;
         camara.aspect = w / (partida ? 2 : 1) / h;
         // En pantallas estrechas se abre el ángulo para que quepa la pista a lo ancho.
-        camara.fov = Math.max(46, Math.min(66, THREE.MathUtils.radToDeg(2 * Math.atan(0.56 / camara.aspect))));
+        v.abre = Math.max(46, Math.min(66, THREE.MathUtils.radToDeg(2 * Math.atan(0.56 / camara.aspect)))); camara.fov = v.abre * v.zoom;
         camara.updateProjectionMatrix();
       }
     }
@@ -104,31 +114,37 @@
       if (Math.abs(dx) + Math.abs(dy) > 0.002) v.camara.setViewOffset(w, h, dx * w, dy * h, w, h); else if (v.camara.view?.enabled) v.camara.clearViewOffset();
     }
 
+    let elegida = P.CAMARAS.normal; const ponerCamara = (nombre) => { elegida = P.CAMARAS[nombre] || P.CAMARAS.normal; };
+    function acercar(v, zoom, dt) { v.zoom = amortiguar(v.zoom, zoom, calma ? 60 : 4.5, dt); const f = v.abre * v.zoom; if (Math.abs(f - v.camara.fov) > 0.004) { v.camara.fov = f; v.camara.updateProjectionMatrix(); } }
     // `gente`: a quién sigue esta cámara. Vacía en el menú, donde da vueltas despacio.
     function colocarCamara(v, partido, gente, dt, t) {
       const { camara } = v, estrecha = camara.aspect < 0.9, demo = !gente.length;
-      let o, f;
+      let o, f, zoom = 1;
       if (demo) {
         const a = calma ? -0.42 : -0.42 + Math.sin(t * 0.09) * 0.22;
         // La pista queda a la derecha del menú. Si va debajo (igual que en la hoja de estilos), se aleja y se sube al hueco de arriba.
         const r = apilado.matches ? 27 : 19;
         o = V(Math.sin(a) * r, apilado.matches ? 10.5 : 6.6, Math.cos(a) * r); f = apilado.matches ? V(0, 0.4, -1.5) : V(-3.4, 0.6, 0.5); v.asoma = 0;
       } else {
-        const id = gente[0].id, x = gente.reduce((n, j) => n + j.x * id, 0) / gente.length, k = estrecha ? 0.42 : 0.3;
+        const id = gente[0].id, x = gente.reduce((n, j) => n + j.x * id, 0) / gente.length, q = estrecha ? { ...elegida, ...elegida.alta } : elegida, { k } = q; zoom = q.zoom;
         // Si alguien sale a por una bola, la cámara se asoma por fuera del lateral y la malla se aclara para no taparlo.
         const lado = (j) => (Math.abs(j.x) > P.PUERTA_X - 0.6 ? Math.sign(j.x) : j.plan?.fuera && j.plan.llega && partido.vieneAlHumano(j) ? Math.sign(j.plan.x) : 0) * id, va = limitar(gente.reduce((n, j) => n + lado(j), 0), -1, 1);
         v.asoma = amortiguar(v.asoma, va, va ? 3.2 : 2.2, dt);
-        const fuera = v.asoma * (estrecha ? 3.4 : 4.6);
-        o = V(x * k + fuera, estrecha ? 7.6 : 6.1, estrecha ? 18.5 : 17); f = V(x * k * 0.85 + fuera * 0.62, 0.3, partida ? -1.4 : 0.6); // con la pantalla partida no hay botones debajo: la pista baja un poco
+        const fuera = v.asoma * q.asoma; let z = q.z;
+        // La que va detrás del jugador se queda donde se vean él y el sitio al que le llega la bola.
+        if (q.sigue) z = Math.max(12.4, q.sigue + Math.max(...gente.map((j) => Math.max(j.z * id, partido.fase === 'juego' && partido.vieneAlHumano(j) ? Math.min(9.5, (partido.prediccion().bote?.z ?? 0) * id) : 0))));
+        o = V(x * k + fuera, q.y, z); f = V(x * k * 0.85 + fuera * 0.62, q.mira[0], q.mira[1] - (partida ? 2 : 0)); // con la pantalla partida no hay botones debajo: la pista baja un poco
       }
       v.sube = amortiguar(v.sube, demo && apilado.matches ? 0.36 : 0, 3, dt); correr(v, 0, v.sube);
-      const s = 1 - Math.exp(-(demo ? 2 : 4.5) * dt);
+      acercar(v, zoom, dt); const s = calma && !demo ? 1 : 1 - Math.exp(-(demo ? 2 : elegida.sigue ? 3.4 : 4.5) * dt);
       v.ojo.lerp(o, s); v.foco.lerp(f, s); apuntar(v, dt);
     }
+    // Las cuentas se hacen siempre como si se jugara en el lado de siempre. Si las parejas han cambiado de lado (`giro` es -1), se da media vuelta a la cámara y a lo que se mueve, y se ve el otro lado de la plaza.
+    let giro = 1; const vuelta = (otra) => ((giro < 0) !== !!otra ? Math.PI : 0);
     function apuntar(v, dt) {
-      v.camara.position.copy(v.ojo);
+      v.camara.position.set(v.ojo.x * giro, v.ojo.y, v.ojo.z * giro);
       if (sacudida > 0.001 && !calma) { v.camara.position.x += (Math.random() - 0.5) * sacudida; v.camara.position.y += (Math.random() - 0.5) * sacudida; sacudida *= Math.exp(-14 * dt); }
-      v.camara.lookAt(v.foco);
+      v.camara.lookAt(v.foco.x * giro, v.foco.y, v.foco.z * giro);
     }
 
     // ---- Repeticiones ------------------------------------------------------------------------
@@ -178,11 +194,11 @@
       rep.t += dt * (0.24 + 0.36 * rampa(cerca, 0.12, 0.45));
       const b = reponer(rep.t); for (const { t, e } of rep.eventos) if (t > antes && t <= rep.t) { if (MARCAN.includes(e.tipo) && !e.fuera) marcar(e); if (e.tipo === 'malla') entorno.golpeMalla(e); alPasar?.(e); }
       moverBola(b, dt); bola.visible = b.visible; for (const a of ayudasDe) for (const o of a.piezas) o.visible = false;
-      moverMarcas(dt); entorno.mover(reloj, dt); publico.mover(reloj, rep.t > rep.claves[0] + 0.5 ? 1 : 0.2, b);
+      moverMarcas(dt); entorno.mover(reloj, dt); publico.mover(reloj, rep.t > rep.claves[0] + 0.5 ? 1 : 0.2, b, giro);
       const v = camaraLenta, w = lienzo.clientWidth, h = lienzo.clientHeight;
       v.camara.aspect = w / h; v.camara.fov = w < h ? 68 : 52; v.camara.updateProjectionMatrix();
       v.foco.lerp(V(b.x, limitar(b.y, 0.9, 5), b.z), 1 - Math.exp(-7 * dt)); apuntar(v, dt);
-      entorno.matMalla.opacity = 0.6; mundo.rotation.y = 0; render.setScissorTest(false); efectos.pintar(0, v.camara, 0, w, h);
+      entorno.mirarDesde(v.camara.position.z, 0.6); mundo.rotation.y = vuelta(); render.setScissorTest(false); efectos.pintar(0, v.camara, 0, w, h);
       if (rep.t < rep.hasta) return true;
       rep = null; rastro.length = 0; return false;
     }
@@ -220,7 +236,7 @@
       const ap = partido.apuntado(h);
       diana.visible = dianaF.visible = !!ap;
       ventana.visible = !!ap?.cruce;
-      if (ventana.visible) { ventana.position.set(ap.lado * P.C.MX, ap.cruce.y, ap.cruce.z); ventana.quaternion.copy(ve.quaternion); if (id === -1 && partida) ventana.quaternion.premultiply(MEDIA_VUELTA); }
+      if (ventana.visible) { ventana.position.set(ap.lado * P.C.MX, ap.cruce.y, ap.cruce.z); ventana.quaternion.copy(ve.quaternion); if (vuelta(id === -1 && partida)) ventana.quaternion.premultiply(MEDIA_VUELTA); }
       if (ap) for (const o of [diana, dianaF]) { o.material.color.set(ap.larga ? '#ff5b3a' : ap.efecto ? COLOR.efecto : a.color); o.position.x = amortiguar(o.position.x, ap.x, 22, dt); o.position.z = amortiguar(o.position.z, ap.larga ? Math.sign(ap.z) * 9.45 : ap.z, 22, dt); o.position.y = 0.022; o.scale.setScalar(ap.larga ? 1.4 : 1); } // si se va, en rojo, más grande y sin meterse bajo el cristal
       flecha.visible = base.visible = true; flecha.position.set(h.x, 2.12 + m.alto + (calma ? 0 : Math.sin(t * 3) * 0.04), h.z); flecha.rotation.y = calma ? 0 : t * 1.5; base.position.set(h.x, 0.018, h.z);
       const c = h.tipo ? Math.max(0.12, h.fuerza) : 0; carga.material.color.copy(a.carga1).lerp(RAPIDA, c * c);
@@ -228,12 +244,13 @@
     }
     const MEDIA_VUELTA = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI);
 
+    // `real`: lo que ha pasado de verdad, aunque el partido esté en pausa, para que al cambiar de cámara se vea.
     // demo: partido de fondo del menú. retrato: el editor, con la cámara dando vueltas alrededor de tu jugador; `hueco` es la parte de la pantalla que tapa el menú.
-    function dibujar(partido, dt, t, { demo, ayudas, retrato = false, hueco = 0 }) {
+    function dibujar(partido, dt, t, { demo, ayudas, retrato = false, hueco = 0, real = dt }) {
       // Si el equipo no llega a ~45 fps durante un rato, baja la resolución y luego las sombras.
       lento = dt > 0.022 && document.hasFocus() ? lento + 1 : Math.max(0, lento - 2);
       if (lento > 70 && calidad > 0) {
-        lento = 0; if (sobra()) aliviar(); else if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) { const s = entorno.sol.shadow; s.mapSize.setScalar(1024); s.map?.dispose(); s.map = null; } else densidad = 0.75;
+        lento = 0; if (sobra()) aliviar(); else if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) { for (const { shadow: s } of [entorno.sol, ...entorno.focos]) { s.mapSize.setScalar(s.camera.isPerspectiveCamera ? 512 : 1024); s.map?.dispose(); s.map = null; } } else densidad = 0.75;
         tamano();
       }
       const dos = !demo && !retrato && partido.modo === 'contra'; if (dos !== partida) { partida = dos; tamano(); }
@@ -246,20 +263,20 @@
       if (!demo && !retrato && dt > 0.001) grabar(partido);
 
       entorno.mover(t, dt); moverMarcas(dt);
-      alegria = Math.max(0, alegria - dt * 0.55); publico.mover(t, alegria, b);
+      alegria = Math.max(0, alegria - dt * 0.55); publico.mover(t, alegria, b, giro);
       const gente = ayudas ? partido.personas : [], w = lienzo.clientWidth, h = lienzo.clientHeight;
       ayudasDe.forEach((a, i) => { if (gente[i]) ayudar(a, partido, gente[i], dt, t, vistas[partida ? i : 0].camara); else for (const o of a.piezas) o.visible = false; });
       if (retrato) {
         const v = vistas[0], j = partido.yo, a = calma ? 0.35 : 0.5 + t * 0.45, r = apilado.matches ? 11 : 4.1, s = 1 - Math.exp(-5 * dt);
         v.ojo.lerp(V(j.x - Math.sin(a) * r, 1.45, j.z - Math.cos(a) * r), s); v.foco.lerp(V(j.x, 0.98, j.z), s);
-        v.aparta = amortiguar(v.aparta, apilado.matches ? 0 : -hueco / 2, 5, dt); v.sube = amortiguar(v.sube, apilado.matches ? 0.36 : 0, 5, dt); correr(v, v.aparta, v.sube); apuntar(v, dt);
-      } else (partida ? gente.map((j) => [j]) : [gente]).forEach((g, i) => colocarCamara(vistas[i], partido, g, dt, t));
+        v.aparta = amortiguar(v.aparta, apilado.matches ? 0 : -hueco / 2, 5, dt); v.sube = amortiguar(v.sube, apilado.matches ? 0.36 : 0, 5, dt); acercar(v, 1, dt); correr(v, v.aparta, v.sube); apuntar(v, dt);
+      } else (partida ? gente.map((j) => [j]) : [gente]).forEach((g, i) => colocarCamara(vistas[i], partido, g, real, t));
       render.setScissorTest(partida);
       for (let i = 0; i < (partida ? 2 : 1); i++) {
         const v = vistas[i], x = (i * w) / 2, ancho = partida ? w / 2 : w;
-        entorno.matMalla.opacity = 0.85 - 0.6 * Math.min(1, Math.abs(v.asoma));
-        if (partida) { mundo.rotation.y = gente[i].id === 1 ? 0 : Math.PI; const visibles = ayudasDe[1 - i].piezas.filter((o) => o.visible); for (const o of visibles) o.visible = false; efectos.pintar(i, v.camara, x, ancho, h); for (const o of visibles) o.visible = true; } // cada mitad, solo con sus ayudas
-        else { mundo.rotation.y = 0; efectos.pintar(0, v.camara, 0, w, h); }
+        entorno.mirarDesde(v.camara.position.z, 0.85 - 0.6 * Math.min(1, Math.abs(v.asoma)));
+        if (partida) { mundo.rotation.y = vuelta(gente[i].id === -1); const visibles = ayudasDe[1 - i].piezas.filter((o) => o.visible); for (const o of visibles) o.visible = false; efectos.pintar(i, v.camara, x, ancho, h); for (const o of visibles) o.visible = true; } // cada mitad, solo con sus ayudas
+        else { mundo.rotation.y = vuelta(); efectos.pintar(0, v.camara, 0, w, h); }
       }
     }
 
@@ -283,8 +300,22 @@
     tamano();
     // Con la tarjeta gráfica ocupada (el juego abierto en varias ventanas) el aviso de que ya está puede no llegar nunca: pasado un rato se sigue igual.
     await Promise.race([render.compileAsync(escena, camara).catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
-    efectos.preparar(); efectos.retratar();
+    efectos.preparar(); efectos.hora(hora === 'noche'); efectos.retratar();
     try { const g = JSON.parse(localStorage.getItem('padel-grafica')); if (g?.grafica === grafica && Date.now() - g.cuando < 864e5) for (let i = 0; i < g.quitados && sobra(); i++) quitar(); } catch {}
-    return { dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra, aliviar, volver, efectos };
+    // Cambia la hora, o las parejas de lado, sin tirones: la imagen se funde, se preparan los programas de la otra luz (la primera vez tarda) y vuelve. Mientras, `cambiando` avisa de que no se dibuje.
+    let cambio = null; const quiere = { hora, giro }, espera = (ms) => new Promise((r) => setTimeout(r, ms)), falta = () => quiere.hora !== hora || quiere.giro !== giro;
+    function cambiar(que) {
+      Object.assign(quiere, que); if (cambio || !falta()) return cambio;
+      cambio = (async () => {
+        while (falta()) {
+          const otra = quiere.hora !== hora; lienzo.classList.add('cambia'); await espera(calma ? 0 : 260);
+          if (otra) { hora = quiere.hora; entorno.ponerHora(hora); await Promise.race([render.compileAsync(escena, camara).catch(() => {}), espera(8000)]); efectos.hora(hora === 'noche'); }
+          giro = quiere.giro; entorno.ponerLado(giro); efectos.ladear(giro); efectos.retratar();
+        }
+        cambio = null; lienzo.classList.remove('cambia');
+      })(); return cambio;
+    }
+    const cambiarHora = (h) => cambiar({ hora: h }), ponerLado = (l) => cambiar({ giro: l ? -1 : 1 });
+    return { cambiarHora, ponerLado, get cambiando() { return !!cambio; }, ponerCamara, dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra, aliviar, volver, efectos };
   };
 })((globalThis.Padel ??= {}));
