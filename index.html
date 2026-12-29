@@ -7,8 +7,14 @@
 <meta name="description" content="Pádel en 3D, dos contra dos, en el navegador. Juega contra el ordenador o con tus amigos online: crea una sala y pásales el enlace.">
 <meta property="og:title" content="Pádel 2 contra 2">
 <meta property="og:description" content="Pádel en 3D en el navegador. Abre el enlace y juega con tus amigos, sin cuentas ni instalar nada.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="icono.ico" sizes="any">
+<!-- Añadido a la pantalla de inicio del móvil se abre sin las barras del navegador: en el iPhone es la única manera de verlo entero. -->
+<link rel="apple-touch-icon" href="icono.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pádel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -16,7 +22,8 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;overflow:hidden;background:#b9e2e0;color:var(--tinta);font:16px/1.5 Barlow,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+body{margin:0;overflow:hidden;background:#b9e2e0;color:var(--tinta);font:16px/1.5 Barlow,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+*{touch-action:none}.panel,.panel *{touch-action:pan-y} /* en cada cosa y no solo en la página, que el iPhone no lo hereda en lo que va fijo */
 #lienzo{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;opacity:0;transition:opacity .6s}
 .lista #lienzo{opacity:1}[data-hora=noche]{background:#0c1222}.lista #lienzo.cambia{opacity:0;transition-duration:.25s}
 h1,h2,#aviso strong,.puntos,.juegos,.sets{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.02}
@@ -132,6 +139,8 @@ h2{margin:0;font-size:40px}
 .energia i{display:block;height:100%;border-radius:inherit;background:#3f9d45}
 .energia.media i{background:#f09a1c}.energia.baja i{background:#d6492a}
 #botonera{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;gap:8px}
+#amplia,#amplia-ayuda{display:none;position:fixed;z-index:2;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));background:var(--cal);box-shadow:0 3px 14px #0e2a4633}[data-estado=menu] #amplia,[data-estado=menu] #amplia-ayuda{display:block}
+#amplia{min-height:44px;padding:0 14px;font-size:15px}#amplia-ayuda{margin:52px 0 0;padding:12px 14px;width:min(300px,calc(100vw - 28px));border-radius:9px;font-size:15px;line-height:1.35}
 #botonera button{min-height:44px;padding:0 14px;font-size:15px;background:var(--cal);box-shadow:0 3px 14px #0e2a4633}
 #aviso{position:fixed;left:50%;top:21%;transform:translate(-50%,-8px);display:grid;justify-items:center;width:max-content;max-width:calc(100vw - 32px);padding:12px 26px 14px;text-align:center;background:var(--tinta);color:#fff;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
 #aviso.ver{opacity:1;transform:translate(-50%,0)}
@@ -176,7 +185,7 @@ h2{margin:0;font-size:40px}
 @media(max-width:1100px){.dos .indica{top:calc(max(14px,env(safe-area-inset-top)) + 150px)}}
 /* En pantallas estrechas la barra va bajo el botón de pausa, a la derecha del marcador; el sonido se cambia en la pausa. */
 @media(max-width:760px) and (min-height:481px){.energia,#marcador:has(#extra:not(:empty))+.energia{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin:0;width:116px;gap:3px 4px;padding:5px 8px 6px;font-size:12px;white-space:nowrap}.energia u{height:6px}#hud #botonera [data-ajuste]{display:none}.fila span:nth-child(2){max-width:calc(100vw - 246px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.con-sets .fila span:nth-child(2){max-width:calc(100vw - 276px)}.contra .energia[data-de="1"]{left:auto;top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin-top:62px}#marcador:has(#extra:not(:empty))~.indica{margin-top:31px}}
-@media(max-height:480px){.indica{width:min(340px,calc(100vw - 440px))}#aviso{top:30%}.pista{font-size:14px;line-height:1.25;padding:6px 12px}[data-estado=menu] #menu{width:min(440px,60vw)}#menu>#jugar{position:sticky;bottom:0;z-index:2;box-shadow:0 10px 0 10px var(--cal)}#practica{padding:6px 12px 8px}}
+@media(max-height:480px){#amplia-ayuda{width:min(300px,calc(40vw - 28px))}.indica{width:min(340px,calc(100vw - 440px))}#aviso{top:30%}.pista{font-size:14px;line-height:1.25;padding:6px 12px}[data-estado=menu] #menu{width:min(440px,60vw)}#menu>#jugar{position:sticky;bottom:0;z-index:2;box-shadow:0 10px 0 10px var(--cal)}#practica{padding:6px 12px 8px}}
 .tactil #menu dl,.tactil .dedos-no{display:none!important}
 #menu #toque{display:none}.tactil[data-hoja=partido] #menu #toque,.tactil[data-hoja=online] #menu #toque{display:block;margin:14px 0 0;color:var(--suave)}
 @media(max-width:760px){
@@ -275,6 +284,7 @@ h2{margin:0;font-size:40px}
     <dt><kbd>M</kbd></dt><dd>Globo: un toque, corto y bajo; mantenida, alto y al fondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
     <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Al devolverla desde fuera: por encima de la pared o por la puerta</dd>
     <dt><kbd>C</kbd></dt><dd>Cambiar de cámara: normal, cerca, alta o televisión</dd>
+    <dt><kbd>F</kbd></dt><dd>Pantalla completa</dd>
     <dt><kbd>P</kbd></dt><dd>Pausa</dd>
   </dl>
   <p class="nota" data-en="partido online">Con mando: palanca para moverte, A plano, Y remate, X dejada, B globo y gatillo para correr.</p>
@@ -282,6 +292,9 @@ h2{margin:0;font-size:40px}
   <p id="toque">Muévete con la palanca: un poco, andas; hasta el borde, corres, pero te cansas mucho más. La energía empieza al 100 % y no se recupera: cansado se corre menos, se pega más flojo y se falla más. Un toque corto prepara un golpe suave; mantenlo pulsado para pegar fuerte, y apunta con la palanca. Al sacar, mantén Plano y suelta en la zona verde. La dejada cae junto a la red; hacia arriba, va cortada al fondo. Con la bola alta, un toque de Plano es bandeja y mantenido, víbora. Para rematar está Remate: sin apuntar, te la traes a tu campo; a un lado, por 3, y hacia arriba, por 4. Con la bola ya botada, hacia abajo y Plano es una contrapared, contra tu propio cristal. El globo, cuanto más lo mantienes, más alto y más hondo; con mucha fuerza y cerca de la red se te va, y la marca se pone roja. Si la bola se sale por el lateral, mantén Plano y corres por la puerta a buscarla. Desde fuera, hacia arriba la echas por encima de la pared y hacia abajo la metes por la puerta.</p>
   <div class="ajustes" id="ajustes-menu" style="margin-top:18px"></div>
 </section>
+
+<button id="amplia" data-pantalla hidden>Pantalla completa</button>
+<p id="amplia-ayuda" hidden>El iPhone no deja hacerlo desde el navegador. Abre el menú Compartir, elige «Añadir a pantalla de inicio» y entra desde ese icono: se ve entero, sin barras.</p>
 
 <div id="hud">
   <div id="marcador">
@@ -304,7 +317,7 @@ h2{margin:0;font-size:40px}
 
 <button id="repeticion" aria-label="Saltar la repetición"><b>Repetición</b><span>Pulsa para saltarla</span></button>
 
-<section id="pausa" class="panel"><h2>Pausa</h2><button id="seguir" class="fuerte">Seguir jugando</button><div class="ajustes" id="ajustes-pausa"></div><button class="salir">Volver al menú</button><p id="guardado"></p></section>
+<section id="pausa" class="panel"><h2>Pausa</h2><button id="seguir" class="fuerte">Seguir jugando</button><div class="ajustes" id="ajustes-pausa"><button data-pantalla hidden></button></div><button class="salir">Volver al menú</button><p id="guardado"></p></section>
 <section id="final" class="panel"><h2 id="final-titulo"></h2><div id="final-sets"></div><div id="final-datos"></div><p id="final-torneo" hidden></p><p id="final-peloteo"></p>
   <button id="revancha" class="fuerte">Jugar la revancha</button><button class="salir">Volver al menú</button></section>
 
@@ -325,6 +338,7 @@ h2{margin:0;font-size:40px}
 <script src="js/jugadores.js"></script>
 <script src="js/escena.js"></script>
 <script src="js/entrada.js"></script>
+<script src="js/pantalla.js"></script>
 <script src="js/sonido.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/enlinea.js"></script>

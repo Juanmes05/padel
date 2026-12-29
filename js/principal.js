@@ -28,6 +28,7 @@
       guardar('ajustes', ajustes); if (que === 'ajustes') { sonido.poner(); escena?.cambiarHora(ajustes.hora); escena?.ponerCamara(ajustes.camara); enlinea?.opciones(); }
     },
   } });
+  const pantalla = P.crearPantalla({ $, ajustes, guardar: () => guardar('ajustes', ajustes) });
   addEventListener('gamepadconnected', () => menu.pintar()); addEventListener('gamepaddisconnected', () => { menu.pintar(); if (estado === 'juego' && cfg.modo !== 'una') pausar(); });
 
   // ---- En línea --------------------------------------------------------------------------------
@@ -207,6 +208,7 @@
   $('otro-torneo').addEventListener('click', () => { datos.torneo = null; datos.medias.torneo = null; guardar('torneo', null); guardar('partidas', datos.medias); menu.pintar(); $('menu').scrollTop = 0; });
   $('revancha').addEventListener('click', () => { sonido.abrir(); if (cfg.tipo === 'online') enlinea.pulsar(); else if (cfg.tipo !== 'torneo') empezar(cfg); else if (datos.torneo.fin) salir('torneo'); else empezar(deTorneo()); });
   $('seguir').addEventListener('click', () => { sonido.abrir(); seguir(); });
+  for (const id of ['jugar', 'continuar', 'revancha', 'seguir']) $(id).addEventListener('click', pantalla.alJugar);
   $('pausar').addEventListener('click', () => pausar());
   document.querySelectorAll('.salir').forEach((b) => b.addEventListener('click', () => { const s = enRed(); if (s && !s.casa) { enlinea.dejar(); return; } salir(s ? 'online' : undefined); s?.volver(); }));
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => sonido.abrir(), { once: true }); // quien entra por un enlace no pulsa «Jugar», y sin un gesto suyo el navegador no deja sonar nada
