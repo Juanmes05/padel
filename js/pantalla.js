@@ -28,7 +28,7 @@
     const puede = !!pide && (doc.fullscreenEnabled ?? doc.webkitFullscreenEnabled ?? false), llena = () => !!(doc.fullscreenElement || doc.webkitFullscreenElement);
     // Abierto desde su icono: en el móvil ya se ve entero; en el ordenador es una ventana, y se puede ampliar como en el navegador.
     const modo = (m) => matchMedia(`(display-mode: ${m})`).matches, entera = navigator.standalone === true || (modo('fullscreen') && matchMedia('(pointer: coarse)').matches);
-    raiz.classList.toggle('suelta', entera || modo('standalone'));
+    raiz.classList.toggle('suelta', entera || modo('standalone')); raiz.classList.toggle('icono-iphone', navigator.standalone === true);
     const iphone = !puede && !entera && /iPhone|iPod/.test(navigator.userAgent), botones = [...doc.querySelectorAll('[data-pantalla]')], ayuda = $('amplia-ayuda');
 
     const poner = async () => { try { await pide.call(raiz, { navigationUI: 'hide' }); } catch { /* no le deja: sigue como estaba */ } };

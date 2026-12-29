@@ -19,7 +19,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light;--cal:#fdf4e6;--tinta:#12304a;--suave:#4d6377;--teja:#bd4420;--bola:#dcf511;--linea:#e4d3b8;--azul:#1f63c6}
+:root{color-scheme:light;--cal:#fdf4e6;--tinta:#12304a;--suave:#4d6377;--teja:#bd4420;--bola:#dcf511;--linea:#e4d3b8;--azul:#1f63c6;--alto:env(safe-area-inset-top,0px)}
+/* Desde el icono, el iPhone (iOS 26 en adelante) difumina lo que hay bajo la hora y unos 45 puntos más, y no deja quitarlo: lo de arriba empieza donde acaba. Tumbado no hay hora y no se mueve nada. */
+@supports(anchor-name:--a){.icono-iphone{--alto:calc(env(safe-area-inset-top,0px) + min(44px,10*env(safe-area-inset-top,0px)))}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -126,9 +128,10 @@ h2{margin:0;font-size:40px}
 #repeticion b{position:absolute;z-index:1;top:0;left:max(20px,env(safe-area-inset-left));height:9vh;display:flex;align-items:center;gap:10px;font:700 clamp(20px,4.4vh,34px)/1 "Barlow Condensed","Arial Narrow",sans-serif}
 #repeticion b::before{content:"";width:.6em;height:.6em;border-radius:50%;background:#e5432e}
 #repeticion span{position:absolute;z-index:1;bottom:0;right:max(20px,env(safe-area-inset-right));height:9vh;display:flex;align-items:center;font-size:16px}
+@media(orientation:portrait){.icono-iphone #repeticion b{top:auto;bottom:0}} /* arriba está la hora */
 @media(min-width:761px){.online .fila span:nth-child(2){max-width:230px}}
 #hud.contra::before{content:"";position:fixed;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;background:var(--cal)}
-#marcador{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));background:var(--cal);border-radius:9px;overflow:hidden;box-shadow:0 3px 14px #0e2a4640}
+#marcador{position:fixed;top:max(14px,var(--alto));left:max(14px,env(safe-area-inset-left));background:var(--cal);border-radius:9px;overflow:hidden;box-shadow:0 3px 14px #0e2a4640}
 .fila{display:grid;grid-template-columns:16px minmax(78px,1fr) 0 34px 48px;align-items:center;height:36px;padding-left:10px;font-weight:600}
 .con-sets .fila{grid-template-columns:16px minmax(78px,1fr) 30px 34px 48px}
 .fila+.fila{border-top:1.5px solid var(--linea)}
@@ -139,14 +142,14 @@ h2{margin:0;font-size:40px}
 .sets{color:var(--suave)}
 .puntos{align-self:stretch;display:grid;place-items:center;background:var(--azul);color:#fff}
 #extra:not(:empty){padding:5px 10px;background:var(--bola);font-weight:600;font-size:14px;text-align:center}
-.energia{position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 80px);left:max(14px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr auto;gap:4px 6px;width:186px;box-sizing:border-box;padding:8px 10px 10px;background:var(--cal);border-radius:9px;box-shadow:0 3px 14px #0e2a4640;font-size:15px;line-height:1.15;font-weight:600}
+.energia{position:fixed;top:calc(max(14px,var(--alto)) + 80px);left:max(14px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr auto;gap:4px 6px;width:186px;box-sizing:border-box;padding:8px 10px 10px;background:var(--cal);border-radius:9px;box-shadow:0 3px 14px #0e2a4640;font-size:15px;line-height:1.15;font-weight:600}
 #marcador:has(#extra:not(:empty))+.energia{margin-top:31px}
 .energia b{font-weight:600;font-variant-numeric:tabular-nums}
 .energia u{grid-column:1/-1;height:8px;border-radius:4px;background:var(--linea);overflow:hidden;text-decoration:none}
 .energia i{display:block;height:100%;border-radius:inherit;background:#3f9d45}
 .energia.media i{background:#f09a1c}.energia.baja i{background:#d6492a}
-#botonera{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;gap:8px}
-#amplia,#amplia-ayuda{display:none;position:fixed;z-index:2;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));background:var(--cal);box-shadow:0 3px 14px #0e2a4633}[data-estado=menu] #amplia,[data-estado=menu] #amplia-ayuda{display:block}
+#botonera{position:fixed;top:max(14px,var(--alto));right:max(14px,env(safe-area-inset-right));display:flex;gap:8px}
+#amplia,#amplia-ayuda{display:none;position:fixed;z-index:2;top:max(14px,var(--alto));right:max(14px,env(safe-area-inset-right));background:var(--cal);box-shadow:0 3px 14px #0e2a4633}[data-estado=menu] #amplia,[data-estado=menu] #amplia-ayuda{display:block}
 #amplia{min-height:44px;padding:0 14px;font-size:15px}#amplia-ayuda{margin:52px 0 0;padding:12px 14px;width:min(300px,calc(100vw - 28px));border-radius:9px;font-size:15px;line-height:1.35}@media(min-width:761px){#amplia-ayuda{width:min(300px,calc(36vw - 28px))}} /* siempre en lo que deja libre el menú */
 #botonera button{min-height:44px;padding:0 14px;font-size:15px;background:var(--cal);box-shadow:0 3px 14px #0e2a4633}
 #aviso{position:fixed;left:50%;top:21%;transform:translate(-50%,-8px);display:grid;justify-items:center;width:max-content;max-width:calc(100vw - 32px);padding:12px 26px 14px;text-align:center;background:var(--tinta);color:#fff;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
@@ -154,10 +157,10 @@ h2{margin:0;font-size:40px}
 #aviso.bien{background:var(--bola);color:var(--tinta)}
 #aviso strong{font-size:clamp(28px,5vw,42px)}
 #aviso span{font-size:17px}
-#practica{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));padding:10px 16px 12px;background:var(--cal);border-radius:9px;box-shadow:0 3px 14px #0e2a4640;line-height:1.3}
+#practica{position:fixed;top:max(14px,var(--alto));left:max(14px,env(safe-area-inset-left));padding:10px 16px 12px;background:var(--cal);border-radius:9px;box-shadow:0 3px 14px #0e2a4640;line-height:1.3}
 #practica b{display:block;font:700 27px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
 .entreno #marcador,.entreno .energia{display:none}
-.indica{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:grid;justify-items:center;gap:10px;width:min(440px,calc(100vw - 32px));pointer-events:none}
+.indica{position:fixed;left:50%;top:max(14px,var(--alto));transform:translateX(-50%);display:grid;justify-items:center;gap:10px;width:min(440px,calc(100vw - 32px));pointer-events:none}
 .pista{background:var(--cal);padding:8px 16px;border-radius:8px;font-weight:600;text-align:center}
 .elige{display:flex;gap:6px;white-space:nowrap}
 .elige span{display:flex;align-items:center;gap:7px;min-height:38px;padding:4px 12px 4px 6px;border-radius:8px;background:var(--cal);font-weight:600}
@@ -182,17 +185,17 @@ h2{margin:0;font-size:40px}
 #golpes button{width:72px;height:72px;padding:0;border-radius:50%;font-size:15px;background:var(--cal);touch-action:none}
 #golpes button:active{transform:scale(.94)}
 #golpes [data-golpe=plano]{background:var(--teja);color:#fff;width:84px;height:84px}#golpes [data-golpe=remate]{background:#ffab2e}
-@media(max-width:900px) and (min-height:481px){.indica{top:calc(max(14px,env(safe-area-inset-top)) + 86px)}#aviso{top:30%}}
+@media(max-width:900px) and (min-height:481px){.indica{top:calc(max(14px,var(--alto)) + 86px)}#aviso{top:30%}}
 /* Dos personas: juntas comparten vista, cada una con sus avisos a un lado; en contra, media pantalla cada una. */
 .dos .indica{width:min(350px,36vw)}.dos .pista{border-left:7px solid var(--bola)}.dos .indica[data-de="1"] .pista{border-left-color:#ff8fcf}
 .dos .energia{border-left:7px solid var(--bola)}.dos .energia[data-de="1"]{border-left-color:#ff8fcf}
 .juntos .indica{left:36%}.juntos .indica[data-de="1"]{left:66%}.juntos .energia[data-de="1"]{margin-top:62px}.juntos #marcador:has(#extra:not(:empty))~.energia[data-de="1"]{margin-top:93px}
-.contra .indica{left:25%;top:max(86px,13vh)}.contra .indica[data-de="1"]{left:75%}.contra .energia[data-de="1"]{left:calc(50% + 14px);top:max(14px,env(safe-area-inset-top));margin:0}
+.contra .indica{left:25%;top:max(86px,13vh)}.contra .indica[data-de="1"]{left:75%}.contra .energia[data-de="1"]{left:calc(50% + 14px);top:max(14px,var(--alto));margin:0}
 .contra #marcador:has(#extra:not(:empty))~.indica{margin:0}.contra #aviso{top:34%}
-@media(max-width:1100px){.dos .indica{top:calc(max(14px,env(safe-area-inset-top)) + 150px)}}
+@media(max-width:1100px){.dos .indica{top:calc(max(14px,var(--alto)) + 150px)}}
 /* En pantallas estrechas la barra va bajo el botón de pausa, a la derecha del marcador. */
-@media(max-width:760px) and (min-height:481px){.energia,#marcador:has(#extra:not(:empty))+.energia{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin:0;width:116px;gap:3px 4px;padding:5px 8px 6px;font-size:12px;white-space:nowrap}.energia u{height:6px}.fila span:nth-child(2){max-width:calc(100vw - 246px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.con-sets .fila span:nth-child(2){max-width:calc(100vw - 276px)}.contra .energia[data-de="1"]{left:auto;top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin-top:62px}#marcador:has(#extra:not(:empty))~.indica{margin-top:31px}}
-@media(max-height:480px){#amplia-ayuda{width:min(300px,calc(26vw - 28px));font-size:14px}.indica{width:min(340px,calc(100vw - 440px))}#aviso{top:30%}.pista{font-size:14px;line-height:1.25;padding:6px 12px}[data-estado=menu] #menu{grid-template-columns:auto minmax(0,1fr);width:min(700px,74vw)}h1{font-size:32px;margin-bottom:6px}#hojas button{font-size:21px;min-height:42px}#titulo{font-size:26px}.opcion{min-height:70px;padding:10px 16px}#cabeza{margin-bottom:8px}#practica{padding:6px 12px 8px}}
+@media(max-width:760px) and (min-height:481px){.energia,#marcador:has(#extra:not(:empty))+.energia{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,var(--alto)) + 50px);margin:0;width:116px;gap:3px 4px;padding:5px 8px 6px;font-size:12px;white-space:nowrap}.energia u{height:6px}.fila span:nth-child(2){max-width:calc(100vw - 246px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.con-sets .fila span:nth-child(2){max-width:calc(100vw - 276px)}.contra .energia[data-de="1"]{left:auto;top:calc(max(14px,var(--alto)) + 50px);margin-top:62px}#marcador:has(#extra:not(:empty))~.indica{margin-top:31px}}
+@media(max-height:480px){#amplia-ayuda{width:min(300px,calc(26vw - 28px));font-size:14px}.indica{width:min(340px,calc(100vw - 412px - 2*max(14px,env(safe-area-inset-left))))}#aviso{top:30%}.pista{font-size:14px;line-height:1.25;padding:6px 12px}[data-estado=menu] #menu{grid-template-columns:auto minmax(0,1fr);width:min(700px,74vw)}h1{font-size:32px;margin-bottom:6px}#hojas button{font-size:21px;min-height:42px}#titulo{font-size:26px}.opcion{min-height:70px;padding:10px 16px}#cabeza{margin-bottom:8px}#practica{padding:6px 12px 8px}}
 .con-dedos{display:none}.tactil .con-dedos{display:block}.tactil .dedos-no{display:none!important}
 @media(max-width:760px){
   /* En vertical no caben las dos cosas a la vez: primero los seis botones y, al pulsar uno, lo suyo. */
@@ -200,11 +203,11 @@ h2{margin:0;font-size:40px}
   #hojas,#contenido{padding:16px max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-bottom))}#hojas{background:none}#hojas button{background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea);min-height:50px;font-size:25px}#hojas [aria-current]{background:#fff;color:inherit}
   [data-abierto=no] #contenido,[data-abierto=si] #hojas{display:none}#atras.raiz{display:block}
   h1{font-size:36px;margin-bottom:8px;padding:0}.opciones.cuatro{grid-template-columns:1fr 1fr}
-  #practica{top:calc(max(14px,env(safe-area-inset-top)) + 50px)}
+  #practica{top:calc(max(14px,var(--alto)) + 50px)}
   #botonera button{padding:0 11px}
   .fila{grid-template-columns:14px minmax(68px,1fr) 0 26px 40px}.con-sets .fila{grid-template-columns:14px minmax(68px,1fr) 22px 26px 40px}
 }
-@media(max-width:760px) and (min-height:481px){.entreno .indica{top:calc(max(14px,env(safe-area-inset-top)) + 134px)}}
+@media(max-width:760px) and (min-height:481px){.entreno .indica{top:calc(max(14px,var(--alto)) + 134px)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
