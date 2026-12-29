@@ -1,12 +1,13 @@
-# Pádel 2 contra 2
+# Pádel 3D
 
-Pádel en 3D para el navegador, dos contra dos, en una pista montada en el centro de la Plaza de la Rosa de Montilla. Se juega en **https://juanmes05.github.io/padel/**, sin instalar nada.
+Pádel en 3D para el navegador, uno contra uno o dos contra dos, en una pista montada en el centro de la Plaza de la Rosa de Montilla. Se juega en **https://juanmes05.github.io/padel/**, sin instalar nada.
 
-- **Partido, torneo y entrenamientos** contra el ordenador, para una persona o dos en el mismo teclado.
-- **Online**, de dos a cuatro personas: en la pestaña «Online», crea una sala y pasa el enlace. Los puestos libres los juega el ordenador.
-- **De tarde o de noche**, con focos en la pista y la plaza iluminada, y con cuatro cámaras: normal, cerca, alta y tele. Se eligen en el menú o en la pausa.
+- **Partido, torneo y entrenamientos** contra el ordenador, para una persona o dos en el mismo teclado. El partido puede ser de 2 contra 2 o de 1 contra 1; el torneo es siempre por parejas.
+- **Online**, de dos a cuatro personas: en «Online», crea una sala y pasa el enlace. Los puestos libres los juega el ordenador. También se puede jugar 1 contra 1, entre dos.
+- **De tarde o de noche**, con focos en la pista y la plaza iluminada, y con cuatro cámaras: normal, cerca, alta y tele. La hora se elige al empezar o en la pausa; la cámara, con la `C`, en la pausa o en «Online».
 - Cada dos juegos se cambia de lado de la pista.
 - **A pantalla completa**: con el botón de arriba a la derecha del menú, en la pausa o con la `F`. El iPhone no lo permite desde el navegador: hay que añadir el juego a la pantalla de inicio y abrirlo desde ahí.
+- **Sonido, voz del juez y repeticiones** se quitan y se ponen en «Opciones», donde también están explicados todos los controles.
 
 Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `B` remate, `N` dejada, `M` globo, `C` cambia de cámara, `F` pantalla completa, `P` pausa. Con la bola alta, un toque de `Espacio` es bandeja y mantenido, víbora; con `B` se remata: sola, te la traes; con `A` o `D`, por 3; con `W`, por 4. El por 3 sale también desde lejos y, cuanto más fuerte, más efecto pilla en el cristal del fondo. Con la bola ya botada, `S` + `Espacio` es una contrapared. El globo sube y se alarga cuanto más lo mantienes, y se puede ir. También con mando o en el móvil.
 
@@ -14,7 +15,7 @@ Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `B` 
 
 Está en `js/plaza.js` y se dibuja entera con código, a escala y a partir de fotos: el Teatro Garnelo a la izquierda, la Ermita de la Rosa al fondo y la Tercia a la derecha. El plano sale de [OpenStreetMap](https://www.openstreetmap.org/copyright) (© colaboradores de OpenStreetMap, licencia ODbL). Es una recreación: hay detalles simplificados y no lleva marcas ni nombres de comercios.
 
-Las texturas llevan relieve, aspereza y sombra en las juntas, también pintados por código (`js/materia.js`). `js/efectos.js` pone los reflejos del suelo y del cristal, el halo de las luces, la luz que se ve en el aire y el color final. Si el equipo no llega, el juego baja primero la resolución interna y luego quita efectos de uno en uno, solo si con eso va más fluido. En móviles se queda con el color y unos halos sencillos.
+Las texturas llevan relieve, aspereza y sombra en las juntas, también pintados por código (`js/materia.js`). `js/efectos.js` pone los reflejos del suelo y del cristal, el halo de las luces, la luz que se ve en el aire y el color final. En el ordenador se dibuja con todos los puntos de la pantalla (hasta Full HD con una gráfica integrada, algo menos de noche; más con una dedicada). Si el equipo no llega, el juego quita primero los reflejos y la luz del aire y solo después baja la resolución, y nada más si con eso va más fluido. En móviles se queda con el color y unos halos sencillos.
 
 ## Cómo está hecho
 

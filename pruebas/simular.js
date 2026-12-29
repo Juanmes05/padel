@@ -1,6 +1,6 @@
 // Juega puntos sin gráficos y muestra estadísticas: node pruebas/simular.js normal bot 150
 //   nivel: facil | normal | dificil · modo: ia (IA contra IA) | bot (jugador simulado contra IA)
-//   Un quinto parámetro (por4, por3 o vuelve) hace que el jugador simulado solo use ese remate.
+//   Con SOLOS=1 delante, uno contra uno. Un quinto parámetro (por4, por3 o vuelve) hace que el jugador simulado solo use ese remate.
 const assert = require('node:assert/strict');
 for (const f of ['fisica', 'reglas', 'partido']) require(`../js/${f}.js`);
 const { Marcador, Partido } = globalThis.Padel;
@@ -14,7 +14,7 @@ function semilla(a) {
 // Un humano simulado con teclado: reacciona en 0,25 s, corre hacia donde botará la bola y apunta con teclas todo o nada.
 // De cada cuatro golpes, uno lo da suave, con un toque corto. Sube a la red cuando su golpe va largo y, si puede rematar, prueba los remates con efecto que se le ofrecen.
 function bot(p, r) {
-  const j = p.yo, rs = p.parejas[-1], hueco = () => (Math.abs(rs[0].x + rs[1].x) < 0.8 ? [-1, 0, 1][Math.floor(r() * 3)] : rs[0].x + rs[1].x > 0 ? -1 : 1), e = { x: 0, z: 0, golpe: null, corre: false };
+  const j = p.yo, rs = p.parejas[-1], medio = rs.reduce((n, q) => n + q.x, 0), hueco = () => (Math.abs(medio) < 0.8 ? [-1, 0, 1][Math.floor(r() * 3)] : medio > 0 ? -1 : 1), e = { x: 0, z: 0, golpe: null, corre: false };
   if (p.sacador === j && p.fase === 'saque') e.golpe = p.tFase > 0.3 ? 'plano' : null;
   else if (p.sacador === j && p.fase === 'cargando') e.golpe = p.carga < 0.66 ? 'plano' : null;
   else if (p.fase === 'juego') {
@@ -26,7 +26,7 @@ function bot(p, r) {
       if (Math.hypot(j.plan.x - j.x, j.plan.z - j.z) < 2.4) return { corre: true, golpe: t ? 'remate' : 'plano', x: t === 'por4' || t === 'vuelve' ? 0 : hueco() || 1, z: t === 'por4' ? -1 : t === 'vuelve' ? 1 : 0 };
       return { corre: true, golpe: null, x: Math.sign(j.plan.x - j.x), z: Math.sign(j.plan.z - j.z) };
     }
-    const meta = viene && b ? { x: b.x - 0.5, z: Math.min(9, b.z + 2.2) } : { x: j.px * 2.3, z: sube ? 3.4 : 7.2 };
+    const meta = viene && b ? { x: b.x - 0.5, z: Math.min(9, b.z + 2.2) } : { x: p.solos ? 0 : j.px * 2.3, z: sube ? 3.4 : 7.2 };
     const dx = meta.x - j.x, dz = meta.z - j.z, d = Math.hypot(dx, dz);
     e.corre = !!(viene ? j.plan?.corriendo || j.corre || d > 2.5 : d > 2.5); // solo corre cuando andando no llega o está muy descolocado
     const alLado = viene && p.bola.z < j.z && Math.hypot(p.bola.x - j.x, p.bola.z - j.z) < 4 && Math.abs(p.bola.x - j.x) < 1.2; // le pasa cerca: la golpea
@@ -41,7 +41,7 @@ function bot(p, r) {
 }
 
 function simular({ nivel, puntos, demo, seed, puesto }) {
-  const r = semilla(seed), p = new Partido({ nivel, demo, puesto, formato: 'partido', azar: r });
+  const r = semilla(seed), p = new Partido({ nivel, demo, puesto, solos: !!process.env.SOLOS, formato: 'partido', azar: r });
   const res = { puntos: 0, ganaA: 0, golpes: 0, max: 0, faltas: 0, motivos: {}, clases: {}, efectos: {}, fuera: {}, golpesDe: [0, 0, 0, 0], saques: [0, 0, 0, 0], enRed: 0, conPared: 0, finales: {}, cuerpo: { A: 0, B: 0, propio: 0 }, kmh: {}, tras: { cristal: { toca: 0, vuelve: 0 }, malla: { toca: 0, vuelve: 0 } }, vias: {} };
   let t = 0, pared = false, ultimo = null, perseguidor = 0, clase = '', quien = 0, muro = null, via = null;
   while (res.puntos < puntos) {

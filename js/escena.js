@@ -31,7 +31,7 @@
     render.toneMappingExposure = 0.92;
     // Con una gráfica de las buenas se dibuja con más puntos de los que tiene la pantalla y con sombras, suelos y árboles más finos.
     const potente = !ligero && (() => { const gl = render.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /RTX|GTX 1\d{3}|Radeon RX \d{4}|Arc\(TM\) [AB]\d|Apple M\d+ (Pro|Max|Ultra)/.test(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); })();
-    let densidad = Math.min(devicePixelRatio || 1, 2), extra = potente ? 2 : 1; const LLENO = extra;
+    let ampliada = devicePixelRatio || 1, densidad = Math.min(ampliada, 2);
 
     const escena = new THREE.Scene();
     // Lo que se mueve va en `mundo`. La pista es igual por los dos lados: girarlo media vuelta da la vista de quien juega al otro lado de la red.
@@ -91,15 +91,23 @@
 
     // ---- Cámaras -----------------------------------------------------------------------------
     let sacudida = 0, lento = 0, calidad = 2;
-    // Si el equipo no llega se quitan primero los puntos de más y luego, uno a uno, los efectos. Se recuerda durante un día para no volver a pasar por los tirones en cada partida.
-    let quitados = 0; const grafica = (() => { const gl = render.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; })();
-    const sobra = () => extra === LLENO || efectos.sobra(), quitar = () => { if (extra === LLENO) { extra = potente ? 1 : 0.8; tamano(); } else if (efectos.sobra()) efectos.aliviar(); else return; quitados++; }, recordar = () => { try { localStorage.setItem('padel-grafica', JSON.stringify({ grafica, quitados, cuando: Date.now() })); } catch {} };
-    const aliviar = () => { quitar(); recordar(); }, volver = () => { if (!quitados) return; quitados--; if (!quitados) { extra = LLENO; tamano(); } else efectos.volver(); recordar(); };
+    // Si el equipo no llega se va cediendo por este orden. Con una gráfica buena, primero los puntos de más. Con una sencilla se empieza con los de la pantalla y ceden antes
+    // los espejos y la luz del aire, que de noche pesa mucho, que la nitidez, que es lo que más se nota. Se apunta por separado para la tarde y la noche, que cuesta más, y se recuerda
+    // durante un día para no volver a pasar por los tirones en cada partida.
+    const CEDE = ligero ? [] : potente ? ['puntos', 'espejos', 'aire', 'brillo'] : ['espejos', 'aire', 'suave', 'algo', 'menos', 'brillo'], NITIDEZ = ['suave', 'algo', 'menos'];
+    const cedido = { tarde: 0, noche: 0 }, grafica = (() => { const gl = render.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; })();
+    const fuera = (que) => { const i = CEDE.indexOf(que); return i >= 0 && i < cedido[hora]; }, sobra = () => cedido[hora] < CEDE.length, toca = () => (!sobra() ? null : NITIDEZ.includes(CEDE[cedido[hora]]) ? 'nitidez' : 'efecto'); // toca: qué es lo siguiente que se cedería
+    const dejar = (n) => { cedido[hora] = Math.max(0, Math.min(CEDE.length, n)); for (const k of ['espejos', 'aire', 'brillo']) if (efectos.hay) efectos.hay[k] = !fuera(k); tamano(); }, recordar = () => { try { localStorage.setItem('padel-grafica', JSON.stringify({ v: 2, grafica, cedido, cuando: Date.now() })); } catch {} };
+    const aliviar = (n = 1) => { const antes = cedido[hora]; dejar(antes + n); recordar(); return cedido[hora] - antes; }, volver = (n = 1) => { dejar(cedido[hora] - n); recordar(); }; // aliviar: devuelve cuántas cosas ha cedido
+    // Cuántos puntos se dibujan de verdad, comparados con los de la pantalla: hasta 9 millones con una gráfica buena o 2,3 con una sencilla, que en Full HD son todos.
+    // De noche los focos encarecen cada punto y la sencilla se queda en 1,57. Si hay menos que en la pantalla, luego se afila.
+    const fino = (w, h) => { const cabe = (n) => Math.sqrt(n / (w * h)) / densidad; return potente ? (fuera('puntos') ? 1 : Math.max(1, Math.min(2, cabe(9e6)))) : Math.min(1, cabe(hora === 'noche' ? 1.57e6 : 2.3e6)) * (fuera('algo') ? 0.87 : 1) * (fuera('menos') ? 0.84 : 1); };
     const apilado = matchMedia('(max-width: 760px)');
     function tamano() {
       const w = lienzo.clientWidth || innerWidth, h = lienzo.clientHeight || innerHeight;
+      if (ampliada !== (devicePixelRatio || 1)) { ampliada = devicePixelRatio || 1; densidad = Math.min(ampliada, 2); } // ha cambiado el zoom del navegador o de pantalla
       render.setPixelRatio(densidad); render.setSize(w, h, false);
-      efectos.tamano((w * densidad) / (partida ? 2 : 1), h * densidad, potente ? Math.max(1, Math.min(extra, Math.sqrt(9e6 / (w * h)) / densidad)) : extra * Math.min(1, Math.sqrt(1.1e6 / (w * h)) / densidad), partida ? 2 : 1); // cuántos puntos se dibujan de verdad: 9 millones como mucho, o 1,1 en las gráficas sencillas (y luego se afila)
+      efectos.tamano((w * densidad) / (partida ? 2 : 1), h * densidad, fino(w, h), partida ? 2 : 1, fuera('suave') ? 2 : 4);
       for (const v of vistas) {
         const { camara } = v;
         camara.aspect = w / (partida ? 2 : 1) / h;
@@ -116,15 +124,16 @@
 
     let elegida = P.CAMARAS.normal; const ponerCamara = (nombre) => { elegida = P.CAMARAS[nombre] || P.CAMARAS.normal; };
     function acercar(v, zoom, dt) { v.zoom = amortiguar(v.zoom, zoom, calma ? 60 : 4.5, dt); const f = v.abre * v.zoom; if (Math.abs(f - v.camara.fov) > 0.004) { v.camara.fov = f; v.camara.updateProjectionMatrix(); } }
+    let tapado = 0; // la parte de la pantalla que tapa el menú, a la izquierda
     // `gente`: a quién sigue esta cámara. Vacía en el menú, donde da vueltas despacio.
     function colocarCamara(v, partido, gente, dt, t) {
       const { camara } = v, estrecha = camara.aspect < 0.9, demo = !gente.length;
       let o, f, zoom = 1;
       if (demo) {
-        const a = calma ? -0.42 : -0.42 + Math.sin(t * 0.09) * 0.22;
-        // La pista queda a la derecha del menú. Si va debajo (igual que en la hoja de estilos), se aleja y se sube al hueco de arriba.
-        const r = apilado.matches ? 27 : 19;
-        o = V(Math.sin(a) * r, apilado.matches ? 10.5 : 6.6, Math.cos(a) * r); f = apilado.matches ? V(0, 0.4, -1.5) : V(-3.4, 0.6, 0.5); v.asoma = 0;
+        const a = calma ? -0.2 : -0.2 + Math.sin(t * 0.09) * 0.13; // sin pasar por detrás de las sombrillas de la terraza
+        // La pista se ve en lo que deja libre el menú, a su derecha. Si va debajo (igual que en la hoja de estilos), se aleja y se sube al hueco de arriba.
+        const r = apilado.matches ? 27 : 25;
+        o = V(Math.sin(a) * r, apilado.matches ? 10.5 : 9.4, Math.cos(a) * r); f = apilado.matches ? V(0, 0.4, -1.5) : V(0, 1.2, 0); v.asoma = 0;
       } else {
         const id = gente[0].id, x = gente.reduce((n, j) => n + j.x * id, 0) / gente.length, q = estrecha ? { ...elegida, ...elegida.alta } : elegida, { k } = q; zoom = q.zoom;
         // Si alguien sale a por una bola, la cámara se asoma por fuera del lateral y la malla se aclara para no taparlo.
@@ -135,7 +144,7 @@
         if (q.sigue) z = Math.max(12.4, q.sigue + Math.max(...gente.map((j) => Math.max(j.z * id, partido.fase === 'juego' && partido.vieneAlHumano(j) ? Math.min(9.5, (partido.prediccion().bote?.z ?? 0) * id) : 0))));
         o = V(x * k + fuera, q.y, z); f = V(x * k * 0.85 + fuera * 0.62, q.mira[0], q.mira[1] - (partida ? 2 : 0)); // con la pantalla partida no hay botones debajo: la pista baja un poco
       }
-      v.sube = amortiguar(v.sube, demo && apilado.matches ? 0.36 : 0, 3, dt); correr(v, 0, v.sube);
+      v.sube = amortiguar(v.sube, demo && apilado.matches ? 0.36 : 0, 3, dt); v.aparta = partida ? 0 : amortiguar(v.aparta, demo && !apilado.matches ? -tapado / 2 : 0, 5, dt); correr(v, v.aparta, v.sube);
       acercar(v, zoom, dt); const s = calma && !demo ? 1 : 1 - Math.exp(-(demo ? 2 : elegida.sigue ? 3.4 : 4.5) * dt);
       v.ojo.lerp(o, s); v.foco.lerp(f, s); apuntar(v, dt);
     }
@@ -247,10 +256,11 @@
     // `real`: lo que ha pasado de verdad, aunque el partido esté en pausa, para que al cambiar de cámara se vea.
     // demo: partido de fondo del menú. retrato: el editor, con la cámara dando vueltas alrededor de tu jugador; `hueco` es la parte de la pantalla que tapa el menú.
     function dibujar(partido, dt, t, { demo, ayudas, retrato = false, hueco = 0, real = dt }) {
-      // Si el equipo no llega a ~45 fps durante un rato, baja la resolución y luego las sombras.
+      tapado = hueco;
+      // Si el equipo no llega a ~45 fps durante un rato, cede de dos en dos lo que se pueda y, si no queda nada, baja la resolución y las sombras.
       lento = dt > 0.022 && document.hasFocus() ? lento + 1 : Math.max(0, lento - 2);
-      if (lento > 70 && calidad > 0) {
-        lento = 0; if (sobra()) aliviar(); else if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) { for (const { shadow: s } of [entorno.sol, ...entorno.focos]) { s.mapSize.setScalar(s.camera.isPerspectiveCamera ? 512 : 1024); s.map?.dispose(); s.map = null; } } else densidad = 0.75;
+      if (lento > (sobra() ? 45 : 70) && calidad > 0) {
+        lento = 0; if (sobra()) aliviar(2); else if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) { for (const { shadow: s } of [entorno.sol, ...entorno.focos]) { s.mapSize.setScalar(s.camera.isPerspectiveCamera ? 512 : 1024); s.map?.dispose(); s.map = null; } } else densidad = 0.75;
         tamano();
       }
       const dos = !demo && !retrato && partido.modo === 'contra'; if (dos !== partida) { partida = dos; tamano(); }
@@ -302,7 +312,8 @@
     await Promise.race([render.compileAsync(escena, camara).catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
     efectos.preparar(); efectos.hora(hora === 'noche'); efectos.retratar();
     const fondo = (h) => { document.body.dataset.hora = h; }; fondo(hora); // lo que se ve detrás mientras la imagen se funde: de noche, oscuro
-    try { const g = JSON.parse(localStorage.getItem('padel-grafica')); if (g?.grafica === grafica && Date.now() - g.cuando < 864e5) for (let i = 0; i < g.quitados && sobra(); i++) quitar(); } catch {}
+    try { const g = JSON.parse(localStorage.getItem('padel-grafica')); if (g?.v === 2 && g.grafica === grafica && Date.now() - g.cuando < 864e5) Object.assign(cedido, { tarde: g.cedido.tarde | 0, noche: g.cedido.noche | 0 }); } catch {}
+    dejar(cedido[hora]);
     // Cambia la hora, o las parejas de lado, sin tirones: la imagen se funde, se preparan los programas de la otra luz (la primera vez tarda) y vuelve. Mientras, `cambiando` avisa de que no se dibuje.
     let cambio = null; const quiere = { hora, giro }, espera = (ms) => new Promise((r) => setTimeout(r, ms)), falta = () => quiere.hora !== hora || quiere.giro !== giro;
     function cambiar(que) {
@@ -310,13 +321,13 @@
       cambio = (async () => {
         while (falta()) {
           const otra = quiere.hora !== hora; fondo(quiere.hora); lienzo.classList.add('cambia'); await espera(calma ? 0 : 260);
-          if (otra) { hora = quiere.hora; entorno.ponerHora(hora); await Promise.race([render.compileAsync(escena, camara).catch(() => {}), espera(8000)]); efectos.hora(hora === 'noche'); }
+          if (otra) { hora = quiere.hora; entorno.ponerHora(hora); await Promise.race([render.compileAsync(escena, camara).catch(() => {}), espera(8000)]); efectos.hora(hora === 'noche'); dejar(cedido[hora]); }
           giro = quiere.giro; entorno.ponerLado(giro); efectos.ladear(giro); efectos.retratar();
         }
         cambio = null; lienzo.classList.remove('cambia');
       })(); return cambio;
     }
     const cambiarHora = (h) => cambiar({ hora: h }), ponerLado = (l) => cambiar({ giro: l ? -1 : 1 });
-    return { cambiarHora, ponerLado, get cambiando() { return !!cambio; }, ponerCamara, dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra, aliviar, volver, efectos };
+    return { cambiarHora, ponerLado, get cambiando() { return !!cambio; }, get hora() { return hora; }, ponerCamara, dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra, toca, aliviar, volver, efectos };
   };
 })((globalThis.Padel ??= {}));

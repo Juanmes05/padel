@@ -125,3 +125,13 @@ test('un zurdo golpea igual de bien que un diestro', () => {
   const gana = (mano) => { let a = 0, n = 0; for (let s = 1; s <= 4; s++) { const p = new Partido({ nivel: 'normal', formato: 'partido', demo: true, rasgos: [{ mano }, { mano }, {}, {}], azar: semilla(70 + s) }); for (let t = 0; t < 500; t += 1 / 30) for (const e of p.actualizar(1 / 30, [])) if (e.tipo === 'punto') { n++; a += e.gana === 1; } } return [a / n, n]; };
   const [z, nz] = gana(-1), [d] = gana(1); assert.ok(nz > 60); assert.ok(Math.abs(z - d) < 0.2, `zurdos ${z.toFixed(2)}, diestros ${d.toFixed(2)}`);
 });
+
+test('uno contra uno: solo juegan dos, sacan y pegan los dos, y se puede guardar y seguir', () => {
+  const p = new Partido({ nivel: 'normal', formato: 'set', demo: true, solos: true, azar: semilla(31) }), pega = [0, 0, 0, 0], saca = new Set(), gana = { [1]: 0, [-1]: 0 }; let puntos = 0;
+  assert.deepEqual(p.todos.map((j) => !!j.ausente), [false, true, false, true]); assert.deepEqual([p.parejas[1].length, p.parejas[-1].length], [1, 1]);
+  for (let t = 0; t < 400; t += 1 / 30) for (const e of p.actualizar(1 / 30, [])) { if (e.tipo === 'golpe') { pega[e.n]++; if (e.clase === 'saque') saca.add(e.n); } if (e.tipo === 'punto') { puntos++; gana[e.gana]++; } }
+  assert.ok(puntos >= 14, `${puntos} puntos`); assert.deepEqual([pega[1], pega[3]], [0, 0]); assert.ok(pega[0] > 30 && pega[2] > 30, String(pega)); assert.deepEqual([...saca].sort(), [0, 2]); assert.ok(gana[1] > 3 && gana[-1] > 3, JSON.stringify(gana));
+  const g = copia({ marcador: { ...p.marcador }, energias: p.todos.map((j) => j.energia), datos: p.datos }), q = new Partido({ nivel: 'normal', formato: 'set', solos: true, marcador: g.marcador, energias: g.energias, datos: g.datos, azar: semilla(32) });
+  assert.deepEqual([q.marcador.puntos, q.marcador.juegos], [g.marcador.puntos, g.marcador.juegos]); assert.ok(q.solos); q.actualizar(1 / 60, [{ x: 0, z: 0 }]);
+  const dos = new Partido({ nivel: 'normal', formato: 'rapido', modo: 'contra', solos: true, azar: semilla(8) }); assert.deepEqual(dos.personas, [dos.todos[0], dos.todos[2]]);
+});

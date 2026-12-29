@@ -122,3 +122,18 @@ test('pausar, seguir y volver a la sala llega a todos', () => {
   for (let i = 0; i < 300; i++) m.pasar(0.02); casa.seguir(); casa.al.pausa = (q) => casa.pausar(q); casa.mensaje('p2', { k: 'pausa' }); assert.equal(casa.parado, 'p2'); casa.sale('p2'); assert.equal(casa.parado, null); delete m.salas.p2; m.jugar(1); const p = p1.juego; cerca(p.t, casa.juego.t, 0.3, 'reloj tras la pausa');
   casa.volver(); for (let i = 0; i < 10; i++) m.pasar(0.02); assert.equal(m.avisos.filter((a) => a[1] === 'vuelve').length, 1); assert.equal(p1.partido, null);
 });
+
+test('uno contra uno en línea: dos personas, una a cada lado, y nadie más cabe', () => {
+  const m = montar({ n: 1, sem: 6 }), { casa, p1 } = m.salas, espera = () => { for (let i = 0; i < 20; i++) m.pasar(0.02); };
+  casa.opciones({ solos: true }); espera(); assert.ok(casa.solos && p1.solos); assert.deepEqual(casa.gente.map((g) => g.asiento), [0, 2]);
+  p1.sentarse(1); espera(); assert.deepEqual(casa.gente.map((g) => g.asiento), [0, 2], 'el puesto del compañero no existe');
+  m.llega('p2', 0); espera(); assert.deepEqual(m.avisos.at(-1), ['p2', 'fuera', 'llena']); delete m.salas.p2;
+  m.empezar(); const real = casa.juego; assert.ok(real.solos && p1.juego.solos); assert.deepEqual(real.todos.map((j) => !!j.ausente), [false, true, false, true]); assert.ok(p1.juego.todos[1].ausente && p1.juego.todos[3].ausente);
+  assert.ok(m.jugar(900, () => real.fase === 'partido'), 'el partido no se acaba'); m.jugar(1); const de = (id, tipo) => m.eventos[id].filter((e) => e.tipo === tipo);
+  assert.equal(de('p1', 'final')[0].gana, -real.marcador.ganador); assert.equal(de('p1', 'golpe').length, de('casa', 'golpe').length); assert.ok(de('p1', 'golpe').every((e) => e.n === 0 || e.n === 2)); assert.ok(de('p1', 'golpe').filter((e) => e.n === 0).length > 10);
+});
+
+test('con más de dos personas en la sala no se puede pasar a uno contra uno', () => {
+  const m = montar({ n: 2 }), { casa } = m.salas; casa.opciones({ solos: true }); for (let i = 0; i < 20; i++) m.pasar(0.02); assert.ok(!casa.solos); assert.equal(casa.gente.length, 3);
+  casa.sale('p2'); delete m.salas.p2; casa.opciones({ solos: true }); assert.ok(casa.solos); casa.opciones({ solos: false }); assert.ok(!casa.solos); assert.equal(new Set(casa.gente.map((g) => g.asiento)).size, 2);
+});

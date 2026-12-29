@@ -7,7 +7,7 @@
   // ---- Lo que se guarda en este navegador ----------------------------------------------------
   const leer = (k, si) => { try { return JSON.parse(localStorage.getItem('padel-' + k)) ?? si; } catch { return si; } };
   const guardar = (k, v) => { try { if (v === null) localStorage.removeItem('padel-' + k); else localStorage.setItem('padel-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
-  const ajustes = { nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', ejercicio: 'remate', hora: 'tarde', camara: 'normal', hoja: 'partido', sonido: true, voz: true, repeticiones: true, torneos: 0, titulos: 0, ...leer('ajustes', {}) };
+  const ajustes = { nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', equipos: 'dobles', ejercicio: 'remate', hora: 'tarde', camara: 'normal', hoja: 'partido', sonido: true, voz: true, repeticiones: true, torneos: 0, titulos: 0, ...leer('ajustes', {}) };
   // Una partida guardada: { cfg, marcador, energias, datos }. Hay sitio para una suelta y otra del torneo.
   const vale = (g) => { const m = g?.marcador, dos = (l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger); return m && NIVELES[g.cfg?.nivel] && FORMATOS[m.formato] && dos(m.puntos) && dos(m.juegos) && dos(m.sets) && !m.ganador ? g : null; };
   const guardadas = leer('partidas', {}), dato = leer('torneo', null);
@@ -22,14 +22,13 @@
   const sonido = P.crearSonido(ajustes);
   const entrada = P.crearEntrada({ $, jugando: () => estado === 'juego', alMando });
   const menu = P.crearMenu({ $, datos, al: {
-    mandos: () => entrada.cuantosMandos(),
     cambia(que) {
       if (que === 'jugador') { guardar('jugador', datos.yo); vestir(); enlinea?.perfil(); return; }
       guardar('ajustes', ajustes); if (que === 'ajustes') { sonido.poner(); escena?.cambiarHora(ajustes.hora); escena?.ponerCamara(ajustes.camara); enlinea?.opciones(); }
     },
   } });
   const pantalla = P.crearPantalla({ $, ajustes, guardar: () => guardar('ajustes', ajustes) });
-  addEventListener('gamepadconnected', () => menu.pintar()); addEventListener('gamepaddisconnected', () => { menu.pintar(); if (estado === 'juego' && cfg.modo !== 'una') pausar(); });
+  addEventListener('gamepaddisconnected', () => { if (estado === 'juego' && cfg.modo !== 'una') pausar(); });
 
   // ---- En línea --------------------------------------------------------------------------------
   // Quien crea la sala lleva el partido de verdad (`casa`); los demás ven su espejo y le piden las pausas.
@@ -37,14 +36,14 @@
   enlinea = datos.online = P.crearEnLinea({ $, datos, al: {
     cambia: () => menu.pintar(),
     nombre(n) { datos.yo.nombre = n; guardar('jugador', datos.yo); menu.pintarEditor(); enlinea.perfil(); },
-    invitado(codigo) { if (estado === 'menu' && escena) { menu.hoja('online'); enlinea.entrar(codigo); } },
-    empieza(p) { const s = enlinea.sala; comenzar({ tipo: 'online', nivel: s.nivel, formato: s.formato, puesto: p.yo.puesto, modo: 'una' }, p); },
+    invitado(codigo) { if (estado === 'menu' && escena) { menu.ir('online'); enlinea.entrar(codigo); } },
+    empieza(p) { const s = enlinea.sala; comenzar({ tipo: 'online', nivel: s.nivel, formato: s.formato, puesto: p.yo.puesto, modo: 'una', solos: p.solos }, p); },
     equipos(texto) { if (enRed()) { vestir(); pintarMarcador(); avisar(texto, '', 1800); } },
     pausa(quien) { const s = enRed(); if (!s || estado === 'final' || (s.casa && estado === 'pausa')) return; dejarRepeticion(); parar(quien === s.nombre(s.mio.asiento) ? '' : quien); if (s.casa) s.pausar(quien); },
     sigue() { const s = enRed(); if (!s) return; if (s.casa) { if (!document.hidden) { if (estado === 'pausa') seguir(); else acabarRepeticion(); } } else if (estado === 'pausa' || estado === 'repeticion') { dejarRepeticion(); jugar(); } },
     repite() { if (enRed() && estado === 'juego') repetirJugada(); },
-    vuelve() { if (cfg?.tipo === 'online') salir('online'); },
-    fuera() { if (estado !== 'menu' && cfg?.tipo === 'online') salir('online'); else menu.pintar(); },
+    vuelve() { if (cfg?.tipo === 'online') salir(); },
+    fuera() { if (estado !== 'menu' && cfg?.tipo === 'online') salir(); else menu.pintar(); },
   } });
 
   // ---- Ropa ----------------------------------------------------------------------------------
@@ -68,9 +67,11 @@
   // ---- Marcador y avisos ---------------------------------------------------------------------
   // Cómo se llama cada pareja en el marcador y cómo la nombra el juez.
   function nombres() {
-    const { nombre } = datos.yo, sala = enRed();
+    const { nombre } = datos.yo, sala = enRed(), { solos } = partido;
+    if (sala?.mio && solos) { const [yo, , otro] = sala.equipo(), n = [yo.nombre, otro.perfil ? otro.nombre : 'Rival']; return { pantalla: n, voz: [n[0], otro.perfil ? n[1] : 'el rival'] }; }
     if (sala?.mio) { const e = sala.equipo(), par = (a, b) => `${a.nombre} ${/^h?[ií](?![aeo])/i.test(b.nombre) ? 'e' : 'y'} ${b.nombre}`, hay = e[2].perfil || e[3].perfil; return { pantalla: [par(e[0], e[1]), hay ? par(e[2], e[3]) : 'Rivales'], voz: [par(e[0], e[1]), hay ? par(e[2], e[3]) : 'los rivales'] }; }
     if (cfg.modo === 'contra') return { pantalla: [nombre || 'Jugador 1', 'Jugador 2'], voz: [nombre || 'el jugador uno', 'el jugador dos'] };
+    if (solos) return { pantalla: [nombre || 'Tú', 'Rival'], voz: [nombre || 'ti', 'el rival'] };
     const r = cfg.rival && menu.llamar(cfg.rival); return { pantalla: [menu.llamar('tu'), r || 'Rivales'], voz: [nombre ? menu.llamar('tu') : 'vosotros', r || 'los rivales'] };
   }
   function pintarMarcador() {
@@ -129,7 +130,7 @@
   // tipo: 'partido', 'torneo' o 'entreno'. `resto`: marcador, energías y datos, si se sigue uno guardado.
   function empezar(c, resto = {}) {
     const rasgos = [P.rasgosDe(datos.yo), {}, ...(c.rival ? P.rasgosPareja(c.rival, c.nivel, c.ronda) : [])];
-    comenzar(c, new Partido({ nivel: c.nivel, formato: c.formato, puesto: c.puesto, modo: c.modo, entreno: c.entreno || null, rasgos, marcador: resto.marcador, energias: resto.energias, datos: resto.datos }));
+    comenzar(c, new Partido({ nivel: c.nivel, formato: c.formato, puesto: c.puesto, modo: c.modo, solos: !!c.solos, entreno: c.entreno || null, rasgos, marcador: resto.marcador, energias: resto.energias, datos: resto.datos }));
   }
   function comenzar(c, nuevo) {
     cfg = c; partido = nuevo; const n = partido.personas.length, hud = $('hud'); entrada.ponerPersonas(n); hud.className = [n > 1 ? 'dos ' + c.modo : '', c.entreno ? 'entreno' : '', c.tipo === 'online' ? 'online' : ''].join(' ').trim();
@@ -161,17 +162,17 @@
   function pausar() { if (estado !== 'juego') return; parar(); enRed()?.pausar(); }
   const jugar = () => { poner('juego'); $('lienzo').focus({ preventScroll: true }); };
   function seguir() { const s = enRed(); s?.seguir(); if (!s || s.casa) jugar(); else $('guardado').textContent = `Esperando a ${s.nombre(s.gente[0].asiento)}…`; } // desde fuera se pide y se espera a que siga el partido de verdad
-  function salir(hoja) { guardarPartida(); partido = deFondo(); entrada.ponerPersonas(1); escena.dejarRepeticion(); poner('menu'); vestir(); if (typeof hoja === 'string') menu.hoja(hoja); else menu.pintar(); }
+  function salir(vista = cfg.tipo) { guardarPartida(); partido = deFondo(); entrada.ponerPersonas(1); escena.dejarRepeticion(); poner('menu'); vestir(); menu.ir(vista); }
 
   function terminar(gana) {
-    const m = partido.marcador, d = partido.datos, gano = gana === 1, n = nombres().pantalla; let titulo = gano ? '¡Habéis ganado!' : 'Ganan los rivales', sigue = 'Jugar la revancha', texto = '';
+    const m = partido.marcador, d = partido.datos, gano = gana === 1, n = nombres().pantalla; let titulo = partido.solos ? (gano ? '¡Has ganado!' : 'Gana el rival') : gano ? '¡Habéis ganado!' : 'Ganan los rivales', sigue = 'Jugar la revancha', texto = '';
     if (cfg.modo === 'contra') titulo = `Gana ${n[gano ? 0 : 1]}`;
     if (cfg.tipo === 'torneo') {
       const t = datos.torneo, r = t.anotar(gano, m.historial); if (r === 'campeon') ajustes.titulos++; guardar('torneo', t); guardar('ajustes', ajustes);
       titulo = r === 'campeon' ? '¡Campeones!' : r === 'sigue' ? `¡A ${menu.LA_RONDA[t.ronda]}!` : `Eliminados en ${menu.LA_RONDA[t.ronda]}`; sigue = r === 'sigue' ? `Jugar ${menu.LA_RONDA[t.ronda]}` : 'Ver el cuadro';
       texto = r === 'sigue' ? `Os toca ${menu.llamar(t.rival)}: ${P.parejaDe(t.rival).lema.toLowerCase()}.` : r === 'campeon' ? 'Tres partidos, tres victorias. El torneo es vuestro.' : `${n[1]} siguen adelante.`;
     }
-    const s = enRed(); if (s && !gano && n[1] !== 'Rivales') titulo = `Ganan ${n[1]}`;
+    const s = enRed(); if (s && !gano && !/^Rival/.test(n[1])) titulo = `${partido.solos ? 'Gana' : 'Ganan'} ${n[1]}`;
     if (s && !s.casa) texto = `Si ${s.nombre(s.gente[0].asiento)} pone la revancha, empieza sola.`;
     guardarPartida(); rotularSalida(s); $('revancha').hidden = !!s && !s.casa;
     $('final-titulo').textContent = titulo; $('revancha').textContent = sigue; $('final-torneo').textContent = texto; $('final-torneo').hidden = !texto;
@@ -197,20 +198,20 @@
 
   // ---- Botones y teclas --------------------------------------------------------------------------
   $('jugar').addEventListener('click', () => {
-    sonido.abrir(); const h = ajustes.hoja;
-    if (h === 'online') enlinea.pulsar();
-    else if (h === 'entreno') empezar({ ...deAjustes('entreno'), modo: 'una', entreno: ajustes.ejercicio });
-    else if (h !== 'torneo') empezar(deAjustes('partido'));
-    else if (datos.torneo && !datos.torneo.fin) { if (datos.medias.torneo) seguirGuardado(datos.medias.torneo); else empezar(deTorneo()); }
-    else { datos.torneo = new Torneo({ ...deAjustes('torneo'), edicion: ++ajustes.torneos }); guardar('torneo', datos.torneo); guardar('ajustes', ajustes); menu.pintar(); $('menu').scrollTop = 0; }
+    sonido.abrir(); const v = menu.vista;
+    if (v === 'online') enlinea.pulsar();
+    else if (v === 'entreno') empezar({ ...deAjustes('entreno'), modo: 'una', entreno: ajustes.ejercicio });
+    else if (v === 'partido-nuevo') empezar({ ...deAjustes('partido'), solos: ajustes.equipos === 'solos' });
+    else if (v === 'torneo-nuevo') { datos.torneo = new Torneo({ ...deAjustes('torneo'), edicion: ++ajustes.torneos }); datos.medias.torneo = null; guardar('torneo', datos.torneo); guardar('partidas', datos.medias); guardar('ajustes', ajustes); menu.ir('torneo-curso'); }
+    else if (!datos.torneo || datos.torneo.fin) menu.ir('torneo-nuevo');
+    else if (datos.medias.torneo) seguirGuardado(datos.medias.torneo); else empezar(deTorneo());
   });
   $('continuar').addEventListener('click', () => { sonido.abrir(); seguirGuardado(datos.medias.partido); });
-  $('otro-torneo').addEventListener('click', () => { datos.torneo = null; datos.medias.torneo = null; guardar('torneo', null); guardar('partidas', datos.medias); menu.pintar(); $('menu').scrollTop = 0; });
-  $('revancha').addEventListener('click', () => { sonido.abrir(); if (cfg.tipo === 'online') enlinea.pulsar(); else if (cfg.tipo !== 'torneo') empezar(cfg); else if (datos.torneo.fin) salir('torneo'); else empezar(deTorneo()); });
+  $('revancha').addEventListener('click', () => { sonido.abrir(); if (cfg.tipo === 'online') enlinea.pulsar(); else if (cfg.tipo !== 'torneo') empezar(cfg); else if (datos.torneo.fin) salir('torneo-curso'); else empezar(deTorneo()); });
   $('seguir').addEventListener('click', () => { sonido.abrir(); seguir(); });
-  for (const id of ['jugar', 'continuar', 'revancha', 'seguir']) $(id).addEventListener('click', pantalla.alJugar);
+  for (const id of ['jugar', 'continuar', 'revancha', 'seguir']) $(id).addEventListener('click', () => { if (estado !== 'menu') pantalla.alJugar(); }); // lo que solo cambia de vista en el menú no es jugar
   $('pausar').addEventListener('click', () => pausar());
-  document.querySelectorAll('.salir').forEach((b) => b.addEventListener('click', () => { const s = enRed(); if (s && !s.casa) { enlinea.dejar(); return; } salir(s ? 'online' : undefined); s?.volver(); }));
+  document.querySelectorAll('.salir').forEach((b) => b.addEventListener('click', () => { const s = enRed(); if (s && !s.casa) { enlinea.dejar(); return; } salir(); s?.volver(); }));
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => sonido.abrir(), { once: true }); // quien entra por un enlace no pulsa «Jugar», y sin un gesto suyo el navegador no deja sonar nada
   $('botonera').addEventListener('click', () => { if (estado === 'juego') $('lienzo').focus({ preventScroll: true }); });
 
@@ -219,6 +220,7 @@
     // Quien aún aporrea el espacio al acabar el partido no debe lanzar la revancha sin ver el resultado.
     if ((e.code === 'Space' || e.code === 'Enter') && estado === 'final' && performance.now() - llegada < 900) e.preventDefault();
     if (estado === 'repeticion') { if (!e.repeat && ['Space', 'Enter', 'Escape', 'KeyP'].includes(e.code)) { e.preventDefault(); saltar(); } return; }
+    if (e.code === 'Escape' && !e.repeat && estado === 'menu') { menu.atras(); return; }
     if (e.code === 'KeyC' && !e.repeat && (estado === 'juego' || estado === 'pausa')) { menu.otra('camara'); return; }
     if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (estado === 'juego') pausar(); else if (estado === 'pausa') seguir(); }
   });
@@ -270,20 +272,22 @@
   }
 
   // En pantallas de más de 60 Hz, si el equipo no llega a todos los refrescos, los fotogramas duran unos el doble que otros y se ve a tirones aunque vaya rápido.
-  // Entonces se dibuja uno de cada dos (o de cada tres), siempre igual. De vez en cuando prueba a volver a subir. Pero antes de bajar de unas 70 por segundo prueba a quitar puntos de más y efectos, de uno en uno; si no se nota, lo devuelve y no insiste.
+  // Entonces se dibuja uno de cada dos (o de cada tres), siempre igual. De vez en cuando prueba a volver a subir. Pero antes de bajar de unas 70 por segundo prueba a ir cediendo lo que dice `CEDE` en la escena; si no se nota, lo devuelve y no insiste.
+  // La nitidez se guarda más: antes de tocarla se conforma con 60 por segundo. Y si va muy mal, por debajo de 45, cede de dos en dos para no estar así mucho rato.
   function llevarRitmo() {
-    const l = []; let previo = 0, dibujado = 0, refresco = 0, cada = 1, n = 0, tarde = 0, sube = 0, espera = 20000, malas = 0, desde = 0, ensayo = null, conforme = false;
+    const l = []; let previo = 0, dibujado = 0, refresco = 0, cada = 1, n = 0, tarde = 0, sube = 0, espera = 20000, malas = 0, desde = 0, ensayo = null, conforme = false, hora = null;
     return (ahora) => {
       const d = ahora - previo; previo = ahora; if (d > 250) { dibujado = desde = ahora; n = tarde = 0; return true; } // venía de estar parado
       if (d > 3) l.push(d); if (l.length >= 90) { refresco = [...l].sort((a, b) => a - b)[9]; l.length = 0; }
       if (!refresco) { dibujado = ahora; return true; }
       const van = Math.round((ahora - dibujado) / refresco); if (van < cada) return false;
       dibujado = ahora; n++; if (van > cada) tarde++;
+      if (escena.hora !== hora) { hora = escena.hora; ensayo = null; conforme = false; n = tarde = malas = 0; desde = ahora; } // con la otra luz cuesta distinto
       if (n >= 60) {
         const mal = tarde > (cada > 1 ? 18 : 6), dura = (ahora - desde) / n; malas = mal ? malas + 1 : 0; desde = ahora;
-        if (ensayo) { if (++ensayo.van > 2) { if (dura > ensayo.antes * 0.94 && dura < 22) { escena.volver(); conforme = true; } ensayo = null; malas = 0; } }
-        else if (mal && (cada + 1) * refresco < (escena.sobra() && !conforme ? 15 : 21.5)) { if (sube) espera = Math.min(espera * 2, 300000); cada++; sube = ahora + espera; malas = 0; }
-        else if (malas > 2 && escena.sobra() && (!conforme || dura > 22)) { ensayo = { antes: dura, van: 0 }; escena.aliviar(); malas = 0; }
+        if (ensayo) { if (++ensayo.van > 2) { if (!conforme && dura > ensayo.antes * 0.94 && dura < 22) { escena.volver(ensayo.cuantos); conforme = true; } ensayo = null; malas = 0; } }
+        else if (mal && (cada + 1) * refresco < (!escena.sobra() || conforme ? 21.5 : escena.toca() === 'nitidez' ? 17.5 : 15)) { if (sube) espera = Math.min(espera * 2, 300000); cada++; sube = ahora + espera; malas = 0; }
+        else if (malas > (dura > 22 ? 1 : 2) && escena.sobra() && (!conforme || dura > 22)) { ensayo = { antes: dura, van: 0, cuantos: escena.aliviar(dura > 22 ? 2 : 1) }; malas = 0; }
         else if (cada > 1 && ahora > sube) cada--;
         n = tarde = 0;
       }
@@ -307,7 +311,7 @@
     // Si la página se actualiza a medio partido, vuelve a él en pausa. Las versiones anteriores guardaban el nivel y el puesto sueltos.
     const g = vale(guardado?.cfg ? guardado : guardado?.marcador ? { ...guardado, cfg: { tipo: 'partido', modo: 'una', nivel: guardado.nivel, formato: guardado.marcador.formato, puesto: guardado.puesto || 'drive' } } : null);
     if (g && (g.cfg.tipo !== 'torneo' || g.cfg.rival === datos.torneo?.rival)) { seguirGuardado(g); pausar(); }
-    else if (enlinea.delEnlace) { menu.hoja('online'); enlinea.entrar(enlinea.delEnlace); }
+    else if (enlinea.delEnlace) { menu.ir('online'); enlinea.entrar(enlinea.delEnlace); }
     P.juego = { get partido() { return partido; }, get estado() { return estado; }, get cfg() { return cfg; }, datos, escena, empezar, sonido, enlinea };
 
     let antes = performance.now();
@@ -316,7 +320,7 @@
       requestAnimationFrame(cuadro); if (!toca(ahora)) return; const cambia = escena.cambiando; if (cambia && !(enRed() && estado !== 'repeticion')) { antes = ahora; return; } // está anocheciendo: el partido espera, salvo que haya más gente jugando
       const dt = Math.min(0.05, (ahora - antes) / 1000); antes = ahora; entrada.mirarMandos();
       if (estado === 'repeticion') { sonido.ambiente(partido, true); if (!escena.dibujarRepeticion(dt, reloj, (e) => sonido.evento(e, partido, 0.45))) acabarRepeticion(); return; }
-      const enMenu = estado === 'menu', activo = estado === 'juego' || enMenu, retrato = enMenu && ajustes.hoja === 'jugador';
+      const enMenu = estado === 'menu', activo = estado === 'juego' || enMenu, retrato = enMenu && menu.retrato;
       if (activo) {
         reloj += dt;
         if (!retrato) for (const e of avanzar(dt)) {

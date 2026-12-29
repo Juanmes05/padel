@@ -107,9 +107,9 @@ test('en el remate la dirección elige: arriba por 4, a un lado por 3; sin apunt
   for (const dir of [{}, { z: -1 }, { x: 1 }, { z: 1 }]) assert.deepEqual(remata(dir, 'plano').slice(0, 2), ['vibora', null], 'con Espacio no se remata nunca');
 });
 
-test('el remate por 3 pilla efecto en el cristal del fondo: sale despedida hacia su lado y hacia arriba', () => {
+test('el remate por 3 pilla efecto en el cristal del fondo: sale hacia su lado, hacia arriba y con menos fuerza', () => {
   const contra = (gl) => { const b = { x: 2, y: 1.6, z: -9.9, vx: 2, vy: 3, vz: -14, ef: 0.5, gl, fuera: false }, ev = []; while (!ev.length) paso(b, C.DT, ev); assert.equal(ev[0].tipo, 'cristal'); return b; };
-  const liso = contra(0), der = contra(1), izq = contra(-1); assert.ok(der.vx > liso.vx + 4 && izq.vx < liso.vx - 4 && der.vy > liso.vy + 1.5 && izq.vy > liso.vy + 1.5); assert.equal(der.gl, 0, 'solo una vez');
+  const liso = contra(0), der = contra(1), izq = contra(-1); assert.ok(der.vx > liso.vx + 3 && izq.vx < liso.vx - 3 && der.vy > liso.vy + 1.5 && izq.vy > liso.vy + 1.5); assert.equal(der.gl, 0, 'solo una vez'); assert.ok(der.vz > 0 && der.vz < liso.vz * 0.87 && Math.abs(der.vz - izq.vz) < 1e-9, 'el cristal le quita fuerza');
   assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'por3', 1, 1, 0).gl, 1); assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'por3', -1, 1, 0).gl, -1); assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'vuelve', 0, 1, 0).gl, 0);
 });
 
@@ -518,4 +518,20 @@ test('los cuerpos salen cerrados, con la altura de una persona y cada punto atad
     }
     assert.ok(reves / (c.tri.length / 3) < 0.03, `${reves} caras del revés`);
   }
+});
+
+test('un remate por 3 a tope sigue siendo bueno, pero los rivales salen por la puerta y devuelven algunos', () => {
+  // Globos altos a quien está en la red, que remata por 3 con toda su fuerza, y los dos rivales atrás, cada uno en su lado.
+  const cuenta = (nivel) => {
+    const c = { n: 0, salen: 0, vuelven: 0, directos: 0 };
+    for (let s = 0; s < 160; s++) {
+      const r = semilla(s * 7 + 3), p = new Partido({ nivel, azar: r }), lado = s % 2 ? 1 : -1, x0 = (r() * 2 - 1) * 2.4, z0 = 2.6 + 3.4 * r(), v = resolverTiro({ x: lado, y: 1, z: -8 }, { x: x0, z: z0 + 1.3 }, { t: 1.8, margen: 1.4 });
+      p.fase = 'juego'; p.arb.saque(-1, 1); p.arb.golpe(-1); p.sacador = p.todos[2]; Object.assign(p.bola, { x: lado, y: 1, z: -8, ...v }); [[x0, z0], [-x0, 3.5], [2.3, -7.3], [-2.3, -7.3]].forEach(([x, z], i) => Object.assign(p.todos[i], { x, z, bloqueado: false }));
+      let g = null, sale = false, dev = null, fin = null;
+      for (let i = 0; i < 700 && !fin && !dev; i++) { const da = !g && !!p.yo.plan && p.yo.plan.t - p.t < 0.75; for (const e of p.actualizar(1 / 60, { x: da ? (s % 4 < 2 ? 1 : -1) : 0, z: 0, corre: true, golpe: da ? 'remate' : null })) { if (e.tipo === 'golpe') { if (!g && e.quien === 1) g = e; else if (g && e.quien === -1) dev ??= e; } else if (e.tipo === 'fuera' && g && !dev) sale = true; else if (e.tipo === 'punto') fin = e; } }
+      if (g?.efecto !== 'por3') continue; c.n++; if (sale) { c.salen++; if (dev?.fuera) c.vuelven++; } if (fin?.gana === 1) c.directos++;
+    }
+    return c;
+  };
+  for (const nivel of ['normal', 'dificil']) { const c = cuenta(nivel), q = nivel + ' ' + JSON.stringify(c); assert.ok(c.n > 120 && c.salen > c.n * 0.2, q); assert.ok(c.vuelven / c.salen > 0.2 && c.vuelven / c.salen < 0.6, q); assert.ok(c.directos > c.n * 0.12, q); }
 });

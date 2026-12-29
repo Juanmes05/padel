@@ -1,16 +1,17 @@
-// Partido de dobles: movimiento, golpes, saque e IA. No sabe nada de gráficos ni de teclado.
+// Partido de dobles, o de uno contra uno: movimiento, golpes, saque e IA. No sabe nada de gráficos ni de teclado.
 // Los cuatro están en `todos`; `personas` son los que controla alguien y `yo`, la primera. `id` es el lado de la pista de cada pareja (1 o -1).
 (function (P) {
   const { C, Arbitro, Marcador, CUERPO, paso, tocaCuerpo, rebotarCuerpo, resolverTiro, contraPared, trasElBote } = P;
 
   // Todo lo que se toca para ajustar la dificultad está aquí.
   const NIVELES = {
-    facil:   { vel: 2.9, reaccion: 0.42, error: 0.95, juicio: 0.5,  colocacion: 0.35, potencia: 0.45, ayuda: 4.0, solo: true,  corto: 0.55, efecto: 0.25, dejada: 0.08, sale: 6.4, reflejo: 0.4, salva: 0.7 },
+    facil:   { vel: 2.9, reaccion: 0.42, error: 0.95, juicio: 0.5,  colocacion: 0.35, potencia: 0.45, ayuda: 4.0, solo: true,  corto: 0.55, efecto: 0.25, dejada: 0.08, sale: 7, reflejo: 0.4, salva: 0.7 },
     normal:  { vel: 3.6, reaccion: 0.28, error: 0.58, juicio: 0.8,  colocacion: 0.65, potencia: 0.7,  ayuda: 2.6, solo: false, corto: 0.35, efecto: 0.6,  dejada: 0.16, sale: 7.2, reflejo: 0.6, salva: 0.4 },
     dificil: { vel: 4.2, reaccion: 0.2, error: 0.42,  juicio: 0.95, colocacion: 0.88, potencia: 0.95, ayuda: 1.5, solo: false, corto: 0.2,  efecto: 0.75, dejada: 0.18, sale: 7.4, reflejo: 0.78, salva: 0.1 },
   }; // corto: globos que se le quedan cortos · efecto: remates que intenta sacar de la pista o traerse · dejada: las que hace con los rivales atrás · sale: velocidad al ir a por la bola fuera (0: no va)
   // reflejo: veces que mete la pala cuando una bola rápida le viene al cuerpo sin tiempo de reaccionar · salva: lo mismo para la persona cuando no ha preparado el golpe
   const ANDAR = 2.7, CORRER = 5.6, ERROR_JUGADOR = 0.16; // la persona anda y, con Shift, corre
+  const SOLOS = { persona: 1.15, ia: { facil: 1.4, normal: 1.45, dificil: 1.3 }, reaccion: 0.7, gasto: 0.8 }; // uno contra uno: hay que tapar la pista entera, así que los dos corren más y el ordenador arranca antes. gasto: para acabar igual de cansado que en dobles
   const BOLA_MANO = [0.08, 1, -0.62], BOLA_SAQUE = [0.52, 0.8, -0.6], BOTE_SAQUE = 0.62; // saque: de la mano al golpe, vista por quien saca
   const VEL_FUERA = 7.8;                    // carrera del jugador a por una bola que ha salido de la pista
   const A_TOPE = 5;                         // velocidad a la que pegar en carrera estropea del todo el golpe
@@ -107,11 +108,11 @@
 
   // Busca el mejor bote para que un remate desde `p` haga ese efecto. Devuelve null si desde ahí no sale:
   // el por 4 pide estar muy cerca de la red; el por 3, algo menos; traerla se puede desde casi cualquier sitio.
-  // `gira`: cuánto efecto de lado lleva el por 3. Cuanto más fuerte, más: a tope no hay quien la alcance; flojo, se puede salir a buscarla.
+  // `gira`: cuánto efecto de lado lleva el por 3. Cuanto más fuerte, más, y más cuesta salir a buscarla; aun a tope, algunas se devuelven.
   const giraCon = (c) => limitar((c - 0.4) / 0.5, 0, 1), GIRA_IA = 0.25; // el ordenador le saca menos, para que se pueda ir a por las suyas
   function buscarEfecto(p, tipo, ax, c, xRivales, gira = giraCon(c)) {
     if (tipo === 'por3' && Math.abs(p.z) > 8.4) return null; // pegado al cristal propio no sale
-    const lado = p.z > 0 ? 1 : -1, { xs, zs } = EFECTOS[tipo], vel = { por4: 32 + 12 * c, por3: 32 + 14 * c, vuelve: 34.5 + 16 * c }[tipo];
+    const lado = p.z > 0 ? 1 : -1, { xs, zs } = EFECTOS[tipo], vel = { por4: 32 + 12 * c, por3: 31 + 7 * c, vuelve: 34.5 + 16 * c }[tipo];
     let mejor = null;
     for (const x0 of xs) {
       const x = tipo === 'por3' ? x0 * Math.sign(ax || -p.x || 1) : x0;
@@ -164,11 +165,11 @@
   const viaDe = (tipo, a, hay) => (hay && tipo !== 'globo' && a.z > -0.5 ? 'puerta' : 'encima');
 
   class Partido {
-    // modo: 'una' persona, dos 'juntos' en la misma pareja o dos en 'contra'. rasgos: por jugador, { mano, vel, pot, error, gasto, cal } (ver #jugador).
+    // modo: 'una' persona, dos 'juntos' en la misma pareja o dos en 'contra'. solos: uno contra uno; en `todos` siguen estando los cuatro, pero el 1 y el 3 no salen a la pista. rasgos: por jugador, { mano, vel, pot, error, gasto, cal } (ver #jugador).
     // remotos: quiénes juegan desde otro ordenador (en línea). Su entrada se pone desde fuera, en `todos[n].entrada`.
     // entreno: null | 'remate' | 'bandeja' | 'vibora' | 'globo' | 'dejada' | 'cristal' | 'contrapared' | 'puerta': un rival lanza siempre la misma clase de bola y no se cuentan puntos.
-    constructor({ nivel = 'normal', formato = 'rapido', puesto = 'drive', demo = false, modo = 'una', rasgos = [], remotos = [], entreno = null, azar = Math.random, marcador, energias, datos } = {}) {
-      Object.assign(this, { nivel, demo, modo, entreno, azar, t: 0, resto: 0, eventos: [], nEv: 0, faltas: 0, golpes: 0 }); // nEv: cuántas cosas han pasado, para que quien mira desde lejos sepa si la bola ha cambiado
+    constructor({ nivel = 'normal', formato = 'rapido', puesto = 'drive', demo = false, modo = 'una', solos = false, rasgos = [], remotos = [], entreno = null, azar = Math.random, marcador, energias, datos } = {}) {
+      Object.assign(this, { nivel, demo, modo, solos, entreno, azar, t: 0, resto: 0, eventos: [], nEv: 0, faltas: 0, golpes: 0 }); // nEv: cuántas cosas han pasado, para que quien mira desde lejos sepa si la bola ha cambiado
       this.mandos = demo ? [] : { una: [0], juntos: [0, 1], contra: [0, 2] }[modo]; this.remotos = remotos; this.rasgos = rasgos;
       this.marcador = Object.assign(new Marcador(formato), marcador);
       this.arb = new Arbitro().saque(1, -1);
@@ -177,7 +178,8 @@
       this.todos = [this.#jugador(0, 1, puesto), this.#jugador(1, 1, otro), this.#jugador(2, -1, 'drive'), this.#jugador(3, -1, 'reves')];
       this.personas = this.mandos.map((n) => this.todos[n]); this.yo = this.todos[0];
       this.todos.forEach((j, i) => { j.energia = energias?.[i] ?? 1; });
-      this.parejas = { [1]: this.todos.slice(0, 2), [-1]: this.todos.slice(2) };
+      if (solos) this.todos[1].ausente = this.todos[3].ausente = true;
+      this.parejas = solos ? { [1]: [this.todos[0]], [-1]: [this.todos[2]] } : { [1]: this.todos.slice(0, 2), [-1]: this.todos.slice(2) };
       this.va = { [1]: null, [-1]: null };      // quién va a por la bola en cada pareja
       this.base = { [1]: ATRAS, [-1]: ATRAS };  // a qué distancia de la red juega cada pareja
       this.tPlan = { [1]: 0, [-1]: 0 };
@@ -189,10 +191,13 @@
     // El de drive cubre la derecha de su pista y el de revés, la izquierda: `px` es el signo de x de su lado.
     // Rasgos de cada uno, 1 si es del montón: mano (1 diestro, -1 zurdo), lo que corre, lo fuerte que pega, lo que falla y lo que se cansa.
     #jugador(n, id, puesto) {
-      const { mano = 1, vel = 1, pot = 1, error = 1, gasto = 1, cal } = this.rasgos[n] || {}, lleva = (i) => this.mandos.includes(i) || this.remotos.includes(i), humano = lleva(n), socio = lleva(n ^ 1); // en fácil, el compañero de una persona juega algo mejor
-      return { n, id, puesto, px: id * (puesto === 'drive' ? 1 : -1), humano, remoto: this.remotos.includes(n), entrada: QUIETO, suelta: null, mano, r: { vel, pot, error, gasto }, energia: 1, corre: false, cal: { ...NIVELES[socio && !humano && this.nivel === 'facil' ? 'normal' : this.nivel], ...cal }, x: 0, z: id * 7.5, vx: 0, vz: 0, tipo: null, prep: 0, fuerza: 0, plan: null,
+      const { mano = 1, vel = 1, pot = 1, error = 1, gasto = 1, cal } = this.rasgos[n] || {}, lleva = (i) => this.mandos.includes(i) || this.remotos.includes(i), humano = lleva(n), socio = !this.solos && lleva(n ^ 1); // en fácil, el compañero de una persona juega algo mejor
+      return { n, id, puesto, px: id * (puesto === 'drive' ? 1 : -1), humano, remoto: this.remotos.includes(n), entrada: QUIETO, suelta: null, mano, r: this.#piernas({ vel, pot, error, gasto }, humano), energia: 1, corre: false, cal: this.#listo({ ...NIVELES[socio && !humano && this.nivel === 'facil' ? 'normal' : this.nivel], ...cal }), x: 0, z: id * 7.5, vx: 0, vz: 0, tipo: null, prep: 0, fuerza: 0, plan: null,
         desdeGolpe: 9, contacto: null, bloqueado: false, buffer: 0, dir: { x: 0, z: 0 }, pegada: 0.6, ia: { espera: 0, dejar: false, reflejo: true }, tPeligro: 0, peligro: null };
     }
+    #piernas(r, humano) { return this.solos ? { ...r, vel: r.vel * (humano ? SOLOS.persona : SOLOS.ia[this.nivel]), gasto: r.gasto * SOLOS.gasto } : r; }
+    #listo(cal) { if (this.solos) cal.reaccion *= SOLOS.reaccion; return cal; }
+    // Jugando uno contra uno no hay compañero: undefined.
     companero(j) { return this.parejas[j.id].find((o) => o !== j); }
     // Lo que le quita o le añade el cansancio: 1 con toda la energía y 1 + k sin nada.
     #cansado(j, k) { return 1 + k * (1 - j.energia); }
@@ -202,7 +207,7 @@
     // Cuanto más cansado, más despacio baja: por largo que sea el partido, se acerca a FONDO sin llegar.
     #gastar(j, cuanto) { if (!this.entreno) j.energia -= GASTO[this.marcador.formato] * j.r.gasto * cuanto * (j.energia - FONDO) / (1 - FONDO); }
     // Lado que cubre ahora mismo: el suyo, salvo que se hayan cruzado durante el punto.
-    #cubre(j) { return (j.x - this.companero(j).x) * j.px < -0.8 ? -j.px : j.px; }
+    #cubre(j) { const o = this.companero(j); return o && (j.x - o.x) * j.px < -0.8 ? -j.px : j.px; }
 
     get n() { return NIVELES[this.nivel]; }
     gauss() { return (this.azar() + this.azar() + this.azar() + this.azar() - 2) * Math.sqrt(3); }
@@ -329,7 +334,7 @@
 
     // Acabado el punto, los que lleva el ordenador se acercan a su pareja a chocar la pala y se van andando a su sitio para el siguiente.
     #entrePuntos(j, dt) {
-      const o = this.companero(j), t = this.tFase, d = Math.hypot(o.x - j.x, o.z - j.z), dentro = !esFuera(j.x) && !esFuera(o.x);
+      const o = this.companero(j), t = this.tFase, d = o ? Math.hypot(o.x - j.x, o.z - j.z) : 9, dentro = !!o && !esFuera(j.x) && !esFuera(o.x);
       if (!this.final || t < 0.55 || this.fase === 'partido') { this.#irA(j, j.x, j.z, dt, 0); return; }
       if (dentro && d < 4.4 && t < 1.45) { const falta = Math.max(0, d - 1.15); this.#irA(j, j.x + ((o.x - j.x) / d) * falta, j.z + ((o.z - j.z) / d) * falta, dt, 2.4); return; }
       this.#irA(j, j.destino.x, j.destino.z, dt, esFuera(j.x) ? 5 : 2.5);
@@ -343,7 +348,7 @@
       this.fase = 'colocar'; this.tFase = 0; this.carga = 0; this.golpes = 0; this.pred = null;
       for (const j of this.todos) {
         Object.assign(j, { plan: null, tipo: null, prep: 0, buffer: 0, bloqueado: true });
-        if (yaColocados) Object.assign(j, { x: j.destino.x, z: j.destino.z, vx: 0, vz: 0 });
+        if (yaColocados && !j.ausente) Object.assign(j, { x: j.destino.x, z: j.destino.z, vx: 0, vz: 0 });
       }
       this.#bolaEnMano();
     }
@@ -352,10 +357,11 @@
     #destinos() {
       const m = this.marcador, s = m.saca, lado = m.ladoSaque;
       // "Derecha" depende de hacia dónde mira cada uno: +x para el jugador, -x para el rival.
-      const x = s * lado, cuadro = -x;
+      const x = s * lado, cuadro = -x, enSaque = { x: x * 1.7, z: s * (C.SAQUE + 0.75) };
+      if (this.solos) { const [saca] = this.parejas[s], [resta] = this.parejas[-s]; saca.destino = enSaque; resta.destino = { x: cuadro * 2.2, z: -s * 8.3 }; return { s, saca, resta, cuadro }; }
       // Saca por turnos uno de la pareja, con el otro ya en la red. Resta siempre el que juega en el lado al que va el saque.
       const saca = this.parejas[s][m.turnoSaque], resta = this.parejas[-s].find((j) => j.px === cuadro), red = this.companero(saca), otro = this.companero(resta);
-      saca.destino = { x: x * 1.7, z: s * (C.SAQUE + 0.75) }; red.destino = { x: red.px * 2.3, z: s * RED };
+      saca.destino = enSaque; red.destino = { x: red.px * 2.3, z: s * RED };
       resta.destino = { x: cuadro * 2.5, z: -s * 8.3 }; otro.destino = { x: otro.px * 2.4, z: -s * 6.9 };
       return { s, saca, resta, cuadro };
     }
@@ -413,9 +419,9 @@
       const fuera = esFuera(b.x);
       j.tras = !!this.pared; this.pared = false; this.pred = null; this.golpes++;
       this.tPlan = { [1]: 0, [-1]: 0 }; this.va = { [1]: null, [-1]: null };
-      const dejar = this.azar() < this.parejas[-j.id][1].cal.juicio; // la pareja decide junta si una bola que se va fuera se deja pasar
+      const dejar = this.azar() < this.parejas[-j.id].at(-1).cal.juicio; // la pareja decide junta si una bola que se va fuera se deja pasar
       for (const o of this.parejas[-j.id]) { o.plan = null; o.ia.espera = o.cal.reaccion * (0.8 + 0.4 * this.azar()) * this.#cansado(o, 0.3); o.ia.dejar = dejar; o.ia.reflejo = this.azar() < (o.humano ? this.n.salva : o.cal.reflejo); }
-      Object.assign(this.companero(j), { plan: null, tipo: j.humano || !this.companero(j).humano ? null : this.companero(j).tipo });
+      const suyo = this.companero(j); if (suyo) Object.assign(suyo, { plan: null, tipo: j.humano || !suyo.humano ? null : suyo.tipo });
       this.ultimo = { clase, efecto, via, n: j.n }; this.final = null;
       this.emitir('golpe', { quien: j.id, n: j.n, clase, efecto, fuera, via, pared: j.tras, fuerza: Math.hypot(v.vx, v.vy, v.vz), x: b.x, y: b.y, z: b.z });
     }
@@ -778,7 +784,7 @@
     ponerHumano(n, si, rasgos) {
       const j = this.todos[n]; this.remotos = this.remotos.filter((i) => i !== n); if (si) this.remotos.push(n);
       Object.assign(j, { humano: si, remoto: si, entrada: QUIETO, suelta: null, tipo: null, prep: 0, fuerza: 0, buffer: 0, plan: null, bloqueado: true, vuelve: false }); this.tPlan[j.id] = 0;
-      if (rasgos) { const { mano, vel, pot, error, gasto } = rasgos; j.mano = mano; j.r = { vel, pot, error, gasto }; }
+      if (rasgos) { const { mano, vel, pot, error, gasto } = rasgos; j.mano = mano; j.r = this.#piernas({ vel, pot, error, gasto }, si); }
       if (this.sacador === j && this.fase === 'cargando') { this.fase = 'saque'; this.tFase = 0; }
     }
     // Para el espejo de quien juega lejos: mueve a su jugador como lo hará el partido de verdad, sin decidir nada más.
@@ -904,6 +910,8 @@
       const p = (!viene || j.ia.espera <= 0) && this.#peligro(j);
       if (p) { this.#esquivar(j, p, dt); return; }
       const o = this.companero(j), lado = this.#cubre(j), bote = this.prediccion().bote;
+      // Solo tiene que tapar todo el ancho: en la red se arrima al lado por el que se la van a pasar; atrás, casi en el centro.
+      if (!o) { const z = this.base[j.id]; this.#irA(j, (bote ? bote.x : 0) * (z < 5 ? 0.35 : 0.12), j.id * z, dt, this.#corriendo(j)); return; }
       // Si un rival ha salido a por la bola, uno tapa la puerta desde la red y el otro cierra el centro.
       const sale = !viene && this.va[-j.id]?.plan;
       if (sale && sale.fuera && j.cal.colocacion > 0.5) {
@@ -953,7 +961,7 @@
       if (plan.fuera) return { tipo: u < 0.2 ? 'globo' : 'plano', x, z: azar() < n.colocacion ? 1 : -1 }; // los buenos buscan más la puerta; los demás la echan por encima
       if (plan.alto) return this.#porArriba(j, plan, x);
       if (!enRed && plan.bola.y > 0.45 && azar() < n.dejada * (cerca ? 1 : 0.35)) return { tipo: 'dejada', x, z: 0 }; // los dos atrás: se la deja muerta en la red
-      if (enRed === 2) return u < (cerca ? 0.25 : 0.55) ? { tipo: 'globo', x: azar() * 1.4 - 0.7, z: 0, corto } : u < 0.68 ? { tipo: 'plano', x, z: 0.4, fuerza: 0.1 + 0.2 * azar() } : { tipo: u < 0.85 ? 'plano' : 'corte', x, z: 0, fuerza: 0.9 }; // a los pies, suave, o fuerte entre los dos
+      if (enRed === rs.length) return u < (cerca ? 0.25 : 0.55) ? { tipo: 'globo', x: azar() * 1.4 - 0.7, z: 0, corto } : u < 0.68 ? { tipo: 'plano', x, z: 0.4, fuerza: 0.1 + 0.2 * azar() } : { tipo: u < 0.85 ? 'plano' : 'corte', x, z: 0, fuerza: 0.9 }; // a los pies, suave, o fuerte por el hueco
       if (cerca) return { tipo: 'plano', x, z: -0.3 + azar() * 0.5, fuerza: plan.bola.y > 1 ? 0.6 + 0.4 * azar() : 0.25 }; // la volea alta se pega; la baja se coloca
       if (u > 0.7) return { tipo: 'globo', x: azar() * 1.4 - 0.7, z: 0, corto };
       return { tipo: u > 0.48 ? 'corte' : 'plano', x, z: u > 0.48 ? -0.7 : -0.4 + azar() * 0.7, fuerza: 0.35 + 0.65 * azar() };

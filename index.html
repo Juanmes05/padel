@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Pádel 2 contra 2</title>
-<meta name="claude:search" content="Videojuego de pádel en 3D para el navegador, dos contra dos, para una persona, dos en el mismo ordenador o hasta cuatro online con un enlace. Se corre por una pista azul con paredes de cristal, en el centro de la Plaza de la Rosa de Montilla, y se golpea plano, de globo o dejada, con teclado, mando o táctil. Tiene partidos sueltos, torneo contra parejas con estilo propio, entrenamientos, editor de tu jugador, repeticiones a cámara lenta y tres dificultades. Juego de tenis o pádel arcade, padel game.">
-<meta name="description" content="Pádel en 3D, dos contra dos, en el navegador. Juega contra el ordenador o con tus amigos online: crea una sala y pásales el enlace.">
+<meta name="claude:search" content="Videojuego de pádel en 3D para el navegador, uno contra uno o dos contra dos, para una persona, dos en el mismo ordenador o hasta cuatro online con un enlace. Se corre por una pista azul con paredes de cristal, en el centro de la Plaza de la Rosa de Montilla, y se golpea plano, de globo o dejada, con teclado, mando o táctil. Tiene partidos sueltos, torneo contra parejas con estilo propio, entrenamientos, editor de tu jugador, repeticiones a cámara lenta y tres dificultades. Juego de tenis o pádel arcade, padel game.">
+<meta name="description" content="Pádel en 3D, uno contra uno o dos contra dos, en el navegador. Juega contra el ordenador o con tus amigos online: crea una sala y pásales el enlace.">
 <meta property="og:title" content="Pádel 2 contra 2">
 <meta property="og:description" content="Pádel en 3D en el navegador. Abre el enlace y juega con tus amigos, sin cuentas ni instalar nada.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -36,26 +36,29 @@ button:disabled{opacity:.7;cursor:progress}
 #lienzo:focus-visible{outline:0}
 
 .panel{position:fixed;display:none;background:var(--cal);max-height:100%;overflow-y:auto}
-[data-estado=menu] #menu{display:block;inset:0 auto 0 0;width:min(420px,46vw);padding:clamp(16px,3vh,34px) max(26px,env(safe-area-inset-left)) 24px}
-h1{margin:0 0 clamp(10px,1.8vh,18px);font-size:clamp(40px,6vh,56px);letter-spacing:-.01em}
-#menu{scrollbar-gutter:stable}
-#menu>.nota,#toque{margin:14px 0 0;font-size:15px;line-height:1.35}
-#hojas{display:flex;margin:0 0 clamp(14px,2.2vh,22px);border-bottom:2px solid var(--linea)}
-#hojas button{flex:1 1 auto;min-height:46px;padding:0 3px;border-radius:0;background:none;box-shadow:none;font-size:16px;color:var(--suave)}
-#hojas button:hover{color:var(--tinta)}
-#hojas [aria-selected=true]{color:var(--tinta);box-shadow:0 2px 0 var(--teja)}
-#menu [data-en]{display:none}[data-hoja] #menu [data-en][hidden]{display:none!important}
-[data-hoja=partido] [data-en~=partido],[data-hoja=torneo] [data-en~=torneo],[data-hoja=entreno] [data-en~=entreno],[data-hoja=jugador] [data-en~=jugador],[data-hoja=online] [data-en~=online]{display:block!important}
+/* El menú: a la izquierda, los seis botones; a su lado, lo de cada uno. */
+[data-estado=menu] #menu{display:grid;grid-template-columns:clamp(150px,17vw,240px) minmax(0,1fr);inset:0 auto 0 0;width:min(1000px,64vw);overflow:hidden}
+h1{margin:0 0 clamp(10px,2.4vh,26px);padding-left:14px;font-size:clamp(36px,min(7vh,5vw),64px);letter-spacing:-.01em}
+#hojas{display:flex;flex-direction:column;gap:clamp(4px,.9vh,8px);overflow-y:auto;padding:clamp(16px,3.4vh,34px) 14px 16px max(14px,env(safe-area-inset-left));background:#f5e6cd}
+#hojas button{flex:0 0 auto;min-height:clamp(44px,7.4vh,60px);padding:0 14px;border-radius:9px;background:none;box-shadow:none;text-align:left;font:700 clamp(22px,3.5vh,29px)/1 "Barlow Condensed","Arial Narrow",sans-serif}
+#hojas button:hover{background:#fff9}
+#hojas [aria-current]{background:var(--tinta);color:#fff}
+#contenido{overflow-y:auto;scrollbar-gutter:stable;padding:clamp(16px,3.4vh,34px) clamp(16px,2.2vw,32px) 24px}
+#menu [data-en]:not(.va){display:none}
+#cabeza{display:flex;align-items:center;gap:14px;min-height:44px;margin:0 0 clamp(12px,2.4vh,24px)}
+#titulo{outline:0;font-size:clamp(30px,4.6vh,40px)}#atras{min-height:44px;padding:0 16px 0 12px;font-size:16px}#atras::before{content:"";display:inline-block;width:8px;height:8px;margin:0 8px 1px 2px;border:solid;border-width:0 0 2.5px 2.5px;transform:rotate(45deg)}#atras.raiz{display:none}
+.lista-menu{display:grid;gap:12px}
+.opcion{display:grid;gap:6px;align-content:center;width:100%;min-height:92px;padding:16px 22px;border-radius:12px;text-align:left}
+.opcion b{font:700 clamp(26px,3.8vh,32px)/1 "Barlow Condensed","Arial Narrow",sans-serif}.opcion small{font-size:16px;font-weight:500;line-height:1.35;color:var(--suave)}.opcion.fuerte small{color:#fff}
+.campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:clamp(12px,2.2vh,20px) 24px;align-items:start;margin-bottom:clamp(14px,2.4vh,24px)}.campos>*{margin:0}.ancho{grid-column:1/-1}
 .codigo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;margin:0 0 14px;padding:12px 12px 12px 16px;border-radius:10px;background:var(--tinta);color:#fff}
 .codigo span{font-size:15px;line-height:1.3}.codigo b{font:700 38px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.08em;-webkit-user-select:text;user-select:text}.codigo button{grid-area:1/2/3/3;background:var(--bola);box-shadow:none}.codigo input{grid-column:1/-1;margin-top:8px}
-.pareja{display:grid;grid-template-columns:1fr 1fr;gap:8px}#puestos p{margin:5px 0;text-align:center;font-size:15px;color:var(--suave)}
+.pareja{display:grid;grid-template-columns:1fr 1fr;gap:8px}#puestos.solos .pareja{grid-template-columns:1fr}#puestos p{margin:5px 0;text-align:center;font-size:15px;color:var(--suave)}
 .pareja button{display:grid;gap:4px;align-content:center;min-height:62px;padding:8px 12px;text-align:left;line-height:1.15}.pareja button:disabled{opacity:1;cursor:default}
 .pareja small{font-size:14px;font-weight:500;color:var(--suave)}.pareja b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pareja button:not([class]) b,.pareja [class=""] b{font-weight:500;color:var(--suave)}
 .pareja .mio{background:var(--azul);color:#fff}.pareja .mio small{color:#fff}.pareja .lleno{box-shadow:inset 0 0 0 2px var(--tinta)}
 .dato{display:grid;gap:6px;margin:0 0 14px;font-weight:600}.junto{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#o-codigo{text-transform:uppercase}
 #o-aviso{margin:0 0 14px;color:#8f2a0c;line-height:1.4}#o-salir{width:100%}#no-online a{color:var(--azul);font-weight:600}
-#medias{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;margin:0 0 16px;padding:12px 12px 12px 16px;border-radius:10px;background:var(--tinta);color:#fff}
-#medias b,#medias span{grid-column:1}#medias span{font-size:15px;line-height:1.3}#medias button{grid-area:1/2/3/3;background:var(--bola);box-shadow:none}
 .texto{margin:0 0 14px;line-height:1.4}
 #rival{margin:0 0 14px;padding:14px 16px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea)}
 #rival h2{font-size:27px;margin:2px 0 6px}#rival p{margin:0;line-height:1.4}#rival i{display:inline-block;width:15px;height:15px;margin-right:7px;border-radius:4px;vertical-align:-2px;box-shadow:inset 0 0 0 1px #0003}
@@ -64,7 +67,7 @@ h1{margin:0 0 clamp(10px,1.8vh,18px);font-size:clamp(40px,6vh,56px);letter-spaci
 #cuadro div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;padding:6px 0;border-top:1.5px solid var(--linea)}
 #cuadro div>:first-child{text-align:right}#cuadro .gana{font-weight:600}#cuadro .pierde{color:var(--suave);text-decoration:line-through;text-decoration-thickness:1px}
 #cuadro .mio{background:#fff}
-.lista-op{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lista-op label:last-child:nth-child(odd){grid-column:1/-1}#ejercicio-como{margin:10px 0 0}
+.lista-op{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}#ejercicio-como{margin:10px 0 0}
 .lista-op label{position:relative;display:grid;gap:2px;padding:11px 14px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea);cursor:pointer;line-height:1.35}
 .lista-op input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
 .lista-op b{font-weight:600;font-size:17px}.lista-op span{display:none}.lista-op small{font-size:14px;font-weight:600}.lista-op small:empty{display:none}
@@ -86,19 +89,22 @@ input[type=text]{width:100%;height:46px;padding:0 12px;border:0;border-radius:8p
 fieldset{border:0;padding:0;margin:0 0 clamp(12px,2vh,18px)}
 legend{padding:0;margin-bottom:6px;font-weight:600}
 .opciones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--linea)}
-.opciones.dos{grid-template-columns:1fr 1fr}
+.opciones.dos{grid-template-columns:1fr 1fr}.opciones.cuatro{grid-template-columns:repeat(4,1fr)}.opciones label:has(:disabled){cursor:default}.opciones label:has(:disabled:not(:checked)){color:var(--suave);opacity:.75}
 .opciones label{position:relative;display:grid;place-items:center;min-height:46px;padding:4px;text-align:center;line-height:1.15;border-radius:8px;cursor:pointer}
 .opciones input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
 .opciones label:has(:checked){background:var(--azul);color:#fff;font-weight:600}
 .opciones label:has(:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
-.grande{width:100%;min-height:54px;font-size:20px;margin:4px 0 clamp(14px,2.4vh,24px)}
+.grande{width:100%;min-height:56px;font-size:20px;margin:0 0 clamp(18px,2.6vh,24px)}#contenido>#jugar{position:sticky;bottom:-12px;z-index:2;box-shadow:0 0 0 12px var(--cal),0 24px 0 12px var(--cal)}#contenido>#jugar~*{position:relative;z-index:3}#contenido>#jugar:disabled{opacity:1;background:#ead9bd;color:var(--suave)}#gente .opciones:not(.dos){grid-template-columns:auto auto auto}
 #error{color:#8f2a0c;margin:0 0 16px}
-#menu dl{grid-template-columns:auto minmax(0,1fr)}[data-hoja=partido] #menu dl,[data-hoja=online] #menu dl{display:grid!important}
-dl{grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0;font-size:15px;line-height:1.35}
-dt{display:flex;gap:4px;align-items:start}
+#editor.va,#controles.va{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:0 28px}
+#controles{gap:26px 28px!important}#controles h3{margin:0 0 10px;font-size:18px}#controles p{margin:0 0 8px;font-size:15px;line-height:1.4}#controles dl+p{margin-top:12px}
+#controles table{border-collapse:collapse;width:100%;font-size:15px}#controles th,#controles td{padding:5px 8px 5px 0;text-align:left;font-weight:500}#controles thead th{font-weight:600}#controles kbd{display:inline-block;margin-right:4px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;margin:0;font-size:15px;line-height:1.35}
+dt{display:flex;gap:4px;align-items:start;font-weight:600}
 dd{margin:0;padding-top:2px}
 kbd{font:600 13px/1 Barlow,sans-serif;min-width:25px;padding:6px 6px;text-align:center;background:#fff;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--linea),0 2px 0 var(--linea)}
 
+#ajustes-menu{margin-top:12px;padding-top:24px;border-top:2px solid var(--linea)}#ajustes-menu button{min-height:52px;font-size:17px}
 .ajustes{display:flex;flex-wrap:wrap;gap:8px}
 .ajustes button{flex:1 1 auto;min-height:44px;padding:0 12px;font-size:15px;font-weight:500}
 #pausa,#final{left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100vw - 32px));padding:28px;border-radius:14px}
@@ -140,7 +146,7 @@ h2{margin:0;font-size:40px}
 .energia.media i{background:#f09a1c}.energia.baja i{background:#d6492a}
 #botonera{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;gap:8px}
 #amplia,#amplia-ayuda{display:none;position:fixed;z-index:2;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));background:var(--cal);box-shadow:0 3px 14px #0e2a4633}[data-estado=menu] #amplia,[data-estado=menu] #amplia-ayuda{display:block}
-#amplia{min-height:44px;padding:0 14px;font-size:15px}#amplia-ayuda{margin:52px 0 0;padding:12px 14px;width:min(300px,calc(100vw - 28px));border-radius:9px;font-size:15px;line-height:1.35}
+#amplia{min-height:44px;padding:0 14px;font-size:15px}#amplia-ayuda{margin:52px 0 0;padding:12px 14px;width:min(300px,calc(100vw - 28px));border-radius:9px;font-size:15px;line-height:1.35}@media(min-width:761px){#amplia-ayuda{width:min(300px,calc(36vw - 28px))}} /* siempre en lo que deja libre el menú */
 #botonera button{min-height:44px;padding:0 14px;font-size:15px;background:var(--cal);box-shadow:0 3px 14px #0e2a4633}
 #aviso{position:fixed;left:50%;top:21%;transform:translate(-50%,-8px);display:grid;justify-items:center;width:max-content;max-width:calc(100vw - 32px);padding:12px 26px 14px;text-align:center;background:var(--tinta);color:#fff;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
 #aviso.ver{opacity:1;transform:translate(-50%,0)}
@@ -183,14 +189,16 @@ h2{margin:0;font-size:40px}
 .contra .indica{left:25%;top:max(86px,13vh)}.contra .indica[data-de="1"]{left:75%}.contra .energia[data-de="1"]{left:calc(50% + 14px);top:max(14px,env(safe-area-inset-top));margin:0}
 .contra #marcador:has(#extra:not(:empty))~.indica{margin:0}.contra #aviso{top:34%}
 @media(max-width:1100px){.dos .indica{top:calc(max(14px,env(safe-area-inset-top)) + 150px)}}
-/* En pantallas estrechas la barra va bajo el botón de pausa, a la derecha del marcador; el sonido se cambia en la pausa. */
-@media(max-width:760px) and (min-height:481px){.energia,#marcador:has(#extra:not(:empty))+.energia{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin:0;width:116px;gap:3px 4px;padding:5px 8px 6px;font-size:12px;white-space:nowrap}.energia u{height:6px}#hud #botonera [data-ajuste]{display:none}.fila span:nth-child(2){max-width:calc(100vw - 246px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.con-sets .fila span:nth-child(2){max-width:calc(100vw - 276px)}.contra .energia[data-de="1"]{left:auto;top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin-top:62px}#marcador:has(#extra:not(:empty))~.indica{margin-top:31px}}
-@media(max-height:480px){#amplia-ayuda{width:min(300px,calc(40vw - 28px))}.indica{width:min(340px,calc(100vw - 440px))}#aviso{top:30%}.pista{font-size:14px;line-height:1.25;padding:6px 12px}[data-estado=menu] #menu{width:min(440px,60vw)}#menu>#jugar{position:sticky;bottom:0;z-index:2;box-shadow:0 10px 0 10px var(--cal)}#practica{padding:6px 12px 8px}}
-.tactil #menu dl,.tactil .dedos-no{display:none!important}
-#menu #toque{display:none}.tactil[data-hoja=partido] #menu #toque,.tactil[data-hoja=online] #menu #toque{display:block;margin:14px 0 0;color:var(--suave)}
+/* En pantallas estrechas la barra va bajo el botón de pausa, a la derecha del marcador. */
+@media(max-width:760px) and (min-height:481px){.energia,#marcador:has(#extra:not(:empty))+.energia{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin:0;width:116px;gap:3px 4px;padding:5px 8px 6px;font-size:12px;white-space:nowrap}.energia u{height:6px}.fila span:nth-child(2){max-width:calc(100vw - 246px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.con-sets .fila span:nth-child(2){max-width:calc(100vw - 276px)}.contra .energia[data-de="1"]{left:auto;top:calc(max(14px,env(safe-area-inset-top)) + 50px);margin-top:62px}#marcador:has(#extra:not(:empty))~.indica{margin-top:31px}}
+@media(max-height:480px){#amplia-ayuda{width:min(300px,calc(26vw - 28px));font-size:14px}.indica{width:min(340px,calc(100vw - 440px))}#aviso{top:30%}.pista{font-size:14px;line-height:1.25;padding:6px 12px}[data-estado=menu] #menu{grid-template-columns:auto minmax(0,1fr);width:min(700px,74vw)}h1{font-size:32px;margin-bottom:6px}#hojas button{font-size:21px;min-height:42px}#titulo{font-size:26px}.opcion{min-height:70px;padding:10px 16px}#cabeza{margin-bottom:8px}#practica{padding:6px 12px 8px}}
+.con-dedos{display:none}.tactil .con-dedos{display:block}.tactil .dedos-no{display:none!important}
 @media(max-width:760px){
-  [data-estado=menu] #menu{inset:auto 0 0 0;width:auto;padding:18px max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-bottom));max-height:74%}
-  h1{font-size:36px;margin-bottom:8px}
+  /* En vertical no caben las dos cosas a la vez: primero los seis botones y, al pulsar uno, lo suyo. */
+  [data-estado=menu] #menu{display:flex;flex-direction:column;inset:auto 0 0 0;width:auto;max-height:76%}
+  #hojas,#contenido{padding:16px max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-bottom))}#hojas{background:none}#hojas button{background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea);min-height:50px;font-size:25px}#hojas [aria-current]{background:#fff;color:inherit}
+  [data-abierto=no] #contenido,[data-abierto=si] #hojas{display:none}#atras.raiz{display:block}
+  h1{font-size:36px;margin-bottom:8px;padding:0}.opciones.cuatro{grid-template-columns:1fr 1fr}
   #practica{top:calc(max(14px,env(safe-area-inset-top)) + 50px)}
   #botonera button{padding:0 11px}
   .fila{grid-template-columns:14px minmax(68px,1fr) 0 26px 40px}.con-sets .fila{grid-template-columns:14px minmax(68px,1fr) 22px 26px 40px}
@@ -199,98 +207,168 @@ h2{margin:0;font-size:40px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body data-estado="menu" data-hoja="partido">
+<body data-estado="menu" data-abierto="no">
 <canvas id="lienzo" tabindex="-1" aria-label="Pista de pádel en 3D"></canvas>
 
 <section id="menu" class="panel">
-  <h1>Pádel</h1>
-  <div id="medias" hidden><b></b><span></span><button id="continuar">Seguir</button></div>
-  <div id="hojas" role="tablist" aria-label="Qué quieres hacer"><button role="tab" data-hoja="partido" aria-selected="true">Partido</button><button role="tab" data-hoja="torneo">Torneo</button><button role="tab" data-hoja="entreno">Entrenar</button><button role="tab" data-hoja="online">Online</button><button role="tab" data-hoja="jugador">Jugador</button></div>
+  <nav id="hojas" aria-label="Menú principal">
+    <h1>Pádel</h1>
+    <button data-hoja="partido">Partido</button><button data-hoja="torneo">Torneo</button><button data-hoja="entreno">Entrenar</button><button data-hoja="online">Online</button><button data-hoja="jugador">Jugador</button><button data-hoja="opciones">Opciones</button>
+  </nav>
+  <!-- data-en: en qué vistas sale cada cosa. Las de una sola palabra son los seis botones; las demás se abren desde ellas. -->
+  <div id="contenido">
+    <div id="cabeza"><button id="atras">Volver</button><h2 id="titulo" tabindex="-1"></h2></div>
 
-  <p class="texto" data-en="torneo" id="torneo-intro">Ocho parejas, tres rondas y cada rival con su manera de jugar. Si perdéis, estáis fuera. Se guarda solo y sigues cuando quieras.</p>
-  <div data-en="torneo"><div id="rival" hidden></div></div>
-  <div data-en="partido torneo" class="dedos-no" id="gente"><fieldset><legend>Quién juega</legend><div class="opciones">
-    <label><input type="radio" id="modo-una" name="modo" value="una" checked>Una persona</label>
-    <label><input type="radio" id="modo-juntos" name="modo" value="juntos">Dos, juntos</label>
-    <label><input type="radio" id="modo-contra" name="modo" value="contra">Dos, en contra</label>
-  </div></fieldset><p class="texto" id="segundo" hidden></p></div>
-  <div data-en="entreno"><fieldset><legend>Qué practicas</legend><div class="lista-op">
-    <label><input type="radio" id="entreno-remate" name="ejercicio" value="remate" checked><b>Remates</b><span>Te tiran globos cerca de la red. Sácala por 3, por 4 o tráetela.</span><small></small></label>
-    <label><input type="radio" id="entreno-bandeja" name="ejercicio" value="bandeja"><b>Bandejas</b><span>Un globo y un toque corto. Mándala al fondo y quédate en la red.</span><small></small></label>
-    <label><input type="radio" id="entreno-vibora" name="ejercicio" value="vibora"><b>Víboras</b><span>Un globo y el golpe mantenido, sin apuntar. Rápida, con efecto y difícil de levantar.</span><small></small></label>
-    <label><input type="radio" id="entreno-globo" name="ejercicio" value="globo"><b>Globos</b><span>Dos rivales en la red. Pásalos por alto y que bote al fondo, sin pasarte de fuerza.</span><small></small></label>
-    <label><input type="radio" id="entreno-dejada" name="ejercicio" value="dejada"><b>Dejadas</b><span>Los dos rivales están atrás. Déjala muerta junto a la red.</span><small></small></label>
-    <label><input type="radio" id="entreno-cristal" name="ejercicio" value="cristal"><b>Salida de cristal</b><span>Te la tiran al fondo. Déjala dar en el cristal y devuélvela honda.</span><small></small></label>
-    <label><input type="radio" id="entreno-contrapared" name="ejercicio" value="contrapared"><b>Contrapared</b><span>El globo te supera. Corre hacia atrás y pégale contra tu cristal para que vuelva.</span><small></small></label>
-    <label><input type="radio" id="entreno-puerta" name="ejercicio" value="puerta"><b>Salir por la puerta</b><span>La bola se va por el lateral. Sal a buscarla y devuélvela.</span><small></small></label>
-  </div><p class="texto" id="ejercicio-como"></p></fieldset></div>
-  <div data-en="partido torneo" class="previo"><fieldset><legend id="lado-leyenda">Tu lado</legend><div class="opciones dos">
-    <label><input type="radio" id="puesto-drive" name="puesto" value="drive" checked>Drive (derecha)</label>
-    <label><input type="radio" id="puesto-reves" name="puesto" value="reves">Revés (izquierda)</label>
-  </div></fieldset></div>
-  <div data-en="online">
-    <div id="no-online" hidden><p class="texto">Para jugar con amigos hay que abrir el juego en su página pública, porque aquí dentro no se puede conectar con otros ordenadores.</p><p class="texto"><a target="_blank" rel="noopener" href="#">Abrir la página del juego</a></p></div>
-    <p id="o-aviso" role="alert" hidden></p>
-    <div id="sala" hidden>
-      <div class="codigo"><span>Código de la sala</span><b id="sala-codigo"></b><button id="copiar">Copiar enlace</button><input type="text" id="o-enlace" readonly aria-label="Enlace de la sala" hidden></div>
-      <p class="texto" id="sala-nota" role="status"></p>
-      <fieldset><legend>Puestos</legend><div id="puestos"><div class="pareja"><button id="puesto-0"><small></small><b></b></button><button id="puesto-1"><small></small><b></b></button></div><p>contra</p><div class="pareja"><button id="puesto-2"><small></small><b></b></button><button id="puesto-3"><small></small><b></b></button></div></div></fieldset>
+    <div class="lista-menu" data-en="partido">
+      <button class="opcion" id="continuar"><b>Seguir el partido</b><small></small></button>
+      <button class="opcion" id="nuevo-partido" data-ir="partido-nuevo"><b>Nuevo partido</b><small>1 contra 1 o 2 contra 2, con el nivel y la duración que elijas</small></button>
     </div>
-    <p class="texto" id="online-intro">Juega con tus amigos, cada uno en su ordenador o su móvil. Crea una sala y pásales el enlace: entran sin cuenta. Podéis ser de dos a cuatro, y los puestos libres los juega el ordenador.</p>
-    <label class="dato" id="mi-nombre">Tu nombre<input type="text" id="o-nombre" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Cómo te llamas"></label>
+    <div class="lista-menu" data-en="torneo">
+      <button class="opcion" id="seguir-torneo" data-ir="torneo-curso"><b>Seguir el torneo</b><small></small></button>
+      <button class="opcion" id="nuevo-torneo" data-ir="torneo-nuevo"><b>Nuevo torneo</b><small>Ocho parejas, tres rondas y cada rival con su manera de jugar. Si perdéis, estáis fuera</small></button>
+    </div>
+    <div class="lista-menu" data-en="opciones">
+      <button class="opcion" id="ver-controles" data-ir="controles"><b>Controles</b><small>Qué hace cada tecla, el mando y la pantalla táctil</small></button>
+      <button class="opcion" id="ver-graficos" data-ir="graficos"><b>Gráficos</b><small>La calidad de la imagen</small></button>
+      <div class="ajustes" id="ajustes-menu"></div>
+    </div>
+
+    <p class="texto" data-en="torneo torneo-curso" id="torneo-fin"></p>
+    <div data-en="torneo-curso"><div id="rival" hidden></div></div>
+    <div data-en="online">
+      <div id="no-online" hidden><p class="texto">Para jugar con amigos hay que abrir el juego en su página pública, porque aquí dentro no se puede conectar con otros ordenadores.</p><p class="texto"><a target="_blank" rel="noopener" href="#">Abrir la página del juego</a></p></div>
+      <p id="o-aviso" role="alert" hidden></p>
+      <div id="sala" hidden>
+        <div class="codigo"><span>Código de la sala</span><b id="sala-codigo"></b><button id="copiar">Copiar enlace</button><input type="text" id="o-enlace" readonly aria-label="Enlace de la sala" hidden></div>
+        <p class="texto" id="sala-nota" role="status"></p>
+        <fieldset><legend>Puestos</legend><div id="puestos"><div class="pareja"><button id="puesto-0"><small></small><b></b></button><button id="puesto-1"><small></small><b></b></button></div><p>contra</p><div class="pareja"><button id="puesto-2"><small></small><b></b></button><button id="puesto-3"><small></small><b></b></button></div></div></fieldset>
+      </div>
+      <p class="texto" id="online-intro">Juega con tus amigos, cada uno en su ordenador o su móvil. Crea una sala y pásales el enlace: entran sin cuenta. Podéis ser de dos a cuatro, y los puestos libres los juega el ordenador.</p>
+    </div>
+
+    <div class="campos" data-en="partido-nuevo torneo-nuevo entreno online">
+      <label class="dato" id="mi-nombre" data-en="online">Tu nombre<input type="text" id="o-nombre" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Cómo te llamas"></label>
+      <fieldset data-en="partido-nuevo online" class="previo"><legend>Modalidad</legend><div class="opciones dos">
+        <label><input type="radio" id="equipos-dobles" name="equipos" value="dobles" checked>2 contra 2</label>
+        <label><input type="radio" id="equipos-solos" name="equipos" value="solos">1 contra 1</label>
+      </div></fieldset>
+      <fieldset data-en="partido-nuevo torneo-nuevo" class="dedos-no" id="gente"><legend>Quién juega</legend><div class="opciones">
+        <label><input type="radio" id="modo-una" name="modo" value="una" checked>Una persona</label>
+        <label><input type="radio" id="modo-juntos" name="modo" value="juntos">Dos, juntos</label>
+        <label><input type="radio" id="modo-contra" name="modo" value="contra">Dos, en contra</label>
+      </div></fieldset>
+      <fieldset data-en="entreno" class="ancho"><legend>Qué practicas</legend><div class="lista-op">
+        <label><input type="radio" id="entreno-remate" name="ejercicio" value="remate" checked><b>Remates</b><span>Te tiran globos cerca de la red. Sácala por 3, por 4 o tráetela.</span><small></small></label>
+        <label><input type="radio" id="entreno-bandeja" name="ejercicio" value="bandeja"><b>Bandejas</b><span>Un globo y un toque corto. Mándala al fondo y quédate en la red.</span><small></small></label>
+        <label><input type="radio" id="entreno-vibora" name="ejercicio" value="vibora"><b>Víboras</b><span>Un globo y el golpe mantenido, sin apuntar. Rápida, con efecto y difícil de levantar.</span><small></small></label>
+        <label><input type="radio" id="entreno-globo" name="ejercicio" value="globo"><b>Globos</b><span>Dos rivales en la red. Pásalos por alto y que bote al fondo, sin pasarte de fuerza.</span><small></small></label>
+        <label><input type="radio" id="entreno-dejada" name="ejercicio" value="dejada"><b>Dejadas</b><span>Los dos rivales están atrás. Déjala muerta junto a la red.</span><small></small></label>
+        <label><input type="radio" id="entreno-cristal" name="ejercicio" value="cristal"><b>Salida de cristal</b><span>Te la tiran al fondo. Déjala dar en el cristal y devuélvela honda.</span><small></small></label>
+        <label><input type="radio" id="entreno-contrapared" name="ejercicio" value="contrapared"><b>Contrapared</b><span>El globo te supera. Corre hacia atrás y pégale contra tu cristal para que vuelva.</span><small></small></label>
+        <label><input type="radio" id="entreno-puerta" name="ejercicio" value="puerta"><b>Salir por la puerta</b><span>La bola se va por el lateral. Sal a buscarla y devuélvela.</span><small></small></label>
+      </div><p class="texto" id="ejercicio-como"></p></fieldset>
+      <fieldset data-en="partido-nuevo torneo-nuevo" id="lado"><legend id="lado-leyenda">Tu lado</legend><div class="opciones dos">
+        <label><input type="radio" id="puesto-drive" name="puesto" value="drive" checked>Drive (derecha)</label>
+        <label><input type="radio" id="puesto-reves" name="puesto" value="reves">Revés (izquierda)</label>
+      </div></fieldset>
+      <fieldset data-en="partido-nuevo torneo-nuevo online" class="previo"><legend>Nivel</legend><div class="opciones">
+        <label><input type="radio" id="nivel-facil" name="nivel" value="facil">Fácil</label>
+        <label><input type="radio" id="nivel-normal" name="nivel" value="normal" checked>Normal</label>
+        <label><input type="radio" id="nivel-dificil" name="nivel" value="dificil">Difícil</label>
+      </div></fieldset>
+      <fieldset data-en="partido-nuevo torneo-nuevo online" class="previo"><legend>Duración</legend><div class="opciones">
+        <label><input type="radio" id="formato-rapido" name="formato" value="rapido" checked>A 3 juegos</label>
+        <label><input type="radio" id="formato-set" name="formato" value="set">1 set</label>
+        <label><input type="radio" id="formato-partido" name="formato" value="partido">Mejor de 3</label>
+      </div></fieldset>
+      <fieldset data-en="partido-nuevo torneo-nuevo entreno online"><legend>Hora</legend><div class="opciones dos">
+        <label><input type="radio" id="hora-tarde" name="hora" value="tarde" checked>Tarde</label>
+        <label><input type="radio" id="hora-noche" name="hora" value="noche">Noche</label>
+      </div></fieldset>
+      <fieldset data-en="online" class="ancho"><legend>Cámara</legend><div class="opciones cuatro">
+        <label><input type="radio" id="camara-normal" name="camara" value="normal" checked>Normal</label>
+        <label><input type="radio" id="camara-cerca" name="camara" value="cerca">Cerca</label>
+        <label><input type="radio" id="camara-alta" name="camara" value="alta">Alta</label>
+        <label><input type="radio" id="camara-tele" name="camara" value="tele">Televisión</label>
+      </div></fieldset>
+    </div>
+    <p class="texto" id="pierde" data-en="partido-nuevo torneo-nuevo" hidden></p>
+    <button id="jugar" class="fuerte grande" data-en="partido-nuevo torneo-nuevo torneo-curso entreno online" disabled>Preparando la pista…</button>
+    <div data-en="online"><div id="sin-sala"><label class="dato" for="o-codigo">¿Te han pasado un código?</label><div class="junto"><input type="text" id="o-codigo" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cinco letras"><button id="o-entrar">Entrar</button></div></div><button id="o-salir" hidden>Salir de la sala</button></div>
+    <p id="error" role="alert" hidden></p>
+    <div data-en="torneo-curso"><div id="cuadro"></div></div>
+
+    <div data-en="jugador" id="editor">
+      <div>
+        <div class="par"><label>Nombre<input type="text" id="j-nombre" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Cómo te llamas"></label><label>Dorsal<input type="text" id="j-dorsal" maxlength="2" inputmode="numeric" autocomplete="off"></label></div>
+        <fieldset><legend>Mano de la pala</legend><div class="opciones dos"><label><input type="radio" id="mano-d" name="j-mano" value="1">Diestro</label><label><input type="radio" id="mano-z" name="j-mano" value="-1">Zurdo</label></div></fieldset>
+        <fieldset><legend>Puntos fuertes</legend><div id="fuertes"></div><p id="sobran" role="status"></p></fieldset>
+      </div>
+      <div>
+        <fieldset><legend>Figura</legend><div class="opciones dos"><label><input type="radio" id="tipo-h" name="j-tipo" value="hombre">Hombre</label><label><input type="radio" id="tipo-m" name="j-tipo" value="mujer">Mujer</label></div></fieldset>
+        <fieldset><legend>En la cabeza</legend><div class="opciones"><label><input type="radio" id="gorra-n" name="j-gorra" value="">Nada</label><label><input type="radio" id="gorra-c" name="j-gorra" value="cinta">Cinta</label><label><input type="radio" id="gorra-g" name="j-gorra" value="gorra">Gorra</label></div></fieldset>
+        <div id="colores"></div>
+        <button id="de-serie">Volver al jugador de siempre</button>
+      </div>
+    </div>
+
+    <div data-en="controles" id="controles">
+      <section class="con-dedos ancho"><h3>En la pantalla</h3><dl>
+        <dt>Palanca</dt><dd>Un poco, andas y apuntas; hasta el borde, corres, pero te cansas mucho más</dd>
+        <dt>Plano</dt><dd>Un toque, suave; mantenido, fuerte. Con la bola alta: un toque, bandeja; mantenido, víbora</dd>
+        <dt>Remate</dt><dd>Con la bola alta: sin apuntar, te la traes a tu campo; a un lado, por 3; hacia arriba, por 4</dd>
+        <dt>Dejada</dt><dd>Corta, junto a la red. Hacia arriba, cortada al fondo</dd>
+        <dt>Globo</dt><dd>Cuanto más lo mantienes, más alto y más hondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
+        <dt>Saque</dt><dd>Mantén Plano y suelta en la zona verde, apuntando a un lado</dd>
+        <dt>Contrapared</dt><dd>Con la bola ya botada, hacia abajo y Plano: contra tu propio cristal</dd>
+        <dt>Por la puerta</dt><dd>Si la bola se sale por el lateral, mantén Plano y corres a buscarla. Desde fuera, hacia arriba va por encima de la pared y hacia abajo, por la puerta</dd>
+      </dl></section>
+      <section class="dedos-no ancho"><h3>Teclado</h3><dl>
+        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar y apuntar</dd>
+        <dt><kbd>Shift</kbd></dt><dd>Mantenida, corres: llegas antes, pero te cansas mucho más</dd>
+        <dt><kbd>Espacio</kbd></dt><dd>Plano: un toque, suave; mantenida, fuerte. Si viene alta: un toque, bandeja; mantenida, víbora</dd>
+        <dt><kbd>B</kbd></dt><dd>Remate, si viene alta: solo, te la traes; con A o D, por 3; con W, por 4. El por 3 sale también desde lejos y, cuanto más mantienes, más efecto pilla en la pared</dd>
+        <dt><kbd>N</kbd></dt><dd>Dejada, corta junto a la red. Con W, cortado al fondo</dd>
+        <dt><kbd>M</kbd></dt><dd>Globo: un toque, corto y bajo; mantenida, alto y al fondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
+        <dt>Saque</dt><dd>Mantén Espacio y suelta en la zona verde, apuntando a un lado</dd>
+        <dt><kbd>S</kbd><kbd>Espacio</kbd></dt><dd>Con la bola ya botada y yendo hacia atrás: contrapared, contra tu propio cristal</dd>
+        <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Al devolverla desde fuera: por encima de la pared o por la puerta</dd>
+        <dt><kbd>C</kbd></dt><dd>Cambiar de cámara: normal, cerca, alta o televisión</dd>
+        <dt><kbd>F</kbd></dt><dd>Pantalla completa</dd>
+        <dt><kbd>P</kbd></dt><dd>Pausa</dd>
+      </dl></section>
+      <section class="dedos-no"><h3>Dos en el mismo teclado</h3><table>
+        <thead><tr><td></td><th scope="col">Jugador 1</th><th scope="col">Jugador 2</th></tr></thead><tbody>
+        <tr><th scope="row">Moverse</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Flechas</td></tr>
+        <tr><th scope="row">Correr</th><td><kbd>Shift</kbd> izquierdo</td><td><kbd>Shift</kbd> derecho</td></tr>
+        <tr><th scope="row">Plano</th><td><kbd>Espacio</kbd></td><td><kbd>Enter</kbd></td></tr>
+        <tr><th scope="row">Remate</th><td><kbd>B</kbd></td><td><kbd>Ç</kbd></td></tr>
+        <tr><th scope="row">Dejada</th><td><kbd>N</kbd></td><td><kbd>Ñ</kbd></td></tr>
+        <tr><th scope="row">Globo</th><td><kbd>M</kbd></td><td><kbd>´</kbd></td></tr>
+      </tbody></table></section>
+      <section><h3>Mando</h3><dl>
+        <dt>Palanca</dt><dd>Moverte y apuntar</dd>
+        <dt>Gatillo</dt><dd>Correr</dd>
+        <dt><kbd>A</kbd></dt><dd>Plano</dd>
+        <dt><kbd>Y</kbd></dt><dd>Remate</dd>
+        <dt><kbd>X</kbd></dt><dd>Dejada</dd>
+        <dt><kbd>B</kbd></dt><dd>Globo</dd>
+      </dl><p>Si jugáis dos con un solo mando, es del jugador 2. Con dos mandos, uno para cada uno.</p></section>
+      <section><h3>En la pista</h3>
+        <p>Aro blanco: bola tuya. Aro azul oscuro: va tu compañero, salvo que prepares tú el golpe.</p>
+        <p>Si la bola os da en el cuerpo, perdéis el punto. En el cristal sale limpia; en la malla se queda corta y se tuerce.</p>
+        <p>Todos empiezan al 100 % de energía y no se recupera: cansado se corre menos, se pega más flojo y se falla más.</p></section>
+    </div>
+    <div data-en="graficos">
+      <fieldset disabled><legend>Calidad</legend><div class="opciones cuatro">
+        <label><input type="radio" name="calidad" value="auto" checked>Automática</label>
+        <label><input type="radio" name="calidad" value="alta">Alta</label>
+        <label><input type="radio" name="calidad" value="media">Media</label>
+        <label><input type="radio" name="calidad" value="baja">Baja</label>
+      </div></fieldset>
+      <p class="texto">Todavía no se puede cambiar. De momento, el juego ajusta la calidad solo, según lo que aguante tu equipo.</p>
+    </div>
   </div>
-  <div data-en="partido torneo online" class="previo"><fieldset><legend>Nivel</legend><div class="opciones">
-    <label><input type="radio" id="nivel-facil" name="nivel" value="facil">Fácil</label>
-    <label><input type="radio" id="nivel-normal" name="nivel" value="normal" checked>Normal</label>
-    <label><input type="radio" id="nivel-dificil" name="nivel" value="dificil">Difícil</label>
-  </div></fieldset>
-  <fieldset><legend>Duración</legend><div class="opciones">
-    <label><input type="radio" id="formato-rapido" name="formato" value="rapido" checked>A 3 juegos</label>
-    <label><input type="radio" id="formato-set" name="formato" value="set">1 set</label>
-    <label><input type="radio" id="formato-partido" name="formato" value="partido">Mejor de 3</label>
-  </div></fieldset>
-</div>
-  <div data-en="jugador" id="editor">
-    <div class="par"><label>Nombre<input type="text" id="j-nombre" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Cómo te llamas"></label><label>Dorsal<input type="text" id="j-dorsal" maxlength="2" inputmode="numeric" autocomplete="off"></label></div>
-    <fieldset><legend>Mano de la pala</legend><div class="opciones dos"><label><input type="radio" id="mano-d" name="j-mano" value="1">Diestro</label><label><input type="radio" id="mano-z" name="j-mano" value="-1">Zurdo</label></div></fieldset>
-    <fieldset><legend>Puntos fuertes</legend><div id="fuertes"></div><p id="sobran" role="status"></p></fieldset>
-    <fieldset><legend>Figura</legend><div class="opciones dos"><label><input type="radio" id="tipo-h" name="j-tipo" value="hombre">Hombre</label><label><input type="radio" id="tipo-m" name="j-tipo" value="mujer">Mujer</label></div></fieldset>
-    <fieldset><legend>En la cabeza</legend><div class="opciones"><label><input type="radio" id="gorra-n" name="j-gorra" value="">Nada</label><label><input type="radio" id="gorra-c" name="j-gorra" value="cinta">Cinta</label><label><input type="radio" id="gorra-g" name="j-gorra" value="gorra">Gorra</label></div></fieldset>
-    <div id="colores"></div>
-    <button id="de-serie">Volver al jugador de siempre</button>
-  </div>
-  <div data-en="partido torneo entreno online"><fieldset><legend>Hora</legend><div class="opciones dos">
-    <label><input type="radio" id="hora-tarde" name="hora" value="tarde" checked>Tarde</label>
-    <label><input type="radio" id="hora-noche" name="hora" value="noche">Noche</label>
-  </div></fieldset></div>
-  <button id="jugar" class="fuerte grande" data-en="partido torneo entreno online" disabled>Preparando la pista…</button>
-  <div data-en="online"><div id="sin-sala"><label class="dato" for="o-codigo">¿Te han pasado un código?</label><div class="junto"><input type="text" id="o-codigo" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cinco letras"><button id="o-entrar">Entrar</button></div></div><button id="o-salir" hidden>Salir de la sala</button></div>
-  <p id="error" role="alert" hidden></p>
-  <div data-en="torneo"><button id="otro-torneo" hidden>Dejarlo y empezar otro torneo</button><div id="cuadro"></div></div>
-  <div data-en="partido torneo entreno online"><fieldset><legend>Cámara</legend><div class="opciones dos">
-    <label><input type="radio" id="camara-normal" name="camara" value="normal" checked>Normal</label>
-    <label><input type="radio" id="camara-cerca" name="camara" value="cerca">Cerca</label>
-    <label><input type="radio" id="camara-alta" name="camara" value="alta">Alta</label>
-    <label><input type="radio" id="camara-tele" name="camara" value="tele">Televisión</label>
-  </div></fieldset></div>
-  <dl data-en="partido online">
-    <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar y apuntar</dd>
-    <dt><kbd>Shift</kbd></dt><dd>Mantenida, corres: llegas antes, pero te cansas mucho más</dd>
-    <dt><kbd>Espacio</kbd></dt><dd>Plano: un toque, suave; mantenida, fuerte. Si viene alta: un toque, bandeja; mantenida, víbora</dd>
-    <dt><kbd>B</kbd></dt><dd>Remate, si viene alta: solo, te la traes; con A o D, por 3; con W, por 4. El por 3 sale también desde lejos y, cuanto más mantienes, más efecto pilla en la pared</dd>
-    <dt><kbd>S</kbd><kbd>Espacio</kbd></dt><dd>Con la bola ya botada y yendo hacia atrás: contrapared, contra tu propio cristal</dd>
-    <dt>Saque</dt><dd>Mantén Espacio y suelta en la zona verde, apuntando a un lado</dd>
-    <dt><kbd>N</kbd></dt><dd>Dejada, corta junto a la red. Con W, cortado al fondo</dd>
-    <dt><kbd>M</kbd></dt><dd>Globo: un toque, corto y bajo; mantenida, alto y al fondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
-    <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Al devolverla desde fuera: por encima de la pared o por la puerta</dd>
-    <dt><kbd>C</kbd></dt><dd>Cambiar de cámara: normal, cerca, alta o televisión</dd>
-    <dt><kbd>F</kbd></dt><dd>Pantalla completa</dd>
-    <dt><kbd>P</kbd></dt><dd>Pausa</dd>
-  </dl>
-  <p class="nota" data-en="partido online">Con mando: palanca para moverte, A plano, Y remate, X dejada, B globo y gatillo para correr.</p>
-  <p class="nota" data-en="partido online">Aro blanco: bola tuya. Aro azul oscuro: va tu compañero, salvo que prepares tú el golpe. Si la bola os da en el cuerpo, perdéis el punto. En el cristal la bola sale limpia; en la malla se queda corta y se tuerce. Los cuatro empezáis al 100 % de energía y no se recupera: cansado se corre menos, se pega más flojo y se falla más.</p>
-  <p id="toque">Muévete con la palanca: un poco, andas; hasta el borde, corres, pero te cansas mucho más. La energía empieza al 100 % y no se recupera: cansado se corre menos, se pega más flojo y se falla más. Un toque corto prepara un golpe suave; mantenlo pulsado para pegar fuerte, y apunta con la palanca. Al sacar, mantén Plano y suelta en la zona verde. La dejada cae junto a la red; hacia arriba, va cortada al fondo. Con la bola alta, un toque de Plano es bandeja y mantenido, víbora. Para rematar está Remate: sin apuntar, te la traes a tu campo; a un lado, por 3, y hacia arriba, por 4. Con la bola ya botada, hacia abajo y Plano es una contrapared, contra tu propio cristal. El globo, cuanto más lo mantienes, más alto y más hondo; con mucha fuerza y cerca de la red se te va, y la marca se pone roja. Si la bola se sale por el lateral, mantén Plano y corres por la puerta a buscarla. Desde fuera, hacia arriba la echas por encima de la pared y hacia abajo la metes por la puerta.</p>
-  <div class="ajustes" id="ajustes-menu" style="margin-top:18px"></div>
 </section>
 
 <button id="amplia" data-pantalla hidden>Pantalla completa</button>
@@ -304,7 +382,7 @@ h2{margin:0;font-size:40px}
   </div>
   <div class="energia" data-de="0"><span>Tu energía</span><b>100 %</b><u><i></i></u></div>
   <div id="practica" hidden><b></b><span></span></div>
-  <div id="botonera"><button data-ajuste="sonido">Sonido: sí</button><button id="pausar">Pausa</button></div>
+  <div id="botonera"><button id="pausar">Pausa</button></div>
   <div id="aviso" role="status"><strong></strong><span></span></div>
   <div class="indica" data-de="0"><div class="pista" hidden></div>
     <div class="alta elige" hidden><u class="con"></u><span data-alta="bandeja">Toque: bandeja</span><span data-alta="vibora">Mantén: víbora</span></div>

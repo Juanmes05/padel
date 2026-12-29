@@ -7,14 +7,14 @@
     dormida: 'La sala existe, pero quien la creó no contesta. Que tenga el juego abierto y en pantalla, recargad los dos la página y probad otra vez.',
     codigo: 'No hay ninguna sala abierta con ese código. Pide a quien la creó que mire si la tiene abierta.',
     navegador: 'Este navegador no puede conectarse con otros ordenadores. Prueba con Chrome, Edge, Firefox o Safari.',
-    llena: 'La sala está llena: ya sois cuatro.', version: 'Uno de los dos tiene abierta una versión antigua del juego. Recargad la página los dos y probad otra vez.',
+    llena: 'La sala está llena.', version: 'Uno de los dos tiene abierta una versión antigua del juego. Recargad la página los dos y probad otra vez.',
     cerrada: 'La sala se ha cerrado: quien la creó ha salido o se ha quedado sin conexión.',
   };
-  const DONDE = ['Drive', 'Revés', 'Drive', 'Revés'];
+  const DONDE = ['Drive', 'Revés', 'Drive', 'Revés'], LADO = ['Un lado', '', 'El otro lado', '']; // uno contra uno no hay drive ni revés
 
   // al: lo que hace el juego. { cambia(), empieza(partido), equipos(texto), pausa(quien), sigue(), repite(), vuelve(), fuera(), nombre(texto), invitado(codigo) }
   P.crearEnLinea = function ({ $, datos, al }) {
-    const { NIVEL, DURA } = P.TEXTOS, puede = P.puedeEnLinea(), { ajustes, yo } = datos;
+    const { NIVEL, DURA } = P.TEXTOS, puede = P.puedeEnLinea(), { ajustes, yo } = datos, elegido = () => ({ nivel: ajustes.nivel, formato: ajustes.formato, solos: ajustes.equipos === 'solos' });
     let red = null, sala = null, codigo = null, conectando = false, aviso = '', copiado = 0;
 
     const enlace = () => (location.protocol === 'https:' ? location.origin + location.pathname : WEB) + '#sala-' + codigo;
@@ -30,7 +30,7 @@
         entra: vale((id) => s.entra(id)), sale: vale((id) => s.sale(id)), mensaje: vale((id, m) => s.mensaje(id, m)), rapido: vale((id, d) => s.rapido(id, d)),
         fallo: vale((m) => { s.cerrada = true; acabar(FALLO[m]); }),
       } });
-      sala = s = new P.Sala({ canal: red, casa, perfil: yo, nivel: ajustes.nivel, formato: ajustes.formato, al: {
+      sala = s = new P.Sala({ canal: red, casa, perfil: yo, ...elegido(), al: {
         cambia: vale(() => { if (!casa) conectando = false; al.cambia(); }), empieza: vale(al.empieza), equipos: vale(al.equipos), pausa: vale(al.pausa), sigue: vale(al.sigue), repite: vale(al.repite), vuelve: vale(al.vuelve),
         fuera: vale((m) => acabar(FALLO[m])),
       } });
@@ -49,7 +49,7 @@
     // En el móvil se abre su menú de compartir; en el ordenador se copia. Si el navegador no deja, queda a la vista para copiarlo a mano.
     $('copiar').addEventListener('click', async () => {
       const url = enlace();
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'Pádel 2 contra 2', text: 'Vente a jugar al pádel:', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'Pádel', text: 'Vente a jugar al pádel:', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(url); copiado = performance.now(); pintar(); setTimeout(pintar, 2100); } catch { $('o-enlace').hidden = false; $('o-enlace').value = url; $('o-enlace').select(); }
     });
     addEventListener('hashchange', () => { const c = delEnlace(); if (c && !sala) al.invitado(c); });
@@ -64,13 +64,15 @@
       if (document.activeElement !== $('o-nombre')) $('o-nombre').value = yo.nombre;
       if (!dentro) { $('o-enlace').hidden = true; return; }
       $('sala-codigo').textContent = codigo; $('copiar').textContent = performance.now() - copiado < 2000 ? 'Enlace copiado' : 'Copiar enlace';
+      const { solos } = sala; $('puestos').classList.toggle('solos', solos);
       puestos.forEach((b, n) => {
-        const g = sala.en(n), mio = g?.id === sala.yo; b.querySelector('small').textContent = DONDE[n]; b.querySelector('b').textContent = g ? sala.nombre(n) + (mio ? ' (tú)' : '') : 'Ordenador';
+        b.hidden = !sala.sitios.includes(n);
+        const g = sala.en(n), mio = g?.id === sala.yo; b.querySelector('small').textContent = (solos ? LADO : DONDE)[n]; b.querySelector('b').textContent = g ? sala.nombre(n) + (mio ? ' (tú)' : '') : 'Ordenador';
         b.className = mio ? 'mio' : g ? 'lleno' : ''; b.setAttribute('aria-pressed', mio); b.disabled = sala.jugando || (!!g && !mio && !casa);
       });
-      const faltan = 4 - sala.gente.length;
-      $('sala-nota').textContent = casa ? (sala.gente.length < 2 ? 'Pasa el enlace a tus amigos y espera aquí. No cierres esta página: la sala se cierra con ella.' : `Toca un puesto para cambiarte. ${faltan ? 'Los libres los juega el ordenador.' : 'Estáis los cuatro.'}`)
-        : sala.jugando ? 'Están acabando un partido. Entras en el siguiente.' : `Toca un puesto libre para cambiarte. Nivel ${NIVEL[sala.nivel].toLowerCase()}, ${DURA[sala.formato]}.`;
+      const faltan = sala.sitios.length - sala.gente.length;
+      $('sala-nota').textContent = casa ? (sala.gente.length < 2 ? 'Pasa el enlace a tus amigos y espera aquí. No cierres esta página: la sala se cierra con ella.' : `Toca un puesto para cambiarte. ${faltan ? 'Los libres los juega el ordenador.' : solos ? 'Ya estáis los dos.' : 'Estáis los cuatro.'}`)
+        : sala.jugando ? 'Están acabando un partido. Entras en el siguiente.' : `${solos ? '1 contra 1' : 'Toca un puesto libre para cambiarte. 2 contra 2'}, nivel ${NIVEL[sala.nivel].toLowerCase()}, ${DURA[sala.formato]}.`;
     }
     // Lo que pone el botón grande en esta hoja.
     function boton() {
@@ -80,10 +82,10 @@
     }
 
     return {
-      get sala() { return sala; }, get codigo() { return codigo; }, get dentro() { return !!sala; }, get manda() { return !!sala?.casa && !conectando; }, get delEnlace() { return delEnlace(); },
+      get sala() { return sala; }, get codigo() { return codigo; }, get dentro() { return !!sala; }, get manda() { return !!sala?.casa && !conectando; }, get muchos() { return !!sala?.casa && sala.gente.length > 2; }, get delEnlace() { return delEnlace(); },
       pintar, boton, dejar, entrar, enlace,
       pulsar() { if (!sala) abrir(true, P.hacerCodigo()); else if (sala.casa && sala.gente.length > 1) al.empieza(sala.empezar()); },
-      opciones() { if (sala?.casa && !sala.jugando) sala.opciones({ nivel: ajustes.nivel, formato: ajustes.formato }); },
+      opciones() { if (sala?.casa && !sala.jugando) sala.opciones(elegido()); },
       perfil() { sala?.cambiarPerfil(yo); },
     };
   };

@@ -29,7 +29,7 @@
   // El cristal es duro y liso: sale rápida y siempre igual. La malla cede y engancha: la bola se queda muerta y sale torcida.
   const REBOTE = { cristal: { e: 0.76, f: 0.93, raro: 0 }, malla: { e: 0.34, f: 0.5, raro: 0.32 } };
 
-  const GIRO = [0.3, 0.2]; // cuánto de la fuerza con la que llega se va hacia el lado y hacia arriba
+  const GIRO = [0.26, 0.24], FRENO = 0.17; // GIRO: cuánto de la fuerza con la que llega se va hacia el lado y hacia arriba · FRENO: la que pierde al agarrar, que es lo que da tiempo a salir a por ella
 
   function mover(b, dt) {
     const v = Math.hypot(b.vx, b.vy, b.vz), k = C.ROCE * v;
@@ -84,8 +84,8 @@
     b[n] = s * (limite - C.R);
     b[vn] *= -(m.e - 0.012 * Math.min(15, Math.max(0, fuerza - 10))); b[vt] *= m.f; // cuanto más fuerte, menos devuelve
     b.vy *= m.f; b.ef = (b.ef || 0) * 0.5;
-    // Efecto de lado (`gl`, hacia +x o -x): en el cristal del fondo agarra, y la bola sale despedida hacia ese lado y hacia arriba. Es lo que saca un remate por 3.
-    if (b.gl) { if (n === 'z' && material === 'cristal') { const k = Math.min(fuerza, 15); b.vx += b.gl * GIRO[0] * k; b.vy += Math.abs(b.gl) * GIRO[1] * k; b.gl = 0; } else b.gl *= 0.5; }
+    // Efecto de lado (`gl`, hacia +x o -x): en el cristal del fondo agarra, y la bola sale más lenta, hacia ese lado y hacia arriba. Es lo que saca un remate por 3.
+    if (b.gl) { if (n === 'z' && material === 'cristal') { const k = Math.min(fuerza, 15); b.vx += b.gl * GIRO[0] * k; b.vy += Math.abs(b.gl) * GIRO[1] * k; b.vz *= 1 - FRENO * Math.abs(b.gl); b.gl = 0; } else b.gl *= 0.5; }
     if (m.raro && azar) {
       const suerte = () => (azar() - 0.5) * m.raro;
       b[vn] *= 1 + 2.5 * suerte(); b[vt] += suerte() * fuerza; b.vy += 0.7 * suerte() * fuerza;

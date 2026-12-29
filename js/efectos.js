@@ -1,5 +1,5 @@
 // Lo que se le hace a la luz y a la imagen: espejos planos del suelo y del cristal, brillo alrededor de las luces encendidas, sol y focos que se ven en el aire, y el color final.
-// Cada cosa se puede quitar por separado: con `aliviar` el juego va dejando las más caras cuando el equipo no llega. En móviles solo queda el color, que no cuesta nada.
+// Cada cosa se puede quitar por separado, en `hay`: el juego va dejando las más caras cuando el equipo no llega. En móviles solo queda el color, que no cuesta nada.
 (function (P) {
   const CAPA = { SUELO: 1, CRISTAL: 2, LEJOS: 3 }; // qué se ve en el espejo del suelo, en el del cristal y en el retrato de la plaza
 
@@ -52,7 +52,7 @@ ${fin}`);
   P.crearEspejos = (THREE) => { const uno = () => ({ imagen: { value: null }, matriz: { value: new THREE.Matrix4() }, fuerza: { value: 0 } }); return { suelo: uno(), cristal: { ...uno(), lado: { value: 1 } } }; };
 
   // Para móviles: se dibuja derecho en la pantalla y las luces llevan un halo pintado, que se dibuja todo de una vez.
-  P.sinEfectos = (THREE, render, escena, textura) => ({ retratar() {}, tamano() {}, reflejable() {}, sobra: () => false, aliviar() {}, volver() {}, ladear() {}, hora(noche) { this.noche = noche; if (this.pinta) this.pinta.size = noche ? 3.4 : 2.4; },
+  P.sinEfectos = (THREE, render, escena, textura) => ({ retratar() {}, tamano() {}, reflejable() {}, ladear() {}, hora(noche) { this.noche = noche; if (this.pinta) this.pinta.size = noche ? 3.4 : 2.4; },
     preparar() {
       const sitios = [], tonos = [], p = new THREE.Vector3(), m = new THREE.Matrix4(); escena.updateMatrixWorld(true);
       escena.traverse((o) => {
@@ -71,7 +71,6 @@ ${fin}`);
   P.crearEfectos = function (THREE, { render, escena, V, potente, espejos, entorno, bola }) {
     const { sol } = entorno, MEDIO = THREE.HalfFloatType, FINA = render.extensions.has('EXT_color_buffer_float') || render.extensions.has('EXT_color_buffer_half_float') ? MEDIO : THREE.UnsignedByteType;
     const hay = { espejos: true, aire: true, brillo: true }; // lo que se puede ir quitando, de más caro a menos
-    const orden = ['espejos', 'aire', 'brillo'];
 
     // ---- Pasadas a pantalla completa -----------------------------------------------------------------------
     const plana = new THREE.Camera(), lamina = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); lamina.frustumCulled = false;
@@ -143,8 +142,8 @@ ${fin}`);
     // ---- Lienzos de cada vista (dos si se parte la pantalla) ------------------------------------------------------
     let medidas = null; const vistas = [];
     function montar(i) {
-      const { ancho: w, alto: h, fino } = medidas, v = (vistas[i] ??= { listos: [false, false], vez: 0 }), clave = [w, h, fino].join(); if (v.clave === clave) return v; soltar(v); v.clave = clave; v.listos = [false, false];
-      v.color = comoPantalla(w * fino, h * fino, { samples: 4, resolveDepthBuffer: false }); v.fino = fino > 1.01 ? 1 : fino < 0.99 ? -1 : 0;
+      const { ancho: w, alto: h, fino, suave: muestras } = medidas, v = (vistas[i] ??= { listos: [false, false], vez: 0 }), clave = [w, h, fino, muestras].join(); if (v.clave === clave) return v; soltar(v); v.clave = clave; v.listos = [false, false];
+      v.color = comoPantalla(w * fino, h * fino, { samples: muestras, resolveDepthBuffer: false }); v.fino = fino > 1.01 ? 1 : fino < 0.99 ? -1 : 0;
       const e = potente ? 0.55 : 0.26; v.suelo = comoPantalla(w * e, h * e, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); v.cristal = comoPantalla(w * e, h * e, {});
       const suave = { type: FINA, format: THREE.RGBAFormat }; v.luz = lienzo(w / 2, h / 2, suave); v.halo = [4, 8, 16, 32, 64].map((k) => lienzo(w / k, h / k, suave)); v.aire = [0, 1].map(() => lienzo(w / 4, h / 4, { type: FINA })); return v;
     }
@@ -224,8 +223,8 @@ ${fin}`);
 
     return {
       preparar, retratar, hora, ladear, reflejable: (o) => reflejable(o, CAPA.CRISTAL), pintar,
-      tamano(ancho, alto, fino, cuantas) { medidas = { ancho, alto, fino }; if (cuantas < 2 && vistas[1]) { soltar(vistas[1]); vistas.length = 1; } },
-      sobra: () => orden.some((k) => hay[k]), aliviar() { hay[orden.find((k) => hay[k])] = false; }, volver() { hay[orden.findLast((k) => !hay[k])] = true; }, hay, vistas,
+      tamano(ancho, alto, fino, cuantas, suave = 4) { medidas = { ancho, alto, fino, suave }; if (cuantas < 2 && vistas[1]) { soltar(vistas[1]); vistas.length = 1; } },
+      hay, vistas,
     };
   };
 })((globalThis.Padel ??= {}));

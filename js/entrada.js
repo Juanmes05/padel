@@ -85,6 +85,6 @@
     const NOMBRES = { teclas: [{ plano: 'Espacio', remate: 'B', corre: 'Mantén Shift' }, { plano: 'Enter', remate: 'Ç', corre: 'Mantén Shift derecho' }], mando: { plano: 'A', remate: 'Y', corre: 'Mantén el gatillo' }, tactil: { plano: 'Plano', remate: 'Remate', corre: 'Palanca hasta el borde' } };
     const rotulos = (i) => ({ ...(usa[i] === 'teclas' ? NOMBRES.teclas[i] : NOMBRES[usa[i]]), flechas: usa[i] !== 'teclas' || i === 1 });
 
-    return { leer, soltar, mirarMandos, rotulos, cuantosMandos: () => mandos().length, ponerPersonas(n) { personas = n; if (n === 2 && usa[0] === 'tactil') usa[0] = 'teclas'; if (n === 2) usa[1] = mandos().length ? 'mando' : 'teclas'; soltar(); } };
+    return { leer, soltar, mirarMandos, rotulos, ponerPersonas(n) { personas = n; if (n === 2 && usa[0] === 'tactil') usa[0] = 'teclas'; if (n === 2) usa[1] = mandos().length ? 'mando' : 'teclas'; soltar(); } };
   };
 })((globalThis.Padel ??= {}));
