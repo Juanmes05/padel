@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Pádel",
+  "short_name": "Pádel",
+  "description": "Pádel en 3D, uno contra uno o dos contra dos, contra el ordenador o con tus amigos online.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#b9e2e0",
+  "theme_color": "#1f63c6",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
