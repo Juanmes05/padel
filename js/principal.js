@@ -7,7 +7,7 @@
   // ---- Lo que se guarda en este navegador ----------------------------------------------------
   const leer = (k, si) => { try { return JSON.parse(localStorage.getItem('padel-' + k)) ?? si; } catch { return si; } };
   const guardar = (k, v) => { try { if (v === null) localStorage.removeItem('padel-' + k); else localStorage.setItem('padel-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
-  const ajustes = { nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', equipos: 'dobles', ejercicio: 'remate', hora: 'tarde', camara: 'normal', hoja: 'partido', sonido: true, voz: true, repeticiones: true, torneos: 0, titulos: 0, ...leer('ajustes', {}) };
+  const ajustes = { nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', equipos: 'dobles', ejercicio: 'remate', hora: 'tarde', camara: 'normal', calidad: 'auto', hoja: 'partido', sonido: true, voz: true, repeticiones: true, torneos: 0, titulos: 0, ...leer('ajustes', {}) };
   // Una partida guardada: { cfg, marcador, energias, datos }. Hay sitio para una suelta y otra del torneo.
   const vale = (g) => { const m = g?.marcador, dos = (l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger); return m && NIVELES[g.cfg?.nivel] && FORMATOS[m.formato] && dos(m.puntos) && dos(m.juegos) && dos(m.sets) && !m.ganador ? g : null; };
   const guardadas = leer('partidas', {}), dato = leer('torneo', null);
@@ -24,7 +24,7 @@
   const menu = P.crearMenu({ $, datos, al: {
     cambia(que) {
       if (que === 'jugador') { guardar('jugador', datos.yo); vestir(); enlinea?.perfil(); return; }
-      guardar('ajustes', ajustes); if (que === 'ajustes') { sonido.poner(); escena?.cambiarHora(ajustes.hora); escena?.ponerCamara(ajustes.camara); enlinea?.opciones(); }
+      guardar('ajustes', ajustes); if (que === 'ajustes') { sonido.poner(); escena?.cambiarHora(ajustes.hora); escena?.ponerCamara(ajustes.camara); escena?.ponerCalidad(ajustes.calidad); enlinea?.opciones(); }
     },
   } });
   const pantalla = P.crearPantalla({ $, ajustes, guardar: () => guardar('ajustes', ajustes) });
@@ -211,6 +211,7 @@
   $('seguir').addEventListener('click', () => { sonido.abrir(); seguir(); });
   for (const id of ['jugar', 'continuar', 'revancha', 'seguir']) $(id).addEventListener('click', () => { if (estado !== 'menu') pantalla.alJugar(); }); // lo que solo cambia de vista en el menú no es jugar
   $('pausar').addEventListener('click', () => pausar());
+  $('pausar').addEventListener('pointerup', (e) => { if (!e.isPrimary) pausar(); }); // con otro dedo en la palanca, el móvil no lo da por pulsado
   document.querySelectorAll('.salir').forEach((b) => b.addEventListener('click', () => { const s = enRed(); if (s && !s.casa) { enlinea.dejar(); return; } salir(); s?.volver(); }));
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => sonido.abrir(), { once: true }); // quien entra por un enlace no pulsa «Jugar», y sin un gesto suyo el navegador no deja sonar nada
   $('botonera').addEventListener('click', () => { if (estado === 'juego') $('lienzo').focus({ preventScroll: true }); });
@@ -273,16 +274,17 @@
 
   // En pantallas de más de 60 Hz, si el equipo no llega a todos los refrescos, los fotogramas duran unos el doble que otros y se ve a tirones aunque vaya rápido.
   // Entonces se dibuja uno de cada dos (o de cada tres), siempre igual. De vez en cuando prueba a volver a subir. Pero antes de bajar de unas 70 por segundo prueba a ir cediendo lo que dice `CEDE` en la escena; si no se nota, lo devuelve y no insiste.
+  // Con una calidad elegida a mano no hay nada que ceder: solo se reparten los fotogramas.
   // La nitidez se guarda más: antes de tocarla se conforma con 60 por segundo. Y si va muy mal, por debajo de 45, cede de dos en dos para no estar así mucho rato.
   function llevarRitmo() {
-    const l = []; let previo = 0, dibujado = 0, refresco = 0, cada = 1, n = 0, tarde = 0, sube = 0, espera = 20000, malas = 0, desde = 0, ensayo = null, conforme = false, hora = null;
+    const l = []; let previo = 0, dibujado = 0, refresco = 0, cada = 1, n = 0, tarde = 0, sube = 0, espera = 20000, malas = 0, desde = 0, ensayo = null, conforme = false, hora = null, fija = null;
     return (ahora) => {
       const d = ahora - previo; previo = ahora; if (d > 250) { dibujado = desde = ahora; n = tarde = 0; return true; } // venía de estar parado
       if (d > 3) l.push(d); if (l.length >= 90) { refresco = [...l].sort((a, b) => a - b)[9]; l.length = 0; }
       if (!refresco) { dibujado = ahora; return true; }
       const van = Math.round((ahora - dibujado) / refresco); if (van < cada) return false;
       dibujado = ahora; n++; if (van > cada) tarde++;
-      if (escena.hora !== hora) { hora = escena.hora; ensayo = null; conforme = false; n = tarde = malas = 0; desde = ahora; } // con la otra luz cuesta distinto
+      if (escena.hora !== hora || escena.fija !== fija) { if (escena.fija !== fija) { fija = escena.fija; cada = 1; sube = 0; espera = 20000; } hora = escena.hora; ensayo = null; conforme = false; n = tarde = malas = 0; desde = ahora; } // con la otra luz cuesta distinto
       if (n >= 60) {
         const mal = tarde > (cada > 1 ? 18 : 6), dura = (ahora - desde) / n; malas = mal ? malas + 1 : 0; desde = ahora;
         if (ensayo) { if (++ensayo.van > 2) { if (!conforme && dura > ensayo.antes * 0.94 && dura < 22) { escena.volver(ensayo.cuantos); conforme = true; } ensayo = null; malas = 0; } }
@@ -299,7 +301,7 @@
     try {
       const cuerpos = P.pedirCuerpos(), THREE = await import(THREE_URL);
       await Promise.race([document.fonts?.load?.('700 40px "Barlow Condensed"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-      escena = await P.crearEscena(THREE, $('lienzo'), cuerpos, ajustes.hora); escena.ponerCamara(ajustes.camara);
+      escena = await P.crearEscena(THREE, $('lienzo'), cuerpos, ajustes.hora); escena.ponerCamara(ajustes.camara); escena.ponerCalidad(ajustes.calidad);
     } catch (e) {
       console.error(e);
       $('jugar').textContent = 'No se ha podido cargar';

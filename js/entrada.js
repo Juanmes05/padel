@@ -24,7 +24,8 @@
       });
     });
     addEventListener('keyup', (e) => { shift = e.shiftKey; if (e.code === 'Space' && jugando()) e.preventDefault(); teclas.delete(e.code); if (!shift) { teclas.delete('ShiftLeft'); teclas.delete('ShiftRight'); } botones = botones.filter((c) => c !== e.code); });
-    const soltarPalanca = () => { palanca.x = palanca.z = 0; palanca.corre = false; $('pomo').style.transform = ''; $('palanca').classList.remove('corre'); };
+    let dedo = null; // el que lleva la palanca
+    const soltarPalanca = () => { dedo = null; palanca.x = palanca.z = 0; palanca.corre = false; $('pomo').style.transform = $('palanca').style.transform = ''; $('palanca').classList.remove('corre', 'cogida'); };
     const soltar = () => { teclas.clear(); botones = []; pulso = [null, null]; shift = false; soltarPalanca(); };
     addEventListener('blur', soltar);
 
@@ -33,18 +34,25 @@
     if (matchMedia('(pointer: coarse)').matches) tactil();
     addEventListener('touchstart', tactil, { passive: true });
     {
-      const zona = $('palanca'); let dedo = null;
+      // La palanca sale donde se pone el dedo, en cualquier sitio menos junto a los golpes, para que uno fallado por poco no la llame. Al soltarla vuelve a su esquina.
+      const zona = $('mover'), palo = $('palanca'), golpes = $('golpes'), JUNTO = 30, ARRASTRE = 84; let casa = null, cx = 0, cy = 0, R = 66;
+      const poner = (x, y) => { cx = x; cy = y; palo.style.transform = `translate(${x - casa.x}px, ${y - casa.y}px)`; };
       const mover = (e) => {
-        const r = zona.getBoundingClientRect(), R = r.width / 2;
-        let x = (e.clientX - r.left - R) / (R * 0.75), y = (e.clientY - r.top - R) / (R * 0.75);
+        const dx = e.clientX - cx, dy = e.clientY - cy, lejos = Math.hypot(dx, dy); if (lejos > ARRASTRE) poner(e.clientX - (dx / lejos) * ARRASTRE, e.clientY - (dy / lejos) * ARRASTRE); // si el dedo se va lejos, va detrás: así se cambia de sentido enseguida
+        let x = (e.clientX - cx) / (R * 0.75), y = (e.clientY - cy) / (R * 0.75);
         const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
         palanca.x = d < 0.18 ? 0 : x; palanca.z = d < 0.18 ? 0 : y;
-        palanca.corre = d > (palanca.corre ? 1.05 : 1.2); zona.classList.toggle('corre', palanca.corre); // con el dedo en el borde o más allá, corre
+        palanca.corre = d > (palanca.corre ? 1.05 : 1.2); palo.classList.toggle('corre', palanca.corre); // con el dedo en el borde o más allá, corre
         $('pomo').style.transform = `translate(${x * R * 0.55}px, ${y * R * 0.55}px)`;
       };
-      zona.addEventListener('pointerdown', (e) => { dedo = e.pointerId; zona.setPointerCapture(dedo); mover(e); });
+      zona.addEventListener('pointerdown', (e) => {
+        if (dedo !== null && !e.isPrimary) return; // ya la lleva otro dedo
+        const g = golpes.getBoundingClientRect(); if (e.clientX > g.left - JUNTO && e.clientY > g.top - JUNTO) return;
+        soltarPalanca(); const r = palo.getBoundingClientRect(); R = r.width / 2; casa = { x: r.left + R, y: r.top + R };
+        dedo = e.pointerId; zona.setPointerCapture(dedo); palo.classList.add('cogida'); poner(e.clientX, e.clientY); mover(e);
+      });
       zona.addEventListener('pointermove', (e) => { if (e.pointerId === dedo) mover(e); });
-      for (const t of ['pointerup', 'pointercancel']) zona.addEventListener(t, () => { dedo = null; soltarPalanca(); });
+      for (const t of ['pointerup', 'pointercancel']) zona.addEventListener(t, (e) => { if (e.pointerId === dedo) soltarPalanca(); });
       document.querySelectorAll('#golpes button').forEach((b) => {
         const c = 'boton-' + b.dataset.golpe;
         b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); botones.push(c); pulso[0] = b.dataset.golpe; });

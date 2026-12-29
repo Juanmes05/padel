@@ -31,7 +31,11 @@
     render.toneMappingExposure = 0.92;
     // Con una gráfica de las buenas se dibuja con más puntos de los que tiene la pantalla y con sombras, suelos y árboles más finos.
     const potente = !ligero && (() => { const gl = render.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /RTX|GTX 1\d{3}|Radeon RX \d{4}|Arc\(TM\) [AB]\d|Apple M\d+ (Pro|Max|Ultra)/.test(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); })();
-    let ampliada = devicePixelRatio || 1, densidad = Math.min(ampliada, 2);
+    // Lo elegido en Opciones › Gráficos. En automática (null) el juego va cediendo solo; las otras se quedan como están aunque vaya más lento.
+    // sin: lo que se quita. puntos: cuántos se dibujan como mucho, con una gráfica sencilla y con una buena; tope: comparados con los de la pantalla. movil: cuántos por cada punto de la página. sombra: entre cuánto se divide su nitidez.
+    const CALIDADES = { alta: { sin: [], puntos: [8.3e6, 9e6], tope: [1, 2], movil: 3, sombra: 1 }, media: { sin: ['espejos', 'aire'], puntos: [1.6e6, 3.7e6], tope: [1, 1], movil: 2, sombra: 1 }, baja: { sin: ['espejos', 'aire', 'brillo', 'suave'], puntos: [0.95e6, 0.95e6], tope: [0.75, 0.75], movil: 1.25, sombra: 2 } };
+    let fija = null; const deSerie = () => Math.min(ampliada, ligero && fija ? fija.movil : 2);
+    let ampliada = devicePixelRatio || 1, densidad = deSerie();
 
     const escena = new THREE.Scene();
     // Lo que se mueve va en `mundo`. La pista es igual por los dos lados: girarlo media vuelta da la vista de quien juega al otro lado de la red.
@@ -96,16 +100,20 @@
     // durante un día para no volver a pasar por los tirones en cada partida.
     const CEDE = ligero ? [] : potente ? ['puntos', 'espejos', 'aire', 'brillo'] : ['espejos', 'aire', 'suave', 'algo', 'menos', 'brillo'], NITIDEZ = ['suave', 'algo', 'menos'];
     const cedido = { tarde: 0, noche: 0 }, grafica = (() => { const gl = render.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; })();
-    const fuera = (que) => { const i = CEDE.indexOf(que); return i >= 0 && i < cedido[hora]; }, sobra = () => cedido[hora] < CEDE.length, toca = () => (!sobra() ? null : NITIDEZ.includes(CEDE[cedido[hora]]) ? 'nitidez' : 'efecto'); // toca: qué es lo siguiente que se cedería
+    const fuera = (que) => { if (fija) return fija.sin.includes(que); const i = CEDE.indexOf(que); return i >= 0 && i < cedido[hora]; }, sobra = () => !fija && cedido[hora] < CEDE.length, toca = () => (!sobra() ? null : NITIDEZ.includes(CEDE[cedido[hora]]) ? 'nitidez' : 'efecto'); // toca: qué es lo siguiente que se cedería
     const dejar = (n) => { cedido[hora] = Math.max(0, Math.min(CEDE.length, n)); for (const k of ['espejos', 'aire', 'brillo']) if (efectos.hay) efectos.hay[k] = !fuera(k); tamano(); }, recordar = () => { try { localStorage.setItem('padel-grafica', JSON.stringify({ v: 2, grafica, cedido, cuando: Date.now() })); } catch {} };
     const aliviar = (n = 1) => { const antes = cedido[hora]; dejar(antes + n); recordar(); return cedido[hora] - antes; }, volver = (n = 1) => { dejar(cedido[hora] - n); recordar(); }; // aliviar: devuelve cuántas cosas ha cedido
     // Cuántos puntos se dibujan de verdad, comparados con los de la pantalla: hasta 9 millones con una gráfica buena o 2,3 con una sencilla, que en Full HD son todos.
     // De noche los focos encarecen cada punto y la sencilla se queda en 1,57. Si hay menos que en la pantalla, luego se afila.
-    const fino = (w, h) => { const cabe = (n) => Math.sqrt(n / (w * h)) / densidad; return potente ? (fuera('puntos') ? 1 : Math.max(1, Math.min(2, cabe(9e6)))) : Math.min(1, cabe(hora === 'noche' ? 1.57e6 : 2.3e6)) * (fuera('algo') ? 0.87 : 1) * (fuera('menos') ? 0.84 : 1); };
+    const fino = (w, h) => { const cabe = (n) => Math.sqrt(n / (w * h)) / densidad; if (fija) return Math.min(fija.tope[+potente], Math.max(potente && fija.tope[1] > 1 ? 1 : 0, cabe(fija.puntos[+potente]))); return potente ? (fuera('puntos') ? 1 : Math.max(1, Math.min(2, cabe(9e6)))) : Math.min(1, cabe(hora === 'noche' ? 1.57e6 : 2.3e6)) * (fuera('algo') ? 0.87 : 1) * (fuera('menos') ? 0.84 : 1); };
+    // Sombras con la nitidez de siempre dividida entre `n`.
+    const luces = [entorno.sol, ...entorno.focos].map((l) => [l.shadow, l.shadow.mapSize.x]); let entre = 1;
+    function sombrear(n) { if (n === entre) return; entre = n; for (const [s, talla] of luces) { s.mapSize.setScalar(talla / n); s.map?.dispose(); s.map = null; } }
+    function ponerCalidad(nombre) { const c = CALIDADES[nombre] || null; if (c === fija) return; fija = c; lento = 0; calidad = 2; densidad = deSerie(); sombrear(c ? c.sombra : 1); dejar(cedido[hora]); }
     const apilado = matchMedia('(max-width: 760px)');
     function tamano() {
       const w = lienzo.clientWidth || innerWidth, h = lienzo.clientHeight || innerHeight;
-      if (ampliada !== (devicePixelRatio || 1)) { ampliada = devicePixelRatio || 1; densidad = Math.min(ampliada, 2); } // ha cambiado el zoom del navegador o de pantalla
+      if (ampliada !== (devicePixelRatio || 1)) { ampliada = devicePixelRatio || 1; densidad = deSerie(); } // ha cambiado el zoom del navegador o de pantalla
       render.setPixelRatio(densidad); render.setSize(w, h, false);
       efectos.tamano((w * densidad) / (partida ? 2 : 1), h * densidad, fino(w, h), partida ? 2 : 1, fuera('suave') ? 2 : 4);
       for (const v of vistas) {
@@ -259,8 +267,8 @@
       tapado = hueco;
       // Si el equipo no llega a ~45 fps durante un rato, cede de dos en dos lo que se pueda y, si no queda nada, baja la resolución y las sombras.
       lento = dt > 0.022 && document.hasFocus() ? lento + 1 : Math.max(0, lento - 2);
-      if (lento > (sobra() ? 45 : 70) && calidad > 0) {
-        lento = 0; if (sobra()) aliviar(2); else if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) { for (const { shadow: s } of [entorno.sol, ...entorno.focos]) { s.mapSize.setScalar(s.camera.isPerspectiveCamera ? 512 : 1024); s.map?.dispose(); s.map = null; } } else densidad = 0.75;
+      if (!fija && lento > (sobra() ? 45 : 70) && calidad > 0) {
+        lento = 0; if (sobra()) aliviar(2); else if (densidad > 1) densidad = Math.max(1, densidad - 0.5); else if (--calidad) sombrear(potente ? 4 : 2); else densidad = 0.75;
         tamano();
       }
       const dos = !demo && !retrato && partido.modo === 'contra'; if (dos !== partida) { partida = dos; tamano(); }
@@ -328,6 +336,6 @@
       })(); return cambio;
     }
     const cambiarHora = (h) => cambiar({ hora: h }), ponerLado = (l) => cambiar({ giro: l ? -1 : 1 });
-    return { cambiarHora, ponerLado, get cambiando() { return !!cambio; }, get hora() { return hora; }, ponerCamara, dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra, toca, aliviar, volver, efectos };
+    return { cambiarHora, ponerLado, get cambiando() { return !!cambio; }, get hora() { return hora; }, get fija() { return fija; }, ponerCalidad, ponerCamara, dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra, toca, aliviar, volver, efectos };
   };
 })((globalThis.Padel ??= {}));

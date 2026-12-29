@@ -9,6 +9,11 @@
   const LA_RONDA = ['los cuartos', 'la semifinal', 'la final'];
 
   P.TEXTOS = { NIVEL, DURA };
+  // Qué hace cada calidad: en el ordenador y en el móvil, donde no hay reflejos ni luz en el aire que quitar.
+  const CALIDAD = { auto: ['Automática', 'El juego la ajusta solo para ir fluido, según lo que aguante tu equipo.', 'El juego la ajusta solo para ir fluido, según lo que aguante tu móvil.'],
+    alta: ['Alta', 'Toda la nitidez y todos los efectos, aunque vaya más lento.', 'Toda la nitidez de tu pantalla. Gasta más batería.'],
+    media: ['Media', 'Sin reflejos en el suelo y el cristal ni luz en el aire. Va más fluido.', 'Un poco menos de nitidez, y gasta menos que la alta.'],
+    baja: ['Baja', 'Menos nitidez, sombras más sencillas y sin efectos. Para equipos justos.', 'Menos nitidez y sombras más sencillas. Es la que menos batería gasta.'] };
 
   // Las vistas: los seis botones de la izquierda y las que se abren desde ellos, con su padre.
   const TITULO = { partido: 'Partido', 'partido-nuevo': 'Nuevo partido', torneo: 'Torneo', 'torneo-nuevo': 'Nuevo torneo', 'torneo-curso': 'Tu torneo', entreno: 'Entrenar', online: 'Online', jugador: 'Jugador', opciones: 'Opciones', controles: 'Controles', graficos: 'Gráficos' };
@@ -19,7 +24,7 @@
     const { ajustes } = datos, marca = (nombre, valor) => { const i = [...document.querySelectorAll(`input[name="${nombre}"]`)].find((x) => x.value === String(valor)); if (i) i.checked = true; return !!i; };
 
     // ---- Opciones de partido -------------------------------------------------------------------
-    for (const campo of ['equipos', 'modo', 'puesto', 'nivel', 'formato', 'ejercicio', 'hora', 'camara']) {
+    for (const campo of ['equipos', 'modo', 'puesto', 'nivel', 'formato', 'ejercicio', 'hora', 'camara', 'calidad']) {
       if (!marca(campo, ajustes[campo])) ajustes[campo] = document.querySelector(`input[name=${campo}]:checked`).value;
       document.querySelectorAll(`input[name=${campo}]`).forEach((i) => i.addEventListener('change', () => { ajustes[campo] = i.value; cuadrar(); al.cambia('ajustes'); pintar(); }));
     }
@@ -124,6 +129,7 @@
       const o = online ? en?.boton() : { puede: true }; $('jugar').hidden = !o; $('jugar').disabled = !listo || !o?.puede;
       if (listo) $('jugar').textContent = { 'partido-nuevo': 'Jugar', 'torneo-nuevo': 'Empezar el torneo', 'torneo-curso': !vivo ? 'Empezar otro torneo' : deT ? `Seguir ${LA_RONDA[t.ronda]}: ${resumen(deT)}` : `Jugar ${LA_RONDA[t?.ronda]}`, entreno: 'Entrenar', online: o?.texto }[vista] || '';
       for (const l of document.querySelectorAll('.lista-op label')) { const n = datos.marcas[l.querySelector('input').value]; l.querySelector('small').textContent = n ? `Mejor racha: ${n}` : ''; if (l.querySelector('input').checked) $('ejercicio-como').textContent = l.querySelector('span').textContent; }
+      const cal = CALIDAD[ajustes.calidad]; $('ver-graficos').querySelector('small').textContent = `Calidad ${cal[0].toLowerCase()}`; $('calidad-como').textContent = cal[matchMedia('(pointer: coarse)').matches ? 2 : 1];
       pintarTorneo(); pintarEditor(); pintarAjustes(); en?.pintar();
     }
     ir(laDe(ajustes.hoja) ? ajustes.hoja : 'partido', false);

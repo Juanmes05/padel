@@ -178,7 +178,7 @@ h2{margin:0;font-size:40px}
 .aguja{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--tinta)}
 #tactil{display:none}
 [data-estado=juego].tactil #tactil{display:block}
-#palanca{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#fdf4e659;box-shadow:inset 0 0 0 2px #fdf4e6cc;touch-action:none}
+#palanca{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#fdf4e659;box-shadow:inset 0 0 0 2px #fdf4e6cc;pointer-events:none;opacity:.6}#palanca.cogida{opacity:1}#palanca.cogida #pomo{opacity:.75}#mover{display:none;position:fixed;inset:0}[data-estado=juego].tactil #mover{display:block}
 #palanca.corre{box-shadow:inset 0 0 0 4px var(--bola)}#palanca.corre #pomo{background:var(--bola)}
 #pomo{position:absolute;inset:36px;border-radius:50%;background:var(--cal);pointer-events:none}
 #golpes{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:grid;grid-template-columns:72px 84px;gap:10px;place-items:center}
@@ -233,7 +233,7 @@ h2{margin:0;font-size:40px}
     </div>
     <div class="lista-menu" data-en="opciones">
       <button class="opcion" id="ver-controles" data-ir="controles"><b>Controles</b><small>Qué hace cada tecla, el mando y la pantalla táctil</small></button>
-      <button class="opcion" id="ver-graficos" data-ir="graficos"><b>Gráficos</b><small>La calidad de la imagen</small></button>
+      <button class="opcion" id="ver-graficos" data-ir="graficos"><b>Gráficos</b><small></small></button>
       <div class="ajustes" id="ajustes-menu"></div>
     </div>
 
@@ -318,7 +318,7 @@ h2{margin:0;font-size:40px}
 
     <div data-en="controles" id="controles">
       <section class="con-dedos ancho"><h3>En la pantalla</h3><dl>
-        <dt>Palanca</dt><dd>Un poco, andas y apuntas; hasta el borde, corres, pero te cansas mucho más</dd>
+        <dt>Palanca</dt><dd>Sale donde pongas el dedo. Un poco, andas y apuntas; hasta el borde, corres, pero te cansas mucho más</dd>
         <dt>Plano</dt><dd>Un toque, suave; mantenido, fuerte. Con la bola alta: un toque, bandeja; mantenido, víbora</dd>
         <dt>Remate</dt><dd>Con la bola alta: sin apuntar, te la traes a tu campo; a un lado, por 3; hacia arriba, por 4</dd>
         <dt>Dejada</dt><dd>Corta, junto a la red. Hacia arriba, cortada al fondo</dd>
@@ -364,13 +364,13 @@ h2{margin:0;font-size:40px}
         <p>Todos empiezan al 100 % de energía y no se recupera: cansado se corre menos, se pega más flojo y se falla más.</p></section>
     </div>
     <div data-en="graficos">
-      <fieldset disabled><legend>Calidad</legend><div class="opciones cuatro">
+      <fieldset><legend>Calidad</legend><div class="opciones cuatro">
         <label><input type="radio" name="calidad" value="auto" checked>Automática</label>
         <label><input type="radio" name="calidad" value="alta">Alta</label>
         <label><input type="radio" name="calidad" value="media">Media</label>
         <label><input type="radio" name="calidad" value="baja">Baja</label>
       </div></fieldset>
-      <p class="texto">Todavía no se puede cambiar. De momento, el juego ajusta la calidad solo, según lo que aguante tu equipo.</p>
+      <p class="texto" id="calidad-como"></p>
     </div>
   </div>
 </section>
@@ -379,6 +379,7 @@ h2{margin:0;font-size:40px}
 <p id="amplia-ayuda" hidden>El iPhone no deja hacerlo desde el navegador. Abre el menú Compartir, elige «Añadir a pantalla de inicio» y entra desde ese icono: se ve entero, sin barras.</p>
 
 <div id="hud">
+  <div id="mover"></div>
   <div id="marcador">
     <div class="fila" id="fila-tu"><i></i><span>Vosotros</span><span class="sets"></span><span class="juegos">0</span><span class="puntos">0</span></div>
     <div class="fila" id="fila-rival"><i></i><span>Rivales</span><span class="sets"></span><span class="juegos">0</span><span class="puntos">0</span></div>
