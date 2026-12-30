@@ -299,17 +299,17 @@
 
       // Andando, pasos cortos y brazos quietos; corriendo, zancada larga y braceo. Los que lleva el ordenador corren a su velocidad, algo menor.
       // Si la bola no es suya y no van deprisa, se mueven de lado, de cara a la red.
-      const suya = partido.va?.[id] === j, trote = j.humano || relajado ? rampa(v, 2.9, 4.4) : suya ? rampa(v, 1.9, 3.1) : rampa(v, 2.9, 3.9), flojera = 1 - j.energia;
-      m.trote = amortiguar(m.trote ?? 0, trote, 10, dt); m.amp = amortiguar(m.amp, Math.min(0.62 + 0.38 * trote, v / 3.2) * (1 - rampa(m.salto, 0.03, 0.14)), 12, dt); m.aire = (m.aire ?? id) + dt * (3 + 3 * flojera);
+      const suya = partido.va?.[id] === j, trote = j.humano || relajado ? rampa(v, 2.5, 3.7) : suya ? rampa(v, 1.6, 2.6) : rampa(v, 2.5, 3.3), flojera = (m.flojera = amortiguar(m.flojera ?? 0, 1 - j.aliento, 3, dt)); // le falta el aire: respira hondo y espera encogido
+      m.trote = amortiguar(m.trote ?? 0, trote, 10, dt); m.amp = amortiguar(m.amp, Math.min(0.62 + 0.38 * trote, v / 2.7) * (1 - rampa(m.salto, 0.03, 0.14)), 12, dt); m.aire = (m.aire ?? id) + dt * (3 + 3 * flojera);
       // El tronco se echa hacia donde arranca y hacia atrás al frenar. Al frenar de verdad se agacha y planta un pie por delante.
-      if (dt > 0.001) { m.acel.lerp(V((vx - m.antesV.x) / dt, 0, (vz - m.antesV.z) / dt).clampLength(0, 36), 1 - Math.exp(-14 * dt)); const a = m.antesV.length(); if (a > 2.4 && a - v > 7 * dt && m.frena < 0.3) { m.frena = Math.min(1, a / 5); (m.frenaA ??= V()).copy(m.antesV).normalize(); const p = m.pies; m.frenaL = Math.abs(m.frenaA.x) > 0.45 ? Math.sign(m.frenaA.x) : p && (p.D.u < 1 || (p.I.u >= 1 && p.D.lz > p.I.lz)) ? 1 : -1; } m.antesV.set(vx, 0, vz); }
+      if (dt > 0.001) { m.acel.lerp(V((vx - m.antesV.x) / dt, 0, (vz - m.antesV.z) / dt).clampLength(0, 36), 1 - Math.exp(-14 * dt)); const a = m.antesV.length(); if (a > 2.1 && a - v > 7 * dt && m.frena < 0.3) { m.frena = Math.min(1, a / 4.3); (m.frenaA ??= V()).copy(m.antesV).normalize(); const p = m.pies; m.frenaL = Math.abs(m.frenaA.x) > 0.45 ? Math.sign(m.frenaA.x) : p && (p.D.u < 1 || (p.I.u >= 1 && p.D.lz > p.I.lz)) ? 1 : -1; } m.antesV.set(vx, 0, vz); }
       m.frena *= Math.exp(-3.2 * dt); if (m.frena < 0.01) m.frena = 0; m.freno = amortiguar(m.freno, m.frena, 14, dt);
       m.incl.lerp(V(vx * 0.022 + m.acel.x * 0.0045, 0, vz * 0.022 + m.acel.z * 0.0045), 1 - Math.exp(-10 * dt));
       m.tenso = amortiguar(m.tenso, relajado ? 0 : ['juego', 'cargando', 'bota'].includes(partido.fase) ? 1 : 0.55, 6, dt);
 
       const g = gestoActual(m, j, partido, local, saca, plan), ini = g ? gestos.inicio(g.nombre) : 0, armando = !g || g.t <= ini;
       // Al correr, el cuerpo se gira hacia donde va; de cara a la red solo se anda hacia atrás despacio.
-      const rumbo = Math.atan2(-vx, -vz), giraA = relajado ? limitar(rumbo, -2.6, 2.6) * rampa(v, 0.5, 1.6) : Math.abs(rumbo) > 2.2 && v < 4.4 ? 0 : limitar(rumbo, -1.6, 1.6) * (0.25 * rampa(v, 1.8, 3) + 0.75 * m.trote);
+      const rumbo = Math.atan2(-vx, -vz), giraA = relajado ? limitar(rumbo, -2.6, 2.6) * rampa(v, 0.5, 1.6) : Math.abs(rumbo) > 2.2 && v < 3.75 ? 0 : limitar(rumbo, -1.6, 1.6) * (0.25 * rampa(v, 1.5, 2.6) + 0.75 * m.trote);
       m.rumbo = amortiguar(m.rumbo, armando ? giraA * (g ? 0.6 : 1) : 0, 10, dt);
 
       let meta; m.modo = ''; m.ojos = null;

@@ -40,7 +40,7 @@ test('cada pareja juega a su manera', () => {
   assert.ok(globos('globo') > base('globo') * 1.8, `globos ${globos('globo')} y ${base('globo')}`);
   assert.ok(dejadas('dejada') > base('dejada') * 1.8, `dejadas ${dejadas('dejada')} y ${base('dejada')}`);
   const todo = (g) => g('remate') / (g('remate') + g('bandeja') + g('vibora')); // de las bolas altas, cuántas remata
-  assert.ok(todo(remate) > 0.5 && todo(remate) > todo(base) * 2, `remates ${todo(remate)} y ${todo(base)}`);
+  assert.ok(todo(remate) > 0.42 && todo(remate) > todo(base) * 2, `remates ${todo(remate)} y ${todo(base)}`);
 });
 
 test('tu jugador: un guardado raro se corrige y los puntos fuertes no pasan del total', () => {
@@ -51,6 +51,11 @@ test('tu jugador: un guardado raro se corrige y los puntos fuertes no pasan del 
   const bueno = P.perfil({ nombre: 'Leo', mano: -1, potencia: 5, control: 1, velocidad: 3, resistencia: 3 }); assert.deepEqual(P.perfil(copia(bueno)), bueno);
   const r = P.rasgosDe(bueno), medio = P.rasgosDe(P.perfil({})); assert.ok(r.pot > medio.pot && r.error > medio.error); assert.equal(r.mano, -1);
   for (const q of PAREJAS) for (const tuya of Object.values(P.COLORES.camiseta)) for (const ropa of P.ropaPareja(q.id, tuya)) assert.notEqual(ropa.camiseta, tuya);
+});
+
+test('en el marcador, cada nombre en tres letras', () => {
+  for (const [n, c] of [['Mesa', 'MES'], ['elena', 'ELE'], ['Iván', 'IVA'], ['Leo Peña', 'PEÑ'], ['Juan M', 'JUA'], ['Al', 'AL'], ['Jugador 2', 'J2'], ['  ', ''], ['', '']]) assert.equal(P.iniciales(n), c);
+  for (const q of PAREJAS) assert.equal(new Set(q.nombres.map(P.iniciales)).size, 2);
 });
 
 test('el juez canta primero al que saca', () => {

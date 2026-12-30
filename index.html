@@ -129,25 +129,18 @@ h2{margin:0;font-size:40px}
 #repeticion b::before{content:"";width:.6em;height:.6em;border-radius:50%;background:#e5432e}
 #repeticion span{position:absolute;z-index:1;bottom:0;right:max(20px,env(safe-area-inset-right));height:9vh;display:flex;align-items:center;font-size:16px}
 @media(orientation:portrait){.icono-iphone #repeticion b{top:auto;bottom:0}} /* arriba está la hora */
-@media(min-width:761px){.online .fila span:nth-child(2){max-width:230px}}
 #hud.contra::before{content:"";position:fixed;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;background:var(--cal)}
 #marcador{position:fixed;top:max(14px,var(--alto));left:max(14px,env(safe-area-inset-left));background:var(--cal);border-radius:9px;overflow:hidden;box-shadow:0 3px 14px #0e2a4640}
 .fila{display:grid;grid-template-columns:16px minmax(78px,1fr) 0 34px 48px;align-items:center;height:36px;padding-left:10px;font-weight:600}
 .con-sets .fila{grid-template-columns:16px minmax(78px,1fr) 30px 34px 48px}
 .fila+.fila{border-top:1.5px solid var(--linea)}
-.fila span:nth-child(2){max-width:150px;padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila span:nth-child(2){padding-right:10px;white-space:nowrap}
 .fila i{width:9px;height:9px;border-radius:50%}
 .saca i{background:#a9be00;box-shadow:0 0 0 2px var(--bola)}
 .sets,.juegos,.puntos{font-size:23px;text-align:center;font-variant-numeric:tabular-nums;overflow:hidden}
 .sets{color:var(--suave)}
 .puntos{align-self:stretch;display:grid;place-items:center;background:var(--azul);color:#fff}
 #extra:not(:empty){padding:5px 10px;background:var(--bola);font-weight:600;font-size:14px;text-align:center}
-.energia{position:fixed;top:calc(max(14px,var(--alto)) + 80px);left:max(14px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr auto;gap:4px 6px;width:186px;box-sizing:border-box;padding:8px 10px 10px;background:var(--cal);border-radius:9px;box-shadow:0 3px 14px #0e2a4640;font-size:15px;line-height:1.15;font-weight:600}
-#marcador:has(#extra:not(:empty))+.energia{margin-top:31px}
-.energia b{font-weight:600;font-variant-numeric:tabular-nums}
-.energia u{grid-column:1/-1;height:8px;border-radius:4px;background:var(--linea);overflow:hidden;text-decoration:none}
-.energia i{display:block;height:100%;border-radius:inherit;background:#3f9d45}
-.energia.media i{background:#f09a1c}.energia.baja i{background:#d6492a}
 #botonera{position:fixed;top:max(14px,var(--alto));right:max(14px,env(safe-area-inset-right));display:flex;gap:8px}
 #amplia,#amplia-ayuda{display:none;position:fixed;z-index:2;top:max(14px,var(--alto));right:max(14px,env(safe-area-inset-right));background:var(--cal);box-shadow:0 3px 14px #0e2a4633}[data-estado=menu] #amplia,[data-estado=menu] #amplia-ayuda{display:block}
 #amplia{min-height:44px;padding:0 14px;font-size:15px}#amplia-ayuda{margin:52px 0 0;padding:12px 14px;width:min(300px,calc(100vw - 28px));border-radius:9px;font-size:15px;line-height:1.35}@media(min-width:761px){#amplia-ayuda{width:min(300px,calc(36vw - 28px))}} /* siempre en lo que deja libre el menú */
@@ -159,7 +152,7 @@ h2{margin:0;font-size:40px}
 #aviso span{font-size:17px}
 #practica{position:fixed;top:max(14px,var(--alto));left:max(14px,env(safe-area-inset-left));padding:10px 16px 12px;background:var(--cal);border-radius:9px;box-shadow:0 3px 14px #0e2a4640;line-height:1.3}
 #practica b{display:block;font:700 27px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
-.entreno #marcador,.entreno .energia{display:none}
+.entreno #marcador{display:none}
 .indica{position:fixed;left:50%;top:max(14px,var(--alto));transform:translateX(-50%);display:grid;justify-items:center;gap:10px;width:min(440px,calc(100vw - 32px));pointer-events:none}
 .pista{background:var(--cal);padding:8px 16px;border-radius:8px;font-weight:600;text-align:center}
 .elige{display:flex;gap:6px;white-space:nowrap}
@@ -188,13 +181,12 @@ h2{margin:0;font-size:40px}
 @media(max-width:900px) and (min-height:481px){.indica{top:calc(max(14px,var(--alto)) + 86px)}#aviso{top:30%}}
 /* Dos personas: juntas comparten vista, cada una con sus avisos a un lado; en contra, media pantalla cada una. */
 .dos .indica{width:min(350px,36vw)}.dos .pista{border-left:7px solid var(--bola)}.dos .indica[data-de="1"] .pista{border-left-color:#ff8fcf}
-.dos .energia{border-left:7px solid var(--bola)}.dos .energia[data-de="1"]{border-left-color:#ff8fcf}
-.juntos .indica{left:36%}.juntos .indica[data-de="1"]{left:66%}.juntos .energia[data-de="1"]{margin-top:62px}.juntos #marcador:has(#extra:not(:empty))~.energia[data-de="1"]{margin-top:93px}
-.contra .indica{left:25%;top:max(86px,13vh)}.contra .indica[data-de="1"]{left:75%}.contra .energia[data-de="1"]{left:calc(50% + 14px);top:max(14px,var(--alto));margin:0}
+.juntos .indica{left:36%}.juntos .indica[data-de="1"]{left:66%}
+.contra .indica{left:25%;top:max(86px,13vh)}.contra .indica[data-de="1"]{left:75%}
 .contra #marcador:has(#extra:not(:empty))~.indica{margin:0}.contra #aviso{top:34%}
 @media(max-width:1100px){.dos .indica{top:calc(max(14px,var(--alto)) + 150px)}}
 /* En pantallas estrechas la barra va bajo el botón de pausa, a la derecha del marcador. */
-@media(max-width:760px) and (min-height:481px){.energia,#marcador:has(#extra:not(:empty))+.energia{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(max(14px,var(--alto)) + 50px);margin:0;width:116px;gap:3px 4px;padding:5px 8px 6px;font-size:12px;white-space:nowrap}.energia u{height:6px}.fila span:nth-child(2){max-width:calc(100vw - 246px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.con-sets .fila span:nth-child(2){max-width:calc(100vw - 276px)}.contra .energia[data-de="1"]{left:auto;top:calc(max(14px,var(--alto)) + 50px);margin-top:62px}#marcador:has(#extra:not(:empty))~.indica{margin-top:31px}}
+@media(max-width:760px) and (min-height:481px){#marcador:has(#extra:not(:empty))~.indica{margin-top:31px}}
 @media(max-height:480px){#amplia-ayuda{width:min(300px,calc(26vw - 28px));font-size:14px}.indica{width:min(340px,calc(100vw - 412px - 2*max(14px,env(safe-area-inset-left))))}#aviso{top:30%}.pista{font-size:14px;line-height:1.25;padding:6px 12px}[data-estado=menu] #menu{grid-template-columns:auto minmax(0,1fr);width:min(700px,74vw)}h1{font-size:32px;margin-bottom:6px}#hojas button{font-size:21px;min-height:42px}#titulo{font-size:26px}.opcion{min-height:70px;padding:10px 16px}#cabeza{margin-bottom:8px}#practica{padding:6px 12px 8px}}
 .con-dedos{display:none}.tactil .con-dedos{display:block}.tactil .dedos-no{display:none!important}
 @media(max-width:760px){
@@ -318,7 +310,7 @@ h2{margin:0;font-size:40px}
 
     <div data-en="controles" id="controles">
       <section class="con-dedos ancho"><h3>En la pantalla</h3><dl>
-        <dt>Palanca</dt><dd>Sale donde pongas el dedo. Un poco, andas y apuntas; hasta el borde, corres, pero te cansas mucho más</dd>
+        <dt>Palanca</dt><dd>Sale donde pongas el dedo. Un poco, andas y apuntas; hasta el borde, corres, pero te quedas sin aire; parado lo recuperas</dd>
         <dt>Plano</dt><dd>Un toque, suave; mantenido, fuerte. Con la bola alta: un toque, bandeja; mantenido, víbora</dd>
         <dt>Remate</dt><dd>Con la bola alta: sin apuntar, te la traes a tu campo si lo mantienes cerca de la red; a un lado, por 3; hacia arriba, por 4</dd>
         <dt>Dejada</dt><dd>Corta, junto a la red. Hacia arriba, cortada al fondo</dd>
@@ -329,7 +321,7 @@ h2{margin:0;font-size:40px}
       </dl></section>
       <section class="dedos-no ancho"><h3>Teclado</h3><dl>
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar y apuntar</dd>
-        <dt><kbd>Shift</kbd></dt><dd>Mantenida, corres: llegas antes, pero te cansas mucho más</dd>
+        <dt><kbd>Shift</kbd></dt><dd>Mantenida, corres: llegas antes, pero te quedas sin aire. Parado lo recuperas</dd>
         <dt><kbd>Espacio</kbd></dt><dd>Plano: un toque, suave; mantenida, fuerte. Si viene alta: un toque, bandeja; mantenida, víbora</dd>
         <dt><kbd>B</kbd></dt><dd>Remate, si viene alta: solo, te la traes si lo mantienes cerca de la red; con A o D, por 3; con W, por 4. El por 3 sale también desde lejos y, cuanto más mantienes, más efecto pilla en la pared</dd>
         <dt><kbd>N</kbd></dt><dd>Dejada, corta junto a la red. Con W, cortado al fondo</dd>
@@ -361,7 +353,8 @@ h2{margin:0;font-size:40px}
       <section><h3>En la pista</h3>
         <p>Aro blanco: bola tuya. Aro azul oscuro: va tu compañero, salvo que prepares tú el golpe.</p>
         <p>Si la bola os da en el cuerpo, perdéis el punto. En el cristal sale limpia; en la malla se queda corta y se tuerce.</p>
-        <p>Todos empiezan al 100 % de energía y no se recupera: cansado se corre menos, se pega más flojo y se falla más.</p></section>
+        <p>El aro que rodea a tu jugador es su energía: baja al correr y al pegar, y sube cuando descansas. Sin ella corres menos, pegas más flojo y fallas más.</p>
+        <p>La parte oscura del aro es la resistencia que ya has gastado: crece poco a poco durante el partido y no vuelve.</p></section>
     </div>
     <div data-en="graficos">
       <fieldset><legend>Calidad</legend><div class="opciones cuatro">
@@ -381,11 +374,10 @@ h2{margin:0;font-size:40px}
 <div id="hud">
   <div id="mover"></div>
   <div id="marcador">
-    <div class="fila" id="fila-tu"><i></i><span>Vosotros</span><span class="sets"></span><span class="juegos">0</span><span class="puntos">0</span></div>
-    <div class="fila" id="fila-rival"><i></i><span>Rivales</span><span class="sets"></span><span class="juegos">0</span><span class="puntos">0</span></div>
+    <div class="fila" id="fila-tu"><i></i><span></span><span class="sets"></span><span class="juegos">0</span><span class="puntos">0</span></div>
+    <div class="fila" id="fila-rival"><i></i><span></span><span class="sets"></span><span class="juegos">0</span><span class="puntos">0</span></div>
     <div id="extra"></div>
   </div>
-  <div class="energia" data-de="0"><span>Tu energía</span><b>100 %</b><u><i></i></u></div>
   <div id="practica" hidden><b></b><span></span></div>
   <div id="botonera"><button id="pausar">Pausa</button></div>
   <div id="aviso" role="status"><strong></strong><span></span></div>

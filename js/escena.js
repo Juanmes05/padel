@@ -1,6 +1,6 @@
 // Lo que se ve en cada fotograma: bola, ayudas, cámaras y repeticiones, sobre la plaza (entorno.js y plaza.js) y las personas (jugadores.js). Solo lee el estado del partido.
 (function (P) {
-  const COLOR = { companero: '#071d4d', bola: '#dcf511', efecto: '#ffab2e', persona: ['#dcf511', '#ff8fcf'] }; // persona: la flecha y el aro de cada una, si juegan dos
+  const COLOR = { energia: ['#ff4a2e', '#ffae2b', '#5cf04a'], companero: '#071d4d', bola: '#dcf511', efecto: '#ffab2e', persona: ['#dcf511', '#ff8fcf'] }; // persona: la flecha y el aro de cada una, si juegan dos
 
   // Las cámaras, todas detrás de quien juega, para que arriba sea siempre hacia la red. Altura, distancia, cuánto acompaña a los lados, hacia dónde mira, zum y cuánto se asoma si alguien sale por la puerta.
   // `sigue`: además va y viene con el jugador, a esa distancia. `alta`: lo mismo en pantallas más altas que anchas.
@@ -72,15 +72,25 @@
     const plana = (geo, color, op) => { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, toneMapped: false })); o.rotation.x = -Math.PI / 2; o.visible = false; mundo.add(o); return o; };
     const sombra = plana(new THREE.CircleGeometry(BOLA * 1.45, 20), '#04142e', 0.5); sombra.visible = true;
     const efectos = ligero ? P.sinEfectos(THREE, render, escena, textura) : P.crearEfectos(THREE, { render, escena, V, potente, espejos: taller.espejos, entorno, bola }); for (const o of [bola, ...munecos.map((m) => m.g)]) efectos.reflejable(o);
+    // La energía de cada persona, en un aro a sus pies: lo vivo es el aliento de ahora; lo claro, hasta donde se puede recuperar; lo oscuro, la resistencia que ya no vuelve.
+    // Se vacía desde el lado de la cámara, que es el que nunca tapa el cuerpo. Los tres trozos son el mismo aro, y de cada uno se dibuja su parte.
+    const GAJOS = 180, aroEnergia = new THREE.RingGeometry(0.47, 0.63, GAJOS, 1, -Math.PI / 2);
+    const crearEnergia = () => ['#5cf04a', '#ffffff', '#06142c'].map((color, i) => plana(aroEnergia.clone(), color, [0.95, 0.5, 0.5][i]));
+    function pintarEnergia(a, h, entreno) {
+      const van = entreno ? 0 : Math.round(h.aliento * GAJOS), hay = entreno ? 0 : Math.max(van, Math.round(h.energia * GAJOS)), color = h.aliento < 0.25 ? 0 : h.aliento < 0.5 ? 1 : 2;
+      a.energia.forEach((o, i) => { const [de, hasta] = [[0, van], [van, hay], [hay, entreno ? 0 : GAJOS]][i]; o.visible = hasta > de; o.geometry.setDrawRange(de * 6, (hasta - de) * 6); o.position.set(h.x, 0.018, h.z); o.rotation.z = h.id === 1 ? 0 : Math.PI; });
+      if (a.color2 !== color) { a.color2 = color; a.energia[0].material.color.set(COLOR.energia[color]); }
+    }
     // Ayudas de una persona: dónde bota, dónde colocarse, a dónde apunta, su flecha y la fuerza que lleva.
     const crearAyudas = (color) => {
       const a = { color, carga1: new THREE.Color(color), aro: plana(new THREE.RingGeometry(0.24, 0.31, 36), '#ffffff', 0.9), punto: plana(new THREE.CircleGeometry(0.07, 16), '#ffffff', 0.9),
         diana: plana(new THREE.RingGeometry(0.36, 0.46, 40), color, 0.95), dianaF: plana(new THREE.CircleGeometry(0.36, 32), color, 0.3),
         ventana: plana(new THREE.RingGeometry(0.19, 0.26, 32), COLOR.efecto, 0.95), // por dónde va a entrar la bola que devuelves desde fuera: el hueco de la puerta o encima de la pared
         flecha: new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 4), new THREE.MeshBasicMaterial({ color, toneMapped: false })), // sobre el jugador que controlas, para no perderlo entre los cuatro
-        base: plana(new THREE.RingGeometry(0.44, 0.49, 40), color === COLOR.bola ? '#ffffff' : color, 0.45), carga: plana(new THREE.CircleGeometry(0.44, 36), color, 0.5) };
+        base: plana(new THREE.RingGeometry(0.44, 0.49, 40), color === COLOR.bola ? '#ffffff' : color, 0.45), // entrenando no hay cansancio: solo un aro fino
+        carga: plana(new THREE.CircleGeometry(0.44, 36), color, 0.5) };
       a.ventana.material.depthTest = false; a.ventana.renderOrder = 5; a.flecha.rotation.x = Math.PI; a.flecha.visible = false; mundo.add(a.flecha);
-      a.piezas = [a.aro, a.punto, a.diana, a.dianaF, a.ventana, a.flecha, a.base, a.carga]; return a;
+      a.energia = crearEnergia(); a.piezas = [a.aro, a.punto, a.diana, a.dianaF, a.ventana, a.flecha, a.base, a.carga, ...a.energia]; return a;
     };
     const ayudasDe = COLOR.persona.map(crearAyudas);
     const estela = new THREE.InstancedMesh(new THREE.SphereGeometry(BOLA * 0.89, 8, 6), new THREE.MeshBasicMaterial({ color: '#f4ffa0', transparent: true, opacity: 0.32, depthWrite: false }), 18);
@@ -257,7 +267,7 @@
       ventana.visible = !!ap?.cruce;
       if (ventana.visible) { ventana.position.set(ap.lado * P.C.MX, ap.cruce.y, ap.cruce.z); ventana.quaternion.copy(ve.quaternion); if (vuelta(id === -1 && partida)) ventana.quaternion.premultiply(MEDIA_VUELTA); }
       if (ap) for (const o of [diana, dianaF]) { o.material.color.set(ap.larga ? '#ff5b3a' : ap.efecto ? COLOR.efecto : a.color); o.position.x = amortiguar(o.position.x, ap.x, 22, dt); o.position.z = amortiguar(o.position.z, ap.larga ? Math.sign(ap.z) * 9.45 : ap.z, 22, dt); o.position.y = 0.022; o.scale.setScalar(ap.larga ? 1.4 : 1); } // si se va, en rojo, más grande y sin meterse bajo el cristal
-      flecha.visible = base.visible = true; flecha.position.set(h.x, 2.12 + m.alto + (calma ? 0 : Math.sin(t * 3) * 0.04), h.z); flecha.rotation.y = calma ? 0 : t * 1.5; base.position.set(h.x, 0.018, h.z);
+      flecha.visible = true; base.visible = !!partido.entreno; pintarEnergia(a, h, partido.entreno); flecha.position.set(h.x, 2.12 + m.alto + (calma ? 0 : Math.sin(t * 3) * 0.04), h.z); flecha.rotation.y = calma ? 0 : t * 1.5; base.position.set(h.x, 0.018, h.z);
       const c = h.tipo ? Math.max(0.12, h.fuerza) : 0; carga.material.color.copy(a.carga1).lerp(RAPIDA, c * c);
       carga.visible = c > 0.02; carga.position.set(h.x, 0.016, h.z); carga.scale.setScalar(Math.max(0.01, c));
     }

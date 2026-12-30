@@ -65,7 +65,7 @@
   }
 
   // ---- Marcador y avisos ---------------------------------------------------------------------
-  // Cómo se llama cada pareja en el marcador y cómo la nombra el juez.
+  // Cómo se llama cada pareja al acabar y cómo la nombra el juez.
   function nombres() {
     const { nombre } = datos.yo, sala = enRed(), { solos } = partido;
     if (sala?.mio && solos) { const [yo, , otro] = sala.equipo(), n = [yo.nombre, otro.perfil ? otro.nombre : 'Rival']; return { pantalla: n, voz: [n[0], otro.perfil ? n[1] : 'el rival'] }; }
@@ -74,8 +74,15 @@
     if (solos) return { pantalla: [nombre || 'Tú', 'Rival'], voz: [nombre || 'ti', 'el rival'] };
     const r = cfg.rival && menu.llamar(cfg.rival); return { pantalla: [menu.llamar('tu'), r || 'Rivales'], voz: [nombre ? menu.llamar('tu') : 'vosotros', r || 'los rivales'] };
   }
+  // En el marcador, cada pareja con las iniciales de los dos: MES/ELE. A quien lleva el ordenador se le llama igual que en línea.
+  function enCorto() {
+    const { nombre } = datos.yo, sala = enRed(), { solos } = partido, B = P.BOTS;
+    const n = sala?.mio ? sala.equipo().map((e) => P.iniciales(e.nombre)) : [P.iniciales(nombre) || (cfg.modo === 'una' ? 'TÚ' : 'J1'), cfg.modo === 'juntos' ? 'J2' : P.iniciales(B[1]), ...(cfg.rival ? P.parejaDe(cfg.rival).nombres : [B[2], B[3]]).map(P.iniciales)];
+    if (cfg.modo === 'contra') n[2] = 'J2';
+    return solos ? [n[0], n[2]] : [`${n[0]}/${n[1]}`, `${n[2]}/${n[3]}`];
+  }
   function pintarMarcador() {
-    const m = partido.marcador, sets = m.f.sets > 1, juegos = m.ganador ? m.historial.at(-1) : m.juegos, n = nombres().pantalla;
+    const m = partido.marcador, sets = m.f.sets > 1, juegos = m.ganador ? m.historial.at(-1) : m.juegos, n = enCorto();
     for (const [id, i] of [['tu', 0], ['rival', 1]]) {
       const q = i ? -1 : 1, fila = $('fila-' + id);
       fila.classList.toggle('saca', partido.sacador.id === q); fila.children[1].textContent = n[i];
@@ -89,14 +96,8 @@
   const EJERCICIO = { remate: 'Remates', bandeja: 'Bandejas', vibora: 'Víboras', globo: 'Globos', dejada: 'Dejadas', cristal: 'Salida de cristal', contrapared: 'Contrapared', puerta: 'Salir por la puerta' };
   function pintarPractica() { const q = partido.ensayos; $('practica').querySelector('b').textContent = !q.n ? EJERCICIO[partido.entreno] : q.racha > 1 ? `${q.racha} seguidas` : `${q.bien} de ${q.n}`; $('practica').querySelector('span').textContent = q.racha > 1 ? `${q.bien} de ${q.n} bien` : `Mejor racha: ${datos.marcas[partido.entreno] || 0}`; }
 
-  // Cada persona tiene su barra de energía y su columna de avisos; la segunda se copia de la primera. La energía de quien lleva el ordenador no se enseña.
-  const paneles = ['.energia', '.indica'].map((c) => { const a = document.querySelector(c), b = a.cloneNode(true); b.dataset.de = 1; b.hidden = true; a.after(b); return [a, b]; }), vistas = [-1, -1];
-  function pintarEnergia() {
-    partido.personas.forEach((j, i) => {
-      const n = Math.round(j.energia * 100), barra = paneles[0][i]; if (vistas[i] === n) return;
-      vistas[i] = n; barra.querySelector('b').textContent = n + ' %'; barra.querySelector('u i').style.width = n + '%'; barra.classList.toggle('baja', n < 30); barra.classList.toggle('media', n >= 30 && n < 60);
-    });
-  }
+  // Cada persona tiene su columna de avisos; la segunda se copia de la primera. Su energía es el aro que la rodea en la pista (escena.js).
+  const avisos = (() => { const a = document.querySelector('.indica'), b = a.cloneNode(true); b.dataset.de = 1; b.hidden = true; a.after(b); return [a, b]; })();
   let finAviso = 0;
   function avisar(titulo, detalle, ms = 1700, clase = '') {
     const a = $('aviso'); a.querySelector('strong').textContent = titulo; a.querySelector('span').textContent = detalle || '';
@@ -134,9 +135,8 @@
   }
   function comenzar(c, nuevo) {
     cfg = c; partido = nuevo; const n = partido.personas.length, hud = $('hud'); entrada.ponerPersonas(n); hud.className = [n > 1 ? 'dos ' + c.modo : '', c.entreno ? 'entreno' : '', c.tipo === 'online' ? 'online' : ''].join(' ').trim();
-    for (const p of paneles) p[1].hidden = n < 2; vistas.fill(-1); $('practica').hidden = !c.entreno;
-    paneles[0].forEach((b, i) => { b.querySelector('span').textContent = n < 2 ? 'Tu energía' : i ? 'Jugador 2' : datos.yo.nombre || 'Jugador 1'; });
-    $('aviso').className = ''; repite = 0; luego = null; ultimaRepeticion = -99; escena.dejarRepeticion(); poner('juego'); vestir(); pintarMarcador(); pintarEnergia(); if (c.entreno) pintarPractica();
+    avisos[1].hidden = n < 2; $('practica').hidden = !c.entreno;
+    $('aviso').className = ''; repite = 0; luego = null; ultimaRepeticion = -99; escena.dejarRepeticion(); poner('juego'); vestir(); pintarMarcador(); if (c.entreno) pintarPractica();
     guardarPartida(); $('lienzo').focus({ preventScroll: true });
   }
   const deAjustes = (tipo) => ({ tipo, nivel: ajustes.nivel, formato: ajustes.formato, puesto: ajustes.puesto, modo: ajustes.modo });
@@ -184,7 +184,7 @@
       return f;
     }));
     const e = partido.personas.map((j) => Math.round(j.energia * 100) + ' %');
-    $('final-peloteo').textContent = `Peloteo más largo: ${d.peloteoMax} golpes. ${e.length > 1 ? `Energía al acabar: ${e.join(' y ')}` : `Acabas con el ${e[0]} de energía`}`;
+    $('final-peloteo').textContent = `Peloteo más largo: ${d.peloteoMax} golpes. ${e.length > 1 ? `Resistencia al acabar: ${e.join(' y ')}` : `Acabas con el ${e[0]} de resistencia`}`;
     luego = { en: reloj + 1.6, hacer() { poner('final'); if (!$('revancha').hidden) $('revancha').focus({ preventScroll: true }); } };
   }
 
@@ -239,7 +239,7 @@
     cristal: (r) => `Déjala pasar y prepara el golpe con ${r.plano}: le pega a la vuelta`, contrapared: (r) => `Corre hacia atrás y mantén ${r.plano} con abajo pulsado`, puerta: (r) => `Mantén ${r.plano}: sales solo a por ella` };
   const pon = (n, texto) => { if (n.textContent !== texto) n.textContent = texto; n.hidden = !texto; };
   function indicaciones(j, i) {
-    const p = partido, panel = paneles[1][i], q = (c) => panel.querySelector(c), r = entrada.rotulos(i), sacas = p.sacador === j, saque = sacas && ['saque', 'cargando'].includes(p.fase), viene = p.vieneAlHumano(j), facil = p.nivel !== 'dificil';
+    const p = partido, panel = avisos[i], q = (c) => panel.querySelector(c), r = entrada.rotulos(i), sacas = p.sacador === j, saque = sacas && ['saque', 'cargando'].includes(p.fase), viene = p.vieneAlHumano(j), facil = p.nivel !== 'dificil';
     panel.classList.toggle('flechas', r.flechas); q('.fuerza').hidden = !saque;
     if (saque) q('.aguja').style.left = p.carga * 100 + '%';
     if (!p.entreno) { for (const c of ['.pista', '.alta', '.remate', '.vuelta']) q(c).hidden = true; return; } // en un partido no sale nada escrito: solo la barra del saque
@@ -329,7 +329,7 @@
           escena.evento(e, enMenu ? null : partido); if (!enMenu) { sonido.evento(e, partido); narrar(e); } else if (e.tipo === 'final') partido = deFondo();
         }
         if (!enMenu) {
-          pintarEnergia(); partido.personas.forEach(indicaciones);
+          partido.personas.forEach(indicaciones);
           if (repite && reloj >= repite) { repetirJugada(); return; }
           if (!repite && luego && reloj >= luego.en) { const { hacer } = luego; luego = null; hacer(); }
         }

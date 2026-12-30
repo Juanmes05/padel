@@ -5,19 +5,21 @@
 
   // Todo lo que se toca para ajustar la dificultad está aquí.
   const NIVELES = {
-    facil:   { vel: 2.9, reaccion: 0.42, error: 0.95, juicio: 0.5,  colocacion: 0.35, potencia: 0.45, ayuda: 4.0, solo: true,  corto: 0.55, efecto: 0.25, dejada: 0.08, sale: 7, reflejo: 0.4, salva: 0.7 },
-    normal:  { vel: 3.6, reaccion: 0.28, error: 0.58, juicio: 0.8,  colocacion: 0.65, potencia: 0.7,  ayuda: 2.6, solo: false, corto: 0.35, efecto: 0.6,  dejada: 0.16, sale: 7.2, reflejo: 0.6, salva: 0.4 },
-    dificil: { vel: 4.2, reaccion: 0.2, error: 0.42,  juicio: 0.95, colocacion: 0.88, potencia: 0.95, ayuda: 1.5, solo: false, corto: 0.2,  efecto: 0.75, dejada: 0.18, sale: 7.4, reflejo: 0.78, salva: 0.1 },
+    facil:   { vel: 2.45, reaccion: 0.42, error: 0.95, juicio: 0.5,  colocacion: 0.35, potencia: 0.45, ayuda: 4.0, solo: true,  corto: 0.55, efecto: 0.25, dejada: 0.08, sale: 6.3, reflejo: 0.4, salva: 0.7 },
+    normal:  { vel: 3.05, reaccion: 0.28, error: 0.58, juicio: 0.8,  colocacion: 0.65, potencia: 0.7,  ayuda: 2.6, solo: false, corto: 0.35, efecto: 0.6,  dejada: 0.16, sale: 6.5, reflejo: 0.6, salva: 0.4 },
+    dificil: { vel: 3.55, reaccion: 0.2, error: 0.42,  juicio: 0.95, colocacion: 0.88, potencia: 0.95, ayuda: 1.5, solo: false, corto: 0.2,  efecto: 0.75, dejada: 0.18, sale: 6.5, reflejo: 0.78, salva: 0.1 },
   }; // corto: globos que se le quedan cortos · efecto: remates que intenta sacar de la pista o traerse · dejada: las que hace con los rivales atrás · sale: velocidad al ir a por la bola fuera (0: no va)
   // reflejo: veces que mete la pala cuando una bola rápida le viene al cuerpo sin tiempo de reaccionar · salva: lo mismo para la persona cuando no ha preparado el golpe
-  const ANDAR = 2.7, CORRER = 5.6, ERROR_JUGADOR = 0.16; // la persona anda y, con Shift, corre
-  const SOLOS = { persona: 1.15, ia: { facil: 1.4, normal: 1.45, dificil: 1.3 }, reaccion: 0.7, gasto: 0.8 }; // uno contra uno: hay que tapar la pista entera, así que los dos corren más y el ordenador arranca antes. gasto: para acabar igual de cansado que en dobles
+  const ANDAR = 2.3, CORRER = 4.8, ERROR_JUGADOR = 0.16; // la persona anda y, con Shift, corre
+  const SOLOS = { persona: 1.22, ia: { facil: 1.5, normal: 1.55, dificil: 1.4 }, reaccion: 0.7, gasto: 0.8 }; // uno contra uno: hay que tapar la pista entera, así que los dos corren más y el ordenador arranca antes. gasto: para acabar igual de cansado que en dobles
   const BOLA_MANO = [0.08, 1, -0.62], BOLA_SAQUE = [0.52, 0.8, -0.6], BOTE_SAQUE = 0.62; // saque: de la mano al golpe, vista por quien saca
-  const VEL_FUERA = 7.8;                    // carrera del jugador a por una bola que ha salido de la pista
-  const A_TOPE = 5;                         // velocidad a la que pegar en carrera estropea del todo el golpe
-  // Energía de cada jugador: empieza en 1 y solo baja. Gasta sobre todo correr; andar, muy poco. El gasto se reparte según lo que dura el partido.
+  const VEL_FUERA = 6.8;                    // carrera del jugador a por una bola que ha salido de la pista
+  const A_TOPE = 4.25;                      // velocidad a la que pegar en carrera estropea del todo el golpe
+  // Cada jugador tiene dos depósitos. `energia` es la resistencia total: empieza en 1 y solo baja, sobre todo corriendo; el gasto se reparte según lo que dura el partido.
+  // `aliento` es la del momento: baja al esprintar y al pegar, y vuelve descansando, pero solo hasta donde deje la total. Es la que se nota al jugar.
   const GASTO = { rapido: 0.0122, set: 0.0062, partido: 0.0027 }, FONDO = 0.1;
-  const LENTO = 0.24, TORPE = 0.6, FLOJO = 0.2; // cansado del todo: cuánta velocidad pierde, cuánto más falla y cuánta fuerza le falta
+  const ALIENTO = { corre: 0.24, golpe: 0.03, fuerza: 0.09, vuelve: 0.13, trote: 0.55 }; // por segundo a tope de carrera · por golpe, y lo que añade darle con todo · por segundo parado · hasta qué parte de su carrera se recupera
+  const LENTO = 0.3, TORPE = 0.6, FLOJO = 0.2, AGUANTA = 1.5; // sin aliento: cuánta velocidad pierde, cuánto más falla y cuánta fuerza le falta. AGUANTA: al principio apenas se nota; el último tramo, mucho
   const ALCANCE = 1.25, ALTO = 1.95, ALTURA_MAX = 2.8, COMODA = 2.6, ACEL = 34; // COMODA: más arriba hay que saltar mucho, así que deja que la bola baje
   const CONTRA = 5.2;                       // a partir de cuántos metros de la red se puede jugar de contrapared
   const PELOTEO = 0.08;                     // error extra por golpe a partir del octavo del mismo punto
@@ -110,9 +112,9 @@
   // Busca el mejor bote para que un remate desde `p` haga ese efecto. Devuelve null si desde ahí no sale:
   // el por 4 pide estar muy cerca de la red; el por 3, algo menos; traerla, estar cerca y pegarle fuerte.
   // `gira`: cuánto efecto de lado lleva el por 3. Cuanto más fuerte, más, y más cuesta salir a buscarla; aun a tope, algunas se devuelven.
-  const giraCon = (c) => limitar((c - 0.4) / 0.5, 0, 1), GIRA_IA = 0.25; // el ordenador le saca menos, para que se pueda ir a por las suyas
+  const giraCon = (c) => limitar((c - 0.4) / 0.5, 0, 1), GIRA_IA = 0.45; // el ordenador le saca menos, para que se pueda ir a por las suyas
   // A qué velocidad sale cada remate (m/s), según la fuerza `c` y los metros `d` hasta la red. El de traérsela pide mantener más cuanto más lejos.
-  const VEL = { por4: (c) => 30 + 12 * c, por3: (c) => 28.5 + 7.5 * c, vuelve: (c, d) => 11 + 28 * c * c - 4 * Math.max(0, d - 3) };
+  const VEL = { por4: (c) => 30 + 12 * c, por3: (c) => 26 + 6 * c, vuelve: (c, d) => 11 + 28 * c * c - 4 * Math.max(0, d - 3) };
   const VUELVE_MIN = 21; // más despacio no vuelve desde ningún sitio, y buscarlo cuesta caro: apuntar lento lleva hasta siete veces más
 
   function buscarEfecto(p, tipo, ax, c, xRivales, gira = giraCon(c)) {
@@ -183,7 +185,7 @@
       const otro = puesto === 'drive' ? 'reves' : 'drive';
       this.todos = [this.#jugador(0, 1, puesto), this.#jugador(1, 1, otro), this.#jugador(2, -1, 'drive'), this.#jugador(3, -1, 'reves')];
       this.personas = this.mandos.map((n) => this.todos[n]); this.yo = this.todos[0];
-      this.todos.forEach((j, i) => { j.energia = energias?.[i] ?? 1; });
+      this.todos.forEach((j, i) => { j.energia = j.aliento = energias?.[i] ?? 1; });
       if (solos) this.todos[1].ausente = this.todos[3].ausente = true;
       this.parejas = solos ? { [1]: [this.todos[0]], [-1]: [this.todos[2]] } : { [1]: this.todos.slice(0, 2), [-1]: this.todos.slice(2) };
       this.va = { [1]: null, [-1]: null };      // quién va a por la bola en cada pareja
@@ -198,21 +200,26 @@
     // Rasgos de cada uno, 1 si es del montón: mano (1 diestro, -1 zurdo), lo que corre, lo fuerte que pega, lo que falla y lo que se cansa.
     #jugador(n, id, puesto) {
       const { mano = 1, vel = 1, pot = 1, error = 1, gasto = 1, cal } = this.rasgos[n] || {}, lleva = (i) => this.mandos.includes(i) || this.remotos.includes(i), humano = lleva(n), socio = !this.solos && lleva(n ^ 1); // en fácil, el compañero de una persona juega algo mejor
-      return { n, id, puesto, px: id * (puesto === 'drive' ? 1 : -1), humano, remoto: this.remotos.includes(n), entrada: QUIETO, suelta: null, mano, r: this.#piernas({ vel, pot, error, gasto }, humano), energia: 1, corre: false, cal: this.#listo({ ...NIVELES[socio && !humano && this.nivel === 'facil' ? 'normal' : this.nivel], ...cal }), x: 0, z: id * 7.5, vx: 0, vz: 0, tipo: null, prep: 0, fuerza: 0, plan: null,
+      return { n, id, puesto, px: id * (puesto === 'drive' ? 1 : -1), humano, remoto: this.remotos.includes(n), entrada: QUIETO, suelta: null, mano, r: this.#piernas({ vel, pot, error, gasto }, humano), energia: 1, aliento: 1, corre: false, cal: this.#listo({ ...NIVELES[socio && !humano && this.nivel === 'facil' ? 'normal' : this.nivel], ...cal }), x: 0, z: id * 7.5, vx: 0, vz: 0, tipo: null, prep: 0, fuerza: 0, plan: null,
         desdeGolpe: 9, contacto: null, bloqueado: false, buffer: 0, dir: { x: 0, z: 0 }, pegada: 0.6, ia: { espera: 0, dejar: false, reflejo: true }, tPeligro: 0, peligro: null };
     }
     #piernas(r, humano) { return this.solos ? { ...r, vel: r.vel * (humano ? SOLOS.persona : SOLOS.ia[this.nivel]), gasto: r.gasto * SOLOS.gasto } : r; }
     #listo(cal) { if (this.solos) cal.reaccion *= SOLOS.reaccion; return cal; }
     // Jugando uno contra uno no hay compañero: undefined.
     companero(j) { return this.parejas[j.id].find((o) => o !== j); }
-    // Lo que le quita o le añade el cansancio: 1 con toda la energía y 1 + k sin nada.
-    #cansado(j, k) { return 1 + k * (1 - j.energia); }
+    // Lo que le quita o le añade el cansancio: 1 con el aliento entero y 1 + k sin nada.
+    #cansado(j, k) { return 1 + k * (1 - j.aliento) ** AGUANTA; }
     #aTope(j) { return j.r.pot * (REMATE + (1 - REMATE) * this.#cansado(j, -FLOJO)); } // la fuerza de su remate manteniendo hasta el final
     #corriendo(j) { return (j.humano ? CORRER : j.cal.vel) * j.r.vel * this.#cansado(j, -LENTO); }
     #fuera(j) { return (j.humano ? VEL_FUERA : j.cal.sale) * j.r.vel * this.#cansado(j, -LENTO); }
     #ritmo(j) { return j.humano && !j.corre ? ANDAR : this.#corriendo(j); } // a lo que va ahora mismo por la pista
     // Cuanto más cansado, más despacio baja: por largo que sea el partido, se acerca a FONDO sin llegar.
     #gastar(j, cuanto) { if (!this.entreno) j.energia -= GASTO[this.marcador.formato] * j.r.gasto * cuanto * (j.energia - FONDO) / (1 - FONDO); }
+    // El aliento. `u`: a qué parte de su carrera va. Parado se recupera del todo en unos segundos; andando, menos; de trote en adelante, se gasta.
+    #respirar(j, u, dt) {
+      const { corre, vuelve, trote } = ALIENTO, k = u < trote ? (vuelve * (1 - u / trote)) / Math.max(0.6, j.r.gasto) : -corre * j.r.gasto * Math.min(1, (u - trote) / (1 - trote));
+      if (!this.entreno) j.aliento = limitar(j.aliento + k * dt, 0, j.energia);
+    }
     // Lado que cubre ahora mismo: el suyo, salvo que se hayan cruzado durante el punto.
     #cubre(j) { const o = this.companero(j); return o && (j.x - o.x) * j.px < -0.8 ? -j.px : j.px; }
 
@@ -237,11 +244,13 @@
         j.desdeGolpe += dt;
         if (j.ausente) continue;
         if (j.humano && !j.entrada.golpe) j.bloqueado = false;
-        if (this.fase === 'colocar') this.#irA(j, j.destino.x, j.destino.z, dt, esFuera(j.x) ? 6.5 : 4.4);
+        if (this.fase === 'colocar') this.#irA(j, j.destino.x, j.destino.z, dt, esFuera(j.x) ? 5.5 : 3.75);
         else if (j.humano) this.#humano(j, j.entrada, dt);
         else if (this.entreno) this.#ayudante(j, dt);
         else this.#ia(j, dt);
-        if (this.fase !== 'colocar' && this.fase !== 'partido') { const u = Math.min(1.4, Math.hypot(j.vx, j.vz) / ((j.humano ? CORRER : j.cal.vel) * j.r.vel)); this.#gastar(j, (0.03 + 0.04 * u + 0.93 * u ** 4) * dt); }
+        const u = Math.min(1.4, Math.hypot(j.vx, j.vz) / ((j.humano ? CORRER : j.cal.vel) * j.r.vel));
+        if (this.fase !== 'colocar' && this.fase !== 'partido') this.#gastar(j, (0.03 + 0.04 * u + 0.93 * u ** 4) * dt);
+        this.#respirar(j, this.fase === 'colocar' ? 0.2 : u, dt); // volviendo a su sitio entre puntos, descansa
       }
 
       if (this.fase === 'colocar') {
@@ -611,7 +620,7 @@
       if (p && !p.contra && !b.fuera && this.#lejano(j, p) && this.#alPaso(j)?.t > this.t + C.DT * 6) return false; // aún le va a quedar mejor
       const pasa = p && !p.contra && (this.#lejano(j, p) || p.t - this.t < 0.25) && b.vz * j.id > 0 && (b.z - j.z) * j.id > -0.2; // ya la tiene al lado: no deja que se le vaya detrás
       // Fuera, esperarla más allá solo quita ángulo para meterla por la puerta: si ya la tiene cómoda, le pega.
-      const yaFuera = p && b.fuera && b.y < ALTO && (p.bola.z - b.z) * j.id < -0.6 && (seVa || Math.hypot(b.x - j.x, b.z - j.z) < 1.05);
+      const yaFuera = p && b.fuera && b.y < 1.25 && (p.bola.z - b.z) * j.id < -0.6 && (seVa || Math.hypot(b.x - j.x, b.z - j.z) < 1.05);
       if (p && p.llega && !(p.corriendo && !j.corre) && !pasa && !yaFuera && p.t > this.t + C.DT * 2 && !(seVa && !p.contra && Math.hypot(b.x - j.x, b.z - j.z) > ALCANCE - 0.2)) return false;
       this.#golpear(j, tipo, apunta);
       return true;
@@ -635,7 +644,7 @@
       const plano = clase === 'remate' && !especial && j.humano && quiereDe(a)[0] === 'vuelve'; // la B sola remata siempre, aunque no se la traiga
       if (especial || plano) c = cr; else if (clase === 'remate') clase = c >= VIBORA ? 'vibora' : 'bandeja'; // desde ahí no sale
       const tiro = clase === 'globo' && !j.humano ? { z: 8.4, t: 1.62 + 0.43 * c + (this.azar() < 0.35 ? 0.49 * this.azar() : 0), margen: 1.4, ef: 0 } : TIROS[clase](a, c, Math.abs(b.z)); // el ordenador mide sus globos; algunos los sube más
-      j.pegada = c; this.#gastar(j, 0.05 + 0.3 * c);
+      j.pegada = c; this.#gastar(j, 0.05 + 0.3 * c); if (!this.entreno) j.aliento = Math.max(0, j.aliento - (ALIENTO.golpe + ALIENTO.fuerza * c) * j.r.gasto);
       // Fallan más: los golpes sin preparar, muy fuertes, en carrera o estirado, las bolas muy bajas y los peloteos largos.
       const carrera = Math.min(1, Math.hypot(j.vx, j.vz) / A_TOPE);
       const sigma = ((j.humano ? ERROR_JUGADOR : ERROR_JUGADOR * 0.6 + 0.5 * j.cal.error)
@@ -776,7 +785,7 @@
         if (plan && mia && (plan.fuera || Math.hypot(plan.x - j.x, plan.z - j.z) <= this.n.ayuda)) { this.#irA(j, plan.x, plan.z, dt, plan.fuera ? this.#fuera(j) : ritmo); vx = null; }
         if (this.#intentarGolpe(j, j.tipo, dir)) return;
       } else if (this.n.solo && plan && mia && largo < 0.1 && !this.prediccion().sale) {
-        this.#irA(j, plan.x, plan.z, dt, plan.fuera ? this.#fuera(j) : plan.corriendo ? Math.max(ritmo, 3.75) : ritmo); vx = null; // en fácil va él solo, y trota si hace falta
+        this.#irA(j, plan.x, plan.z, dt, plan.fuera ? this.#fuera(j) : plan.corriendo ? Math.max(ritmo, 3.2) : ritmo); vx = null; // en fácil va él solo, y trota si hace falta
       } else if (plan?.fuera && dir.x * plan.x > 0.3 && j.x * plan.x > 0 && Math.abs(j.x) > 3 && !esFuera(j.x) && Math.abs(j.z) < 3.5) {
         this.#irA(j, Math.sign(plan.x) * (FUERA + 0.1), j.id * PASO, dt, this.#fuera(j)); vx = null; // empujar hacia la puerta la cruza
       } else if (!plan?.fuera && (esFuera(j.x) ? largo < 0.1 || dir.x * j.x < -0.3 : j.vuelve && largo < 0.1)) {

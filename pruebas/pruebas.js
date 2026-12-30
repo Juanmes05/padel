@@ -425,7 +425,7 @@ test('dobles: en el desempate también rota el saque entre los cuatro', () => {
 test('dobles: solo resta el que toca y cada uno va a las bolas de su lado', () => {
   // Bola de fondo de los rivales a cada lado de la pista, con la pareja esperando atrás.
   const quienVa = (x, saque) => {
-    const p = new Partido({ demo: true, azar: semilla(5) }), v = resolverTiro({ x: 0, y: 1, z: -7 }, { x, z: saque ? 5 : 7 }, { t: 1, margen: 0.4 });
+    const p = new Partido({ demo: true, azar: semilla(5) }), v = resolverTiro({ x: 0, y: 1, z: -7 }, { x, z: saque ? 5 : 7 }, { t: saque ? 1.35 : 1, margen: 0.4 }); // un saque tranquilo: tiene que cruzar la pista
     p.fase = 'juego'; if (saque) { p.restador = p.companero(p.yo); p.arb.saque(-1, Math.sign(x)); } else p.arb.golpe(-1);
     Object.assign(p.bola, { x: 0, y: 1, z: -7, ...v, ef: 0, fuera: false });
     for (const j of p.parejas[1]) Object.assign(j, { x: j.px * 2.4, z: 7.4 });
@@ -510,7 +510,7 @@ test('un toque corto pega suave y mantener el botón, fuerte; y cada golpe tiene
   const suave = pega('plano', 0.05), fuerte = pega('plano', 1), corte = pega('corte', 1), vibora = pega('plano', 1, true), remate = pega('remate', 1, true, 0.7, { x: 1 }), flojo = pega('plano', 0.05, true);
   assert.ok(pega('plano', 0.05, false, 1.4) < 70, 'un toque dado pronto no caduca');
   assert.ok(fuerte > suave * 1.6, `plano: ${suave} y ${fuerte} km/h`); assert.ok(corte < 50, `cortado: ${corte} km/h`);
-  assert.ok(remate > 120 && remate > vibora * 1.15 && vibora > flojo * 1.7, `por alto: ${flojo}, ${vibora} y ${remate} km/h`);
+  assert.ok(remate > 115 && remate < 130 && remate > vibora * 1.15 && vibora > flojo * 1.7, `por alto: ${flojo}, ${vibora} y ${remate} km/h`);
 });
 
 test('los cuerpos salen cerrados, con la altura de una persona y cada punto atado a sus huesos', () => {
@@ -544,5 +544,6 @@ test('un remate por 3 a tope sigue siendo bueno, pero los rivales salen por la p
     }
     return c;
   };
-  for (const nivel of ['normal', 'dificil']) { const c = cuenta(nivel), q = nivel + ' ' + JSON.stringify(c); assert.ok(c.n > 120 && c.salen > c.n * 0.2, q); assert.ok(c.vuelven / c.salen > 0.2 && c.vuelven / c.salen < 0.6, q); assert.ok(c.directos > c.n * 0.12, q); }
+  // Va con menos fuerza a propósito: si están esperándola atrás, la salvan más de la mitad de las veces. Los difíciles, más.
+  for (const [nivel, gana] of [['normal', 0.12], ['dificil', 0.06]]) { const c = cuenta(nivel), q = nivel + ' ' + JSON.stringify(c); assert.ok(c.n > 120 && c.salen > c.n * 0.2, q); assert.ok(c.vuelven / c.salen > 0.3 && c.vuelven / c.salen < 0.8, q); assert.ok(c.directos > c.n * gana, q); }
 });

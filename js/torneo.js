@@ -25,6 +25,11 @@
     const f = FUERTES.map((k) => d?.[k]); if (f.every((n) => Number.isInteger(n) && n >= 1 && n <= 5) && f.reduce((a, b) => a + b, 0) <= TOTAL) FUERTES.forEach((k, i) => { p[k] = f[i]; });
     return p;
   }
+  // Un nombre en tres letras, como en los marcadores de la tele: el apellido si lo lleva, y sin tildes. Mesa, MES; Iván, IVA; Leo Peña, PEÑ; Jugador 2, J2.
+  function iniciales(nombre) {
+    const w = String(nombre).normalize('NFD').replace(/[\u0300-\u0302\u0304-\u036f]/g, '').normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean), ultima = w.at(-1) || '';
+    return (w.length > 1 && /^\d+$/.test(ultima) ? w[0][0] + ultima : w.length > 1 && ultima.length > 2 ? ultima : w.join('')).slice(0, 3).toLocaleUpperCase('es');
+  }
   const rasgosDe = (p) => ({ mano: p.mano, pot: 1 + 0.06 * (p.potencia - 3), error: 1 - 0.14 * (p.control - 3), vel: 1 + 0.05 * (p.velocidad - 3), gasto: 1 - 0.18 * (p.resistencia - 3) });
   const ropaDe = (p) => ({ tipo: p.tipo, pelo: p.tipo === 'mujer' ? 'coleta' : 'corto', gorra: p.gorra, piel: p.piel, cabello: p.cabello, camiseta: p.camiseta, pantalon: p.pantalon, detalle: p.pantalon === p.camiseta ? '#c4492a' : p.pantalon, zapatilla: '#f1f1ee', tocado: p.pantalon, dorsal: p.dorsal, barba: p.tipo === 'mujer' ? 0 : 0.55, pala: p.pala });
 
@@ -106,5 +111,5 @@
     return azar() < 0.35 ? [set(ganaA), set(!ganaA), set(ganaA)] : [set(ganaA), set(ganaA)];
   }
 
-  Object.assign(P, { TOTAL, FUERTES, COLORES, perfil, rasgosDe, ropaDe, PAREJAS, RONDAS, parejaDe, rasgosPareja, ropaPareja, distinta, Torneo });
+  Object.assign(P, { TOTAL, FUERTES, COLORES, perfil, iniciales, rasgosDe, ropaDe, PAREJAS, RONDAS, parejaDe, rasgosPareja, ropaPareja, distinta, Torneo });
 })((globalThis.Padel ??= {}));

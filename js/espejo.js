@@ -15,7 +15,7 @@
       r: [a.golpeador, a.cuadro, a.esSaque ? 1 : 0, a.botes, a.cinta ? 1 : 0, a.red ? 1 : 0, a.salio, a.cerrado ? 1 : 0, p.pared ? 1 : 0],
       j: p.todos.map((j) => {
         const l = [j.x, j.z, j.vx, j.vz, j.energia, j.prep, j.fuerza, Math.min(9, j.desdeGolpe), j.pegada].map(r3), q = j.plan; l.push(TIPOS.indexOf(j.tipo), j.humano ? 1 : 0);
-        l.push(q ? [q.x, q.z, q.t, q.lado, q.alto ? 1 : 0, q.volea ? 1 : 0, q.fuera ? 1 : 0, q.llega ? 1 : 0, q.corriendo ? 1 : 0, q.bola.x, q.bola.y, q.bola.z, q.bola.t, q.pared ? 1 : 0, q.contra ? 1 : 0].map(r3) : 0, REMATES.indexOf(p.intencion(j)), q && j.tipo ? CLASES.indexOf(p.prepara(j, q)) : 0); return l;
+        l.push(q ? [q.x, q.z, q.t, q.lado, q.alto ? 1 : 0, q.volea ? 1 : 0, q.fuera ? 1 : 0, q.llega ? 1 : 0, q.corriendo ? 1 : 0, q.bola.x, q.bola.y, q.bola.z, q.bola.t, q.pared ? 1 : 0, q.contra ? 1 : 0].map(r3) : 0, REMATES.indexOf(p.intencion(j)), q && j.tipo ? CLASES.indexOf(p.prepara(j, q)) : 0, r3(j.aliento)); return l;
       }),
     };
   }
@@ -92,7 +92,7 @@
       if (a.n !== this.predN) { this.predN = a.n; this.pred = null; }
       T.forEach((j, i) => {
         const p = a.j[i], q = b.j[i], w = p[11], mio = i === 0;
-        j.humano = !!p[10]; j.piensa = REMATES[p[12]] || null; j.dara = CLASES[p[13]] || null; j.energia = p[4]; j.desdeGolpe = p[7] + dt; j.pegada = p[8];
+        j.humano = !!p[10]; j.piensa = REMATES[p[12]] || null; j.dara = CLASES[p[13]] || null; j.energia = p[4]; j.aliento = mezcla(p[14], q[14], u); j.desdeGolpe = p[7] + dt; j.pegada = p[8];
         const antes = j.plan; j.plan = w ? { x: w[0], z: w[1], t: w[2], lado: w[3], alto: !!w[4], volea: !!w[5], fuera: !!w[6], llega: !!w[7], corriendo: !!w[8], pared: !!w[13], contra: !!w[14], bola: { x: w[9], y: w[10], z: w[11], t: w[12], fuera: !!w[6] } } : null; if (!antes || !j.plan) j.vueltas = null;
         if (mio) return; // a uno mismo se le mueve aquí, sin esperar
         Object.assign(j, { x: mezcla(p[0], q[0], u) + p[2] * v, z: mezcla(p[1], q[1], u) + p[3] * v, vx: mezcla(p[2], q[2], u), vz: mezcla(p[3], q[3], u), prep: mezcla(p[5], q[5], u), fuerza: mezcla(p[6], q[6], u), tipo: TIPOS[p[9]] });

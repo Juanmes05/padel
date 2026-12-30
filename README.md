@@ -12,6 +12,8 @@ Pádel en 3D para el navegador, uno contra uno o dos contra dos, en una pista mo
 
 Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `B` remate, `N` dejada, `M` globo, `C` cambia de cámara, `F` pantalla completa, `P` pausa. Con la bola alta, un toque de `Espacio` es bandeja y mantenido, víbora; con `B` se remata: sola, te la traes si la mantienes cerca de la red; con `A` o `D`, por 3; con `W`, por 4. El por 3 sale también desde lejos y, cuanto más fuerte, más efecto pilla en el cristal del fondo. Con la bola ya botada, `S` + `Espacio` es una contrapared. El globo sube y se alarga cuanto más lo mantienes, y se puede ir. También con mando o en el móvil: ahí la palanca sale donde pongas el dedo, y si lo llevas hasta el borde, corres.
 
+Cada jugador tiene una resistencia total, que se gasta poco a poco y no vuelve, y una energía del momento, que baja al correr y al pegar y sube al descansar, pero solo hasta donde deje la total. Sin ella se corre menos, se pega más flojo y se falla más. Se ve en el aro que rodea a tu jugador: lo verde es la energía que tienes ahora, lo claro hasta dónde te puedes recuperar y lo oscuro la resistencia ya gastada. En los entrenamientos nadie se cansa. En el marcador, cada pareja sale con las tres primeras letras de cada jugador (MES/ELE).
+
 ## La plaza
 
 Está en `js/plaza.js` y se dibuja entera con código, a escala y a partir de fotos: el Teatro Garnelo a la izquierda, la Ermita de la Rosa al fondo y la Tercia a la derecha. El plano sale de [OpenStreetMap](https://www.openstreetmap.org/copyright) (© colaboradores de OpenStreetMap, licencia ODbL). Es una recreación: hay detalles simplificados y no lleva marcas ni nombres de comercios.
