@@ -65,8 +65,8 @@
     contrapared: (a, c) => ({ z: 6.6 + 0.9 * c, vel: 14, t: 2.1 - 0.6 * c, margen: 0.3, ef: 0 }),
     bandeja: (a, c) => ({ z: 7.6 - a.z * 1.2, vel: 10.5 + 5 * c, margen: 0.3, ef: -1 }),
     vibora: (a, c) => ({ z: 7.2 - a.z * 1.2, vel: 13.5 + 12 * c, margen: 0.18, ef: -1 }),
-    // El que no lleva fuerza para traértela: más plano y hondo, y nunca tan fuerte como para que vuelva sola.
-    remate: (a, c) => ({ z: 6.4 - a.z * 1.9, vel: Math.min(27, 19 + 10 * c), margen: 0.1, ef: 0.3 }),
+    // El que no lleva fuerza para traértela: plano, hondo y duro. Sin efecto casi nunca vuelve solo; encima de la red sí volvería, y ahí va más suave.
+    remate: (a, c, d) => ({ z: 6.6 - a.z * 1.7, vel: Math.min(23 + 10 * c, 23 + 2.5 * d), margen: 0.1, ef: 0 }),
     fuera:  (a, c) => ({ z: 5.6 - a.z * 2, vel: 12 + 4 * c, margen: 0.3, ef: 0 }),
   };
   // Qué golpe sale de verdad según el botón y cómo llega la bola: alta, sin botar o por fuera de la pista.
@@ -111,12 +111,14 @@
   // el por 4 pide estar muy cerca de la red; el por 3, algo menos; traerla, estar cerca y pegarle fuerte.
   // `gira`: cuánto efecto de lado lleva el por 3. Cuanto más fuerte, más, y más cuesta salir a buscarla; aun a tope, algunas se devuelven.
   const giraCon = (c) => limitar((c - 0.4) / 0.5, 0, 1), GIRA_IA = 0.25; // el ordenador le saca menos, para que se pueda ir a por las suyas
-  // A qué velocidad sale cada remate (m/s), según la fuerza `c` y los metros `d` hasta la red. El de traérsela pide mantener casi hasta el final y pierde mucho al alejarse.
-  const VEL = { por4: (c) => 30 + 12 * c, por3: (c) => 28.5 + 7.5 * c, vuelve: (c, d) => 13 + 26 * c ** 3 - 5 * Math.max(0, d - 2.5) };
+  // A qué velocidad sale cada remate (m/s), según la fuerza `c` y los metros `d` hasta la red. El de traérsela pide mantener más cuanto más lejos.
+  const VEL = { por4: (c) => 30 + 12 * c, por3: (c) => 28.5 + 7.5 * c, vuelve: (c, d) => 11 + 28 * c * c - 4 * Math.max(0, d - 3) };
+  const VUELVE_MIN = 21; // más despacio no vuelve desde ningún sitio, y buscarlo cuesta caro: apuntar lento lleva hasta siete veces más
 
   function buscarEfecto(p, tipo, ax, c, xRivales, gira = giraCon(c)) {
     if (tipo === 'por3' && Math.abs(p.z) > 8.4) return null; // pegado al cristal propio no sale
     const lado = p.z > 0 ? 1 : -1, { xs, zs } = EFECTOS[tipo], vel = VEL[tipo](c, Math.abs(p.z));
+    if (tipo === 'vuelve' && vel < VUELVE_MIN) return null;
     let mejor = null;
     for (const x0 of xs) {
       const x = tipo === 'por3' ? x0 * Math.sign(ax || -p.x || 1) : x0;
@@ -205,6 +207,7 @@
     companero(j) { return this.parejas[j.id].find((o) => o !== j); }
     // Lo que le quita o le añade el cansancio: 1 con toda la energía y 1 + k sin nada.
     #cansado(j, k) { return 1 + k * (1 - j.energia); }
+    #aTope(j) { return j.r.pot * (REMATE + (1 - REMATE) * this.#cansado(j, -FLOJO)); } // la fuerza de su remate manteniendo hasta el final
     #corriendo(j) { return (j.humano ? CORRER : j.cal.vel) * j.r.vel * this.#cansado(j, -LENTO); }
     #fuera(j) { return (j.humano ? VEL_FUERA : j.cal.sale) * j.r.vel * this.#cansado(j, -LENTO); }
     #ritmo(j) { return j.humano && !j.corre ? ANDAR : this.#corriendo(j); } // a lo que va ahora mismo por la pista
@@ -676,7 +679,7 @@
     #efecto(j, a, c) {
       const b = this.bola, rival = this.parejas[-j.id].map((r) => r.x);
       if (j.humano) { // si con esa fuerza no sale pero con toda sí: el por 3 y el por 4 van con toda; al ir a traérsela, la bola se queda en el otro campo
-        const todo = j.r.pot * this.#cansado(j, -FLOJO);
+        const todo = this.#aTope(j);
         for (const k of quiereDe(a)) { const e = buscarEfecto(b, k, a.x, c, rival) || (k !== 'vuelve' && buscarEfecto(b, k, a.x, todo, rival)); if (e) return e; }
         return null;
       }
@@ -702,7 +705,7 @@
         j.remates = { clave, de, por4, por3, vuelve, en: antes.en, faltan: ['vuelve', 'por3', 'por4'].sort((a, b) => quiere.includes(a) - quiere.includes(b)) };
       }
       const t = j.remates.en !== this.t && j.remates.faltan.pop();
-      if (t) { j.remates[t] = buscarEfecto(q, t, lado, 1, this.parejas[-j.id].map((r) => r.x)) || (t === 'vuelve' ? false : null); j.remates.en = this.t; } // false: sin apuntar se remata igual, pero se queda en el otro campo
+      if (t) { j.remates[t] = buscarEfecto(q, t, lado, this.#aTope(j), this.parejas[-j.id].map((r) => r.x)) || (t === 'vuelve' ? false : null); j.remates.en = this.t; } // false: sin apuntar se remata igual, pero se queda en el otro campo
       return { ...j.remates, elegido: !j.tipo ? quiereDe(j.dir)[0] : claseDe(j.tipo, p, j) === 'remate' ? remateDe(j) : null, sitio: p };
     }
 

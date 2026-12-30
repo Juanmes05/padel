@@ -86,8 +86,9 @@
     const estela = new THREE.InstancedMesh(new THREE.SphereGeometry(BOLA * 0.89, 8, 6), new THREE.MeshBasicMaterial({ color: '#f4ffa0', transparent: true, opacity: 0.32, depthWrite: false }), 18);
     estela.frustumCulled = false; mundo.add(estela);
     const rastro = [], LENTA = new THREE.Color('#f4ffa0'), RAPIDA = new THREE.Color('#ff6a1f');
-    const marcas = Array.from({ length: 10 }, () => { const o = plana(new THREE.RingGeometry(0.75, 1, 32), '#ffffff', 0); o.material.side = THREE.DoubleSide; o.material.forceSinglePass = true; o.userData.t = 9; return o; });
+    const anillo = new THREE.RingGeometry(0.75, 1, 32), marcas = Array.from({ length: 10 }, () => { const o = plana(anillo, '#ffffff', 0); o.material.side = THREE.DoubleSide; o.material.forceSinglePass = true; o.userData.t = 9; return o; });
     let nMarca = 0;
+    Object.assign(marcas[0], { visible: true, frustumCulled: false }); Object.assign(marcas[0].userData, { t: 0, k: 0 }); marcas[0].position.y = -1; // la primera que se dibuja le cuesta 40 ms a la gráfica: que sea al cargar, bajo el suelo, y no en el primer bote
     function marcar(e) {
       const o = marcas[nMarca++ % marcas.length]; o.userData.t = 0; o.userData.k = (e.tipo === 'suelo' ? 0.2 : 0.4) + 0.012 * Math.min(30, e.fuerza || 8); o.visible = true;
       if (e.tipo === 'suelo') { o.rotation.set(-Math.PI / 2, 0, 0); o.position.set(e.x, 0.015, e.z); }
