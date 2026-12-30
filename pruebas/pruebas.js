@@ -79,11 +79,11 @@ test('reglas en juego', () => {
   a = j(); assert.equal(a.evento(afuera(7, -3)).gana, -1, 'si no entra en la pista es fallo');
 });
 
-test('por 4 solo cerca de la red, por 3 desde más lejos y traerla desde casi cualquier sitio', () => {
+test('por 4 y traerla solo cerca de la red; por 3, desde más lejos', () => {
   const sale = (tipo, z, y = 2.6) => !!buscarEfecto({ x: 0.5, y, z }, tipo, tipo === 'por3' ? 1 : 0, 1, 0);
   assert.deepEqual([2.5, 5, 7].map((z) => sale('por4', z)), [true, false, false]);
   assert.deepEqual([2.5, 5, 7.5, 9].map((z) => sale('por3', z)), [true, true, true, false], 'el por 3, también desde detrás de la línea de saque'); assert.equal(!!buscarEfecto({ x: 0.5, y: 2.4, z: 7.5 }, 'por3', 1, 0.2, 0), false, 'pero desde ahí hay que darle fuerte');
-  assert.deepEqual([2.5, 5, 7.5].map((z) => sale('vuelve', z)), [true, true, true]);
+  assert.deepEqual([2.5, 6, 7.5].map((z) => sale('vuelve', z)), [true, false, false]); assert.equal(!!buscarEfecto({ x: 0.5, y: 2.6, z: 2.5 }, 'vuelve', 0, 0.6, 0), false, 'y dándole fuerte');
   const [a, b] = [2.5, -2.5].map((z) => buscarEfecto({ x: 0, y: 2.9, z }, 'por4', 0, 1, 0));
   assert.ok(Math.abs(a.z + b.z) < 1e-9 && Math.abs(a.nota - b.nota) < 1e-6, 'los dos lados son iguales');
 });
@@ -107,10 +107,20 @@ test('en el remate la dirección elige: arriba por 4, a un lado por 3; sin apunt
   for (const dir of [{}, { z: -1 }, { x: 1 }, { z: 1 }]) assert.deepEqual(remata(dir, 'plano').slice(0, 2), ['vibora', null], 'con Espacio no se remata nunca');
 });
 
+test('con la B sola se remata siempre, pero solo te la traes cerca de la red y manteniéndola; si no, se queda en el otro campo', () => {
+  const remata = (z, seg) => {
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: z + 1.6 }, { t: 1.8, margen: 1.4 }); let desde = null;
+    p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 0, z, bloqueado: false });
+    for (let i = 0; i < 300; i++) { const q = p.yo.plan; if (desde === null && q && q.t - p.t < 0.75) desde = p.t; for (const e of p.actualizar(1 / 60, { x: 0, z: 0, golpe: desde !== null && p.t - desde < seg ? 'remate' : null })) if (e.tipo === 'golpe') return [e.clase, P.trasElBote(p.bola, p.bola, p.bola.ef, 2.8).fin]; }
+  };
+  assert.deepEqual(remata(2.4, 1), ['remate', 'vuelve']); assert.deepEqual(remata(2.4, 0.05), ['remate', null], 'de un toque, no');
+  for (const z of [6.6, 7.4]) for (const seg of [0.05, 1]) assert.deepEqual(remata(z, seg), ['remate', null], `a ${z} m de la red, ${seg} s`);
+});
+
 test('el remate por 3 pilla efecto en el cristal del fondo: sale hacia su lado, hacia arriba y con menos fuerza', () => {
   const contra = (gl) => { const b = { x: 2, y: 1.6, z: -9.9, vx: 2, vy: 3, vz: -14, ef: 0.5, gl, fuera: false }, ev = []; while (!ev.length) paso(b, C.DT, ev); assert.equal(ev[0].tipo, 'cristal'); return b; };
   const liso = contra(0), der = contra(1), izq = contra(-1); assert.ok(der.vx > liso.vx + 3 && izq.vx < liso.vx - 3 && der.vy > liso.vy + 1.5 && izq.vy > liso.vy + 1.5); assert.equal(der.gl, 0, 'solo una vez'); assert.ok(der.vz > 0 && der.vz < liso.vz * 0.87 && Math.abs(der.vz - izq.vz) < 1e-9, 'el cristal le quita fuerza');
-  assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'por3', 1, 1, 0).gl, 1); assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'por3', -1, 1, 0).gl, -1); assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'vuelve', 0, 1, 0).gl, 0);
+  assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'por3', 1, 1, 0).gl, 1); assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 4 }, 'por3', -1, 1, 0).gl, -1); assert.equal(buscarEfecto({ x: 0.5, y: 2.6, z: 2.5 }, 'vuelve', 0, 1, 0).gl, 0);
 });
 
 test('reglas del saque', () => {

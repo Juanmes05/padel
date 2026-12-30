@@ -235,7 +235,7 @@
   }
 
   // ---- Bucle ---------------------------------------------------------------------------------------
-  const AYUDA = { remate: (r) => `Mantén ${r.remate}: sin apuntar te la traes, a un lado por 3 y arriba por 4`, bandeja: (r) => `Un toque corto de ${r.plano}: al fondo y sin fuerza`, vibora: (r) => `Mantén ${r.plano} hasta que se encienda «víbora»`, globo: () => 'Prepara un globo: cuanto más mantienes, más alto y más hondo. En rojo, se va', dejada: () => 'Prepara una dejada: que bote pegada a la red',
+  const AYUDA = { remate: (r) => `Mantén ${r.remate}: sin apuntar te la traes, si estás cerca de la red; a un lado por 3 y arriba por 4`, bandeja: (r) => `Un toque corto de ${r.plano}: al fondo y sin fuerza`, vibora: (r) => `Mantén ${r.plano} hasta que se encienda «víbora»`, globo: () => 'Prepara un globo: cuanto más mantienes, más alto y más hondo. En rojo, se va', dejada: () => 'Prepara una dejada: que bote pegada a la red',
     cristal: (r) => `Déjala pasar y prepara el golpe con ${r.plano}: le pega a la vuelta`, contrapared: (r) => `Corre hacia atrás y mantén ${r.plano} con abajo pulsado`, puerta: (r) => `Mantén ${r.plano}: sales solo a por ella` };
   const pon = (n, texto) => { if (n.textContent !== texto) n.textContent = texto; n.hidden = !texto; };
   function indicaciones(j, i) {

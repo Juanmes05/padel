@@ -22,7 +22,7 @@ function bot(p, r) {
     if (viene && p.prediccion().salida) return { golpe: 'plano', x: 0, z: p.golpes % 4 < 2 ? 1 : -1 }; // unas por la puerta y otras por encima
     const re = viene ? p.remates() : null, sube = p.base[1] < 5;
     if (re) {
-      const t = (solo ? [solo] : ['por4', 'por3', 'vuelve']).find((k) => re[k]);
+      const t = (solo ? [solo] : ['por4', 'por3', 'vuelve']).find((k) => re[k] || (solo === 'vuelve' && re[k] === false)); // sin apuntar se remata siempre, aunque no se la traiga
       if (Math.hypot(j.plan.x - j.x, j.plan.z - j.z) < 2.4) return { corre: true, golpe: t ? 'remate' : 'plano', x: t === 'por4' || t === 'vuelve' ? 0 : hueco() || 1, z: t === 'por4' ? -1 : t === 'vuelve' ? 1 : 0 };
       return { corre: true, golpe: null, x: Math.sign(j.plan.x - j.x), z: Math.sign(j.plan.z - j.z) };
     }

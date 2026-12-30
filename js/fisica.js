@@ -29,7 +29,7 @@
   // El cristal es duro y liso: sale rápida y siempre igual. La malla cede y engancha: la bola se queda muerta y sale torcida.
   const REBOTE = { cristal: { e: 0.76, f: 0.93, raro: 0 }, malla: { e: 0.34, f: 0.5, raro: 0.32 } };
 
-  const GIRO = [0.24, 0.2], FRENO = 0.24; // GIRO: cuánto de la fuerza con la que llega se va hacia el lado y hacia arriba · FRENO: la que pierde al agarrar, que es lo que da tiempo a salir a por ella
+  const GIRO = [0.24, 0.2], FRENO = 0.21; // GIRO: cuánto de la fuerza con la que llega se va hacia el lado y hacia arriba · FRENO: la que pierde al agarrar, que es lo que da tiempo a salir a por ella
 
   function mover(b, dt) {
     const v = Math.hypot(b.vx, b.vy, b.vz), k = C.ROCE * v;

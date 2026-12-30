@@ -65,7 +65,8 @@
     contrapared: (a, c) => ({ z: 6.6 + 0.9 * c, vel: 14, t: 2.1 - 0.6 * c, margen: 0.3, ef: 0 }),
     bandeja: (a, c) => ({ z: 7.6 - a.z * 1.2, vel: 10.5 + 5 * c, margen: 0.3, ef: -1 }),
     vibora: (a, c) => ({ z: 7.2 - a.z * 1.2, vel: 13.5 + 12 * c, margen: 0.18, ef: -1 }),
-    remate: (a, c) => ({ z: 6.4 - a.z * 1.9, vel: 17 + 21 * c, margen: 0.1, ef: 0.3 }),
+    // El que no lleva fuerza para traértela: más plano y hondo, y nunca tan fuerte como para que vuelva sola.
+    remate: (a, c) => ({ z: 6.4 - a.z * 1.9, vel: Math.min(27, 19 + 10 * c), margen: 0.1, ef: 0.3 }),
     fuera:  (a, c) => ({ z: 5.6 - a.z * 2, vel: 12 + 4 * c, margen: 0.3, ef: 0 }),
   };
   // Qué golpe sale de verdad según el botón y cómo llega la bola: alta, sin botar o por fuera de la pista.
@@ -107,12 +108,15 @@
   const RIESGO_IA = 0.65, SUAVE = { por4: 0.7, por3: 1.25, vuelve: 1 }; // la IA ya falla más de por sí · SUAVE: cuánta de su fuerza pone en cada uno
 
   // Busca el mejor bote para que un remate desde `p` haga ese efecto. Devuelve null si desde ahí no sale:
-  // el por 4 pide estar muy cerca de la red; el por 3, algo menos; traerla se puede desde casi cualquier sitio.
+  // el por 4 pide estar muy cerca de la red; el por 3, algo menos; traerla, estar cerca y pegarle fuerte.
   // `gira`: cuánto efecto de lado lleva el por 3. Cuanto más fuerte, más, y más cuesta salir a buscarla; aun a tope, algunas se devuelven.
   const giraCon = (c) => limitar((c - 0.4) / 0.5, 0, 1), GIRA_IA = 0.25; // el ordenador le saca menos, para que se pueda ir a por las suyas
+  // A qué velocidad sale cada remate (m/s), según la fuerza `c` y los metros `d` hasta la red. El de traérsela pide mantener casi hasta el final y pierde mucho al alejarse.
+  const VEL = { por4: (c) => 30 + 12 * c, por3: (c) => 28.5 + 7.5 * c, vuelve: (c, d) => 13 + 26 * c ** 3 - 5 * Math.max(0, d - 2.5) };
+
   function buscarEfecto(p, tipo, ax, c, xRivales, gira = giraCon(c)) {
     if (tipo === 'por3' && Math.abs(p.z) > 8.4) return null; // pegado al cristal propio no sale
-    const lado = p.z > 0 ? 1 : -1, { xs, zs } = EFECTOS[tipo], vel = { por4: 32 + 12 * c, por3: 31 + 7 * c, vuelve: 34.5 + 16 * c }[tipo];
+    const lado = p.z > 0 ? 1 : -1, { xs, zs } = EFECTOS[tipo], vel = VEL[tipo](c, Math.abs(p.z));
     let mejor = null;
     for (const x0 of xs) {
       const x = tipo === 'por3' ? x0 * Math.sign(ax || -p.x || 1) : x0;
@@ -625,7 +629,8 @@
       let c = j.r.pot * (j.humano ? j.fuerza : (a.fuerza ?? 0.6) * j.cal.potencia * this.#cansado(j, -FLOJO));
       const llega = { alto, volea: this.arb.botes === 0, fuera: b.fuera, contra: !!j.plan?.contra && this.arb.botes === 1 && !b.fuera };
       let clase = claseDe(tipo, llega, j); const cr = j.humano ? j.r.pot * (REMATE + (1 - REMATE) * j.fuerza) : c, especial = clase === 'remate' ? this.#efecto(j, a, cr) : null;
-      if (especial) c = cr; else if (clase === 'remate') clase = c >= VIBORA ? 'vibora' : 'bandeja'; // desde ahí no sale
+      const plano = clase === 'remate' && !especial && j.humano && quiereDe(a)[0] === 'vuelve'; // la B sola remata siempre, aunque no se la traiga
+      if (especial || plano) c = cr; else if (clase === 'remate') clase = c >= VIBORA ? 'vibora' : 'bandeja'; // desde ahí no sale
       const tiro = clase === 'globo' && !j.humano ? { z: 8.4, t: 1.62 + 0.43 * c + (this.azar() < 0.35 ? 0.49 * this.azar() : 0), margen: 1.4, ef: 0 } : TIROS[clase](a, c, Math.abs(b.z)); // el ordenador mide sus globos; algunos los sube más
       j.pegada = c; this.#gastar(j, 0.05 + 0.3 * c);
       // Fallan más: los golpes sin preparar, muy fuertes, en carrera o estirado, las bolas muy bajas y los peloteos largos.
@@ -664,15 +669,15 @@
       const dist = Math.hypot(obj.x - b.x, obj.z - b.z);
       const v = resolverTiro(b, obj, { t: tiro.t ?? Math.max(0.18, dist / tiro.vel), margen: tiro.margen, ef: tiro.ef, encima: b.fuera });
       v.vy += this.gauss() * sigma * 0.3;
-      this.#soltar(j, v, tiro.ef, clase, null, b.fuera ? 'encima' : null);
+      this.#soltar(j, v, tiro.ef, clase, plano && j.remates?.vuelve ? 'vuelve' : null, b.fuera ? 'encima' : null); // si iba a traérsela, el cuerpo acaba el mismo gesto
     }
 
     // Remate con efecto que va a dar `j`, o null si toca uno normal. La IA prueba primero el que ha pensado y, si desde ahí no sale, los demás.
     #efecto(j, a, c) {
       const b = this.bola, rival = this.parejas[-j.id].map((r) => r.x);
-      if (j.humano) { // si con esa fuerza no sale pero con toda sí, le pega con toda
+      if (j.humano) { // si con esa fuerza no sale pero con toda sí: el por 3 y el por 4 van con toda; al ir a traérsela, la bola se queda en el otro campo
         const todo = j.r.pot * this.#cansado(j, -FLOJO);
-        for (const k of quiereDe(a)) { const e = buscarEfecto(b, k, a.x, c, rival) || buscarEfecto(b, k, a.x, todo, rival); if (e) return e; }
+        for (const k of quiereDe(a)) { const e = buscarEfecto(b, k, a.x, c, rival) || (k !== 'vuelve' && buscarEfecto(b, k, a.x, todo, rival)); if (e) return e; }
         return null;
       }
       for (const t of a.efecto || []) { const e = buscarEfecto(b, t, t === 'por3' ? a.x : 0, c * SUAVE[t], rival, GIRA_IA * giraCon(c)); if (e) return e; }
@@ -697,7 +702,7 @@
         j.remates = { clave, de, por4, por3, vuelve, en: antes.en, faltan: ['vuelve', 'por3', 'por4'].sort((a, b) => quiere.includes(a) - quiere.includes(b)) };
       }
       const t = j.remates.en !== this.t && j.remates.faltan.pop();
-      if (t) { j.remates[t] = buscarEfecto(q, t, lado, 1, this.parejas[-j.id].map((r) => r.x)); j.remates.en = this.t; }
+      if (t) { j.remates[t] = buscarEfecto(q, t, lado, 1, this.parejas[-j.id].map((r) => r.x)) || (t === 'vuelve' ? false : null); j.remates.en = this.t; } // false: sin apuntar se remata igual, pero se queda en el otro campo
       return { ...j.remates, elegido: !j.tipo ? quiereDe(j.dir)[0] : claseDe(j.tipo, p, j) === 'remate' ? remateDe(j) : null, sitio: p };
     }
 
@@ -799,7 +804,7 @@
       this.sacador = lanza; this.restador = yo; this.cuadro = -1; this.sobre = 0; this.lado = s; this.pared = false;
       socio.ausente = true; otro.ausente = !['globo', 'cristal', 'contrapared', 'dejada'].includes(tipo);
       const arriba = { x: 0.8 * yo.px, z: 4.8 }, atras = { x: 1.5 * s, z: -7.6 };
-      yo.destino = { remate: { x: 0.8 * yo.px, z: 4.4 }, bandeja: arriba, vibora: arriba, globo: { x: 2.2 * yo.px, z: 7.3 }, dejada: { x: 1.4 * yo.px, z: 5.4 }, cristal: { x: 2.2 * yo.px, z: 6.6 }, contrapared: { x: 1.2 * yo.px, z: 5.2 }, puerta: { x: 2.6 * s, z: 3 } }[tipo];
+      yo.destino = { remate: { x: 0.8 * yo.px, z: 3 }, bandeja: arriba, vibora: arriba, globo: { x: 2.2 * yo.px, z: 7.3 }, dejada: { x: 1.4 * yo.px, z: 5.4 }, cristal: { x: 2.2 * yo.px, z: 6.6 }, contrapared: { x: 1.2 * yo.px, z: 5.2 }, puerta: { x: 2.6 * s, z: 3 } }[tipo];
       lanza.destino = { globo: { x: -1.9, z: -RED }, cristal: { x: -1.9, z: -RED }, contrapared: { x: -1.9, z: -RED }, dejada: { x: -2.2, z: -7.6 }, puerta: { x: -1.2 * s, z: -2.7 } }[tipo] || atras;
       otro.destino = tipo === 'dejada' ? { x: 2.2, z: -7.4 } : { x: 1.9, z: -RED }; socio.destino = { x: socio.x, z: socio.z };
       Object.assign(this, { base: { [1]: ATRAS, [-1]: ATRAS }, va: { [1]: null, [-1]: null }, fase: 'colocar', tFase: 0, carga: 0, golpes: 0, pred: null, final: null });
@@ -815,7 +820,7 @@
       const a = this.azar, j = this.sacador, tipo = this.entreno, s = this.lado, m = j.id * j.mano;
       const p = { x: j.x + m * (tipo === 'puerta' ? 0.25 : 0.62), y: { globo: 1.25, cristal: 1.25, contrapared: 1.25, puerta: 2.55 }[tipo] || 0.95, z: j.z + j.id * 0.4 };
       let tiro = null;
-      if (tipo === 'remate') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.4, z: 5 + 1.4 * a() }, { t: 1.68 + 0.16 * a(), margen: 1.4, ef: 0 }) };
+      if (tipo === 'remate') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.4, z: 3.8 + 1.2 * a() }, { t: 1.68 + 0.16 * a(), margen: 1.4, ef: 0 }) };
       if (tipo === 'bandeja' || tipo === 'vibora') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.4, z: 5.8 + 1.2 * a() }, { t: 1.68 + 0.16 * a(), margen: 1.4, ef: 0 }) };
       if (tipo === 'dejada') tiro = { clase: 'plano', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2, z: 3.2 + 1 * a() }, { t: 1.1 + 0.15 * a(), margen: 0.4, ef: 0 }) };
       // Honda y rápida, para que tras el bote dé en el cristal del fondo y vuelva.
@@ -865,7 +870,7 @@
     #suspender(r) {
       const mio = this.arb.golpeador === 1, gano = r.gana === 1;
       if (!mio) this.#apuntar(false, r.motivo === 'Bola al cuerpo' ? 'Te ha dado' : 'Se te ha escapado', { puerta: 'Prepara el golpe y corre solo a buscarla', cristal: 'Hazte a un lado y prepara el golpe: le pega a la vuelta', contrapared: 'Corre hacia atrás a por ella y pégale sin soltar abajo' }[this.entreno] || (this.yo.tipo ? 'Acércate más a donde cae' : 'Prepara el golpe antes'));
-      else if (this.entreno === 'remate' && gano) { const sale = this.ultimo.clase === 'remate' && r.efecto; this.#apuntar(!!sale, sale ? null : 'Buena, pero no sale', sale ? r.motivo : 'Apunta arriba, a un lado o abajo al rematar', sale); }
+      else if (this.entreno === 'remate' && gano) { const sale = this.ultimo.clase === 'remate' && r.efecto; this.#apuntar(!!sale, sale ? null : 'Buena, pero no sale', sale ? r.motivo : 'Mantén más el botón, o apunta arriba o a un lado', sale); }
       else this.#apuntar(false, 'Fallo', r.motivo);
     }
     #apuntar(bien, titulo, detalle, efecto = null) {

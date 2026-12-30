@@ -10,7 +10,7 @@ Pádel en 3D para el navegador, uno contra uno o dos contra dos, en una pista mo
 - **Sonido, voz del juez y repeticiones** se quitan y se ponen en «Opciones», donde también están explicados todos los controles.
 - **Gráficos**, también en «Opciones»: automática (el juego la ajusta solo), alta, media o baja.
 
-Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `B` remate, `N` dejada, `M` globo, `C` cambia de cámara, `F` pantalla completa, `P` pausa. Con la bola alta, un toque de `Espacio` es bandeja y mantenido, víbora; con `B` se remata: sola, te la traes; con `A` o `D`, por 3; con `W`, por 4. El por 3 sale también desde lejos y, cuanto más fuerte, más efecto pilla en el cristal del fondo. Con la bola ya botada, `S` + `Espacio` es una contrapared. El globo sube y se alarga cuanto más lo mantienes, y se puede ir. También con mando o en el móvil: ahí la palanca sale donde pongas el dedo, y si lo llevas hasta el borde, corres.
+Teclas: `W` `A` `S` `D` para moverte, `Shift` corre, `Espacio` golpe plano, `B` remate, `N` dejada, `M` globo, `C` cambia de cámara, `F` pantalla completa, `P` pausa. Con la bola alta, un toque de `Espacio` es bandeja y mantenido, víbora; con `B` se remata: sola, te la traes si la mantienes cerca de la red; con `A` o `D`, por 3; con `W`, por 4. El por 3 sale también desde lejos y, cuanto más fuerte, más efecto pilla en el cristal del fondo. Con la bola ya botada, `S` + `Espacio` es una contrapared. El globo sube y se alarga cuanto más lo mantienes, y se puede ir. También con mando o en el móvil: ahí la palanca sale donde pongas el dedo, y si lo llevas hasta el borde, corres.
 
 ## La plaza
 
