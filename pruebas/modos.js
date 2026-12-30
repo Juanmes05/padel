@@ -29,14 +29,14 @@ test('el torneo guardado sigue donde estaba, y uno estropeado se descarta', () =
 });
 
 test('cada pareja juega a su manera', () => {
-  const golpes = (id) => {
-    const c = {}; for (let s = 1; s <= 2; s++) {
+  const golpes = (id, veces = 2) => {
+    const c = {}; for (let s = 1; s <= veces; s++) {
       const p = new Partido({ nivel: 'normal', formato: 'partido', demo: true, rasgos: [{}, {}, ...(id ? P.rasgosPareja(id, 'normal', 0) : [])], azar: semilla(40 + s) });
       for (let t = 0; t < 420; t += 1 / 30) for (const e of p.actualizar(1 / 30, [])) if (e.tipo === 'golpe' && e.quien === -1) c[e.clase] = (c[e.clase] || 0) + 1;
     }
     const n = Object.values(c).reduce((a, b) => a + b, 0); return (k) => (c[k] || 0) / n;
   };
-  const base = golpes(null), globos = golpes('globos'), dejadas = golpes('dejadas'), remate = golpes('remate');
+  const base = golpes(null, 4), globos = golpes('globos'), dejadas = golpes('dejadas'), remate = golpes('remate', 4);
   assert.ok(globos('globo') > base('globo') * 1.8, `globos ${globos('globo')} y ${base('globo')}`);
   assert.ok(dejadas('dejada') > base('dejada') * 1.8, `dejadas ${dejadas('dejada')} y ${base('dejada')}`);
   const todo = (g) => g('remate') / (g('remate') + g('bandeja') + g('vibora')); // de las bolas altas, cuántas remata
@@ -73,22 +73,30 @@ test('los entrenamientos se repiten solos, no cansan y se pueden hacer bien', ()
   }
 });
 
+// Un dedo con tino: aprieta `seg` segundos y suelta en el momento justo. `yerro`: lo que se retrasa (o se adelanta, en negativo).
+const dedo = (p, seg, yerro = 0) => { let v = 0; return () => { const q = p.tiempo(); if (!v && q && q.falta + yerro <= seg) v = 1; else if (v === 1 && (!q || q.falta + yerro <= 0)) v = 2; return v === 1; }; };
+
 test('en cada entrenamiento vale el golpe que toca, y si es otro dice cuál ha salido', () => {
-  // Una persona que prepara el golpe al cuarto de segundo y lo mantiene `dura`.
+  // Una persona que se coloca, aprieta `dura` y suelta en su momento.
   const entrena = (entreno, golpe, dura, dir = {}) => {
-    const p = new Partido({ nivel: 'normal', formato: 'rapido', entreno, azar: semilla(5) }), dicho = {}, toques = []; let desde = null, cristal = false;
+    const p = new Partido({ nivel: 'normal', formato: 'rapido', entreno, azar: semilla(5) }), dicho = {}, toques = []; let aprieta = null, cristal = false;
     for (let t = 0; t < 200 && p.ensayos.n < 25; t += 1 / 60) {
-      const viene = p.vieneAlHumano(); if (!viene) desde = null; else desde ??= t + 0.25;
-      for (const e of p.actualizar(1 / 60, [{ x: 0, z: 0, ...(viene && t >= desde && dir), corre: viene, golpe: viene && t >= desde && t <= desde + dura ? golpe : null }])) {
+      const viene = p.vieneAlHumano(), { plan, tipo, x, z } = p.yo, hacia = (v) => (Math.abs(v) > 0.2 ? Math.sign(v) : 0); if (!viene) aprieta = null; else aprieta ??= dedo(p, dura);
+      const ya = !!aprieta?.(), va = viene && !ya && !tipo && plan ? { x: hacia(plan.x - x), z: hacia(plan.z - z) } : viene ? dir : {};
+      for (const e of p.actualizar(1 / 60, [{ x: 0, z: 0, ...va, corre: viene, golpe: ya ? golpe : null }])) {
         if (e.tipo === 'golpe') { if (e.quien === 1) toques.push(cristal); cristal = false; } else if (e.tipo === 'cristal') cristal = true;
         if (e.tipo === 'ensayo') dicho[e.titulo] = (dicho[e.titulo] || 0) + 1;
       }
     }
     return { bien: p.ensayos.bien / p.ensayos.n, dicho, toques };
   };
-  const TOQUE = 0.05, MEDIO = 0.24, TODO = 0.8;
+  const TOQUE = 0.12, MEDIO = 0.42, TODO = 0.8;
   for (const [e, golpe, dura, dir] of [['bandeja', 'plano', TOQUE], ['remate', 'remate', TODO], ['remate', 'remate', MEDIO, { z: -1 }], ['vibora', 'plano', MEDIO], ['vibora', 'plano', MEDIO, { x: 1 }], ['dejada', 'dejada', TOQUE], ['cristal', 'plano', MEDIO], ['cristal', 'globo', MEDIO], ['vibora', 'plano', TODO], ['contrapared', 'plano', MEDIO, { z: 1 }]]) { const r = entrena(e, golpe, dura, dir); assert.ok(r.bien > 0.6, `${e}: solo bien ${r.bien}, ${JSON.stringify(r.dicho)}`); }
   for (const [e, golpe, dura, dice, dir] of [['remate', 'remate', TOQUE, 'Buena, pero no sale'], ['bandeja', 'plano', MEDIO, 'Eso es una víbora'], ['bandeja', 'remate', TODO, 'Eso es un remate', { x: 1 }], ['contrapared', 'plano', MEDIO, 'Buena, pero de cara'], ['vibora', 'plano', TOQUE, 'Eso es una bandeja'], ['dejada', 'plano', MEDIO, 'Eso no es una dejada']]) { const r = entrena(e, golpe, dura, dir); assert.equal(r.bien, 0); assert.ok(r.dicho[dice] > 8, `${e}: ${JSON.stringify(r.dicho)}`); }
+  // Y si el fallo es por soltar mal, lo dice.
+  const p = new Partido({ nivel: 'normal', formato: 'rapido', entreno: 'remate', azar: semilla(5) }), avisos = []; let aprieta = null;
+  for (let t = 0; t < 150 && p.ensayos.n < 20; t += 1 / 60) { const viene = p.vieneAlHumano(); if (!viene) aprieta = null; else aprieta ??= dedo(p, 0.5, -0.35); const ya = !!aprieta?.(); for (const e of p.actualizar(1 / 60, [{ x: 0, z: ya ? -1 : 0, corre: viene, golpe: ya ? 'remate' : null }])) if (e.tipo === 'ensayo' && !e.bien) avisos.push(e.detalle); }
+  assert.ok(avisos.some((a) => /soltado pronto/.test(a)), JSON.stringify(avisos));
   const { toques } = entrena('cristal', 'plano', MEDIO); assert.ok(toques.length > 12 && toques.every(Boolean), 'en la salida de cristal nunca se le pega antes de que dé en él');
 });
 

@@ -5,11 +5,12 @@
 
   // Todo lo que se toca para ajustar la dificultad está aquí.
   const NIVELES = {
-    facil:   { vel: 2.45, reaccion: 0.42, error: 0.95, juicio: 0.5,  colocacion: 0.35, potencia: 0.45, ayuda: 4.0, solo: true,  corto: 0.55, efecto: 0.25, dejada: 0.08, sale: 6.3, reflejo: 0.4, salva: 0.7 },
-    normal:  { vel: 3.05, reaccion: 0.28, error: 0.58, juicio: 0.8,  colocacion: 0.65, potencia: 0.7,  ayuda: 2.6, solo: false, corto: 0.35, efecto: 0.6,  dejada: 0.16, sale: 6.5, reflejo: 0.6, salva: 0.4 },
-    dificil: { vel: 3.55, reaccion: 0.2, error: 0.42,  juicio: 0.95, colocacion: 0.88, potencia: 0.95, ayuda: 1.5, solo: false, corto: 0.2,  efecto: 0.75, dejada: 0.18, sale: 6.5, reflejo: 0.78, salva: 0.1 },
+    facil:   { vel: 2.45, reaccion: 0.42, error: 0.95, juicio: 0.5,  colocacion: 0.35, potencia: 0.45, ayuda: 4.0, solo: true,  corto: 0.55, efecto: 0.25, dejada: 0.08, sale: 6.3, reflejo: 0.4, salva: 0.7, margen: 1.4, tarde: 0.5 },
+    normal:  { vel: 3.05, reaccion: 0.28, error: 0.58, juicio: 0.8,  colocacion: 0.65, potencia: 0.7,  ayuda: 2.6, solo: false, corto: 0.35, efecto: 0.6,  dejada: 0.16, sale: 6.5, reflejo: 0.6, salva: 0.4, margen: 1, tarde: 0.75 },
+    dificil: { vel: 3.55, reaccion: 0.2, error: 0.42,  juicio: 0.95, colocacion: 0.88, potencia: 0.95, ayuda: 1.5, solo: false, corto: 0.2,  efecto: 0.75, dejada: 0.18, sale: 6.5, reflejo: 0.78, salva: 0.1, margen: 0.75, tarde: 1 },
   }; // corto: globos que se le quedan cortos · efecto: remates que intenta sacar de la pista o traerse · dejada: las que hace con los rivales atrás · sale: velocidad al ir a por la bola fuera (0: no va)
   // reflejo: veces que mete la pala cuando una bola rápida le viene al cuerpo sin tiempo de reaccionar · salva: lo mismo para la persona cuando no ha preparado el golpe
+  // margen: lo ancho que es el momento bueno para soltar el botón · tarde: cuánto estropea el golpe no haberlo soltado
   const ANDAR = 2.3, CORRER = 4.8, ERROR_JUGADOR = 0.16; // la persona anda y, con Shift, corre
   const SOLOS = { persona: 1.22, ia: { facil: 1.5, normal: 1.55, dificil: 1.4 }, reaccion: 0.7, gasto: 0.8 }; // uno contra uno: hay que tapar la pista entera, así que los dos corren más y el ordenador arranca antes. gasto: para acabar igual de cansado que en dobles
   const BOLA_MANO = [0.08, 1, -0.62], BOLA_SAQUE = [0.52, 0.8, -0.6], BOTE_SAQUE = 0.62; // saque: de la mano al golpe, vista por quien saca
@@ -25,6 +26,9 @@
   const PELOTEO = 0.08;                     // error extra por golpe a partir del octavo del mismo punto
   const RED = 3.1, ATRAS = 7.4;             // distancia a la red de una pareja cuando ataca y cuando defiende
   const CARGA_MAX = 0.6;                    // segundos con el botón pulsado para pegar con toda la potencia
+  // El botón se suelta cuando arranca el golpe, un poco antes de que la bola llegue a la pala. Segundos: antes, cuánto de antes; justo y bien, lo que se puede errar; pierde, desde ahí ya da igual.
+  // Mal soltado, el golpe sale más flojo y se desvía más; en el momento justo, sale más fino.
+  const SOLTAR = { antes: 0.12, justo: 0.05, bien: 0.1, pierde: 0.45, desvia: 0.5, afloja: 0.3, afina: 0.75 }, PREPARA = 0.25; // PREPARA: segundos desde que se aprieta para que el golpe no salga precipitado
   const ESPERA_GOLPE = 0.8;                 // tras soltar el botón, cuánto sigue preparado el golpe si la bola no es suya
   const ERROR_FUERZA = 0.16;                // error extra al pegar con todo
   const ERROR_PUERTA = 0.5;                 // tope del error al meterla por la puerta: casi siempre se llega a la carrera
@@ -65,21 +69,22 @@
     globo:  (a, c, d) => ({ z: 7.1 + c * (2.1 + 0.55 * Math.max(0, 9 - d)) - a.z * 0.6, t: 1.62 + 0.98 * c ** 1.2, margen: 1.4, ef: 0 }),
     // De espaldas a la red, contra el cristal propio: suave vuelve muy bombeada y fuerte, más tensa.
     contrapared: (a, c) => ({ z: 6.6 + 0.9 * c, vel: 14, t: 2.1 - 0.6 * c, margen: 0.3, ef: 0 }),
-    bandeja: (a, c) => ({ z: 7.6 - a.z * 1.2, vel: 10.5 + 5 * c, margen: 0.3, ef: -1 }),
-    vibora: (a, c) => ({ z: 7.2 - a.z * 1.2, vel: 13.5 + 12 * c, margen: 0.18, ef: -1 }),
+    bandeja: (a, c) => ({ z: 7.6 - a.z * 1.2, vel: 9.5 + 11.8 * c, margen: 0.3, ef: -1 }),
+    vibora: (a, c) => ({ z: 7.2 - a.z * 1.2, vel: 16.5 + 19 * Math.max(0, c - 0.5), margen: 0.18, ef: -1, gl: 0.35 + 0.35 * c }), // gl: efecto de lado, que la abre al dar en el cristal
     // El que no lleva fuerza para traértela: plano, hondo y duro. Sin efecto casi nunca vuelve solo; encima de la red sí volvería, y ahí va más suave.
     remate: (a, c, d) => ({ z: 6.6 - a.z * 1.7, vel: Math.min(23 + 10 * c, 23 + 2.5 * d), margen: 0.1, ef: 0 }),
     fuera:  (a, c) => ({ z: 5.6 - a.z * 2, vel: 12 + 4 * c, margen: 0.3, ef: 0 }),
   };
   // Qué golpe sale de verdad según el botón y cómo llega la bola: alta, sin botar o por fuera de la pista.
   // Por alto, el golpe plano es siempre bandeja o víbora, según lo fuerte que se le dé. Para sacarla por 3, por 4 o traérsela está el remate, si desde ahí sale.
-  const VIBORA = 0.3, REMATE = 0.55; // REMATE: con cuánta fuerza sale un remate de un solo toque
+  const VIBORA = 0.55, REMATE = 0.55; // VIBORA: a partir de cuánta fuerza deja de ser bandeja; son 0,33 s apretando · REMATE: con cuánta sale un remate de un solo toque
+  const VIBORA_IA = 0.5;
   // La dirección elige el remate: sola, te la traes; a un lado, por 3; arriba, por 4. En diagonal hacia la red, por 4 y, si desde ahí no sale, por 3.
   const quiereDe = (a) => (Math.abs(a.x) > 0.5 ? (a.z < -0.5 ? ['por4', 'por3'] : ['por3']) : a.z < -0.5 ? ['por4'] : ['vuelve']);
   // Qué remate va a dar la persona: el primero de los que pide que salga desde donde está. En `remates`, null es que ya se sabe que no sale.
   const remateDe = (j) => { const r = j.remates || {}; return quiereDe(j.dir).find((k) => r[k] !== null) || null; };
   const rematando = (j) => (j.humano ? !!remateDe(j) : !!j.ia.golpe?.efecto && j.ia.golpe.sale !== null);
-  const porAlto = (tipo, j) => (tipo === (j.humano ? 'remate' : 'plano') && rematando(j) ? 'remate' : j.fuerza >= (j.humano ? VIBORA : 0.5) ? 'vibora' : 'bandeja');
+  const porAlto = (tipo, j) => (tipo === (j.humano ? 'remate' : 'plano') && rematando(j) ? 'remate' : j.fuerza >= (j.humano ? VIBORA : VIBORA_IA) ? 'vibora' : 'bandeja');
   // Contrapared: hacia atrás y golpe plano, con la bola ya botada y al fondo.
   // Lo mejor es pegarle a la altura de la cadera; si vuelve de la pared, a la del pecho, para bajarla.
   const incomoda = ({ y, pared }) => (!pared ? Math.abs(y - 1) * 0.9 : y > 1 ? Math.abs(y - 1.5) * 0.25 : 0.125 + (1 - y) * 0.9);
@@ -438,8 +443,9 @@
       const dejar = this.azar() < this.parejas[-j.id].at(-1).cal.juicio; // la pareja decide junta si una bola que se va fuera se deja pasar
       for (const o of this.parejas[-j.id]) { o.plan = null; o.ia.espera = o.cal.reaccion * (0.8 + 0.4 * this.azar()) * this.#cansado(o, 0.3); o.ia.dejar = dejar; o.ia.reflejo = this.azar() < (o.humano ? this.n.salva : o.cal.reflejo); }
       const suyo = this.companero(j); if (suyo) Object.assign(suyo, { plan: null, tipo: j.humano || !suyo.humano ? null : suyo.tipo });
-      this.ultimo = { clase, efecto, via, n: j.n }; this.final = null;
-      this.emitir('golpe', { quien: j.id, n: j.n, clase, efecto, fuera, via, pared: j.tras, fuerza: Math.hypot(v.vx, v.vy, v.vz), x: b.x, y: b.y, z: b.z });
+      this.ultimo = { clase, efecto, via, n: j.n, toque: j.humano ? j.toque?.como : null }; this.final = null;
+      this.emitir('golpe', { quien: j.id, n: j.n, clase, efecto, fuera, via, pared: j.tras, fuerza: Math.hypot(v.vx, v.vy, v.vz), x: b.x, y: b.y, z: b.z, ...(j.humano && j.toque && clase !== 'saque' && { toque: j.toque.como }) });
+      j.sigue = !!j.pulsa; j.pulsa = false; // sigue: no ha llegado a soltar el botón, así que lo que apriete ya cuenta para la bola siguiente
     }
 
     // ---- Predicción y colocación -------------------------------------------------------------
@@ -527,6 +533,34 @@
       const q = this.#alPaso(j);
       return q ? { t: q.t, bola: q, x: j.x, z: j.z, alto: q.y > ALTO, volea: q.volea, pared: q.pared, contra: p.contra, llega: true } : p;
     }
+
+    // Cuánto falta para el momento justo de soltar el botón, y cuánto se puede errar. Null si no le viene ninguna bola.
+    tiempo(j = this.yo) {
+      if (!j.humano || !this.#viene(j) || !j.plan) return null;
+      const q = this.golpePrevisto(j), { antes, justo, bien } = SOLTAR, k = this.n.margen, c = j.cita; let t = q.t;
+      if (!j.tipo && q.alto) t = this.prediccion().puntos.find((o) => o.t >= q.t && (o.y <= COMODA - 0.3 || o.t > q.t + 0.3))?.t ?? t; // si al final no la remata, le pega algo más abajo, así que un poco después
+      t = this.#alPasarle(j, j.plan, t) - antes - (this.adelanto || 0);
+      // Al llegarle la bola, el plan salta al siguiente sitio donde podría darle: el momento de soltar sigue siendo el que era.
+      if (c?.n === this.golpes && t > c.t + 0.25 && this.t > c.t - 0.03 && this.t < c.t + antes + 0.05) t = c.t; else j.cita = { n: this.golpes, t };
+      return { falta: t - this.t, justo: justo * k, bien: bien * k, tarde: Math.min(bien * k, antes - 0.015) };
+    }
+    // Si la bola le va a pasar al lado un poco antes del momento previsto, le pega entonces (lo mismo que mira `#intentarGolpe`).
+    #alPasarle(j, p, hasta) {
+      if (p.contra || p.fuera || !p.llega) return hasta; const lejos = this.#lejano(j, p), ps = this.prediccion().puntos, d = Math.hypot(p.x - j.x, p.z - j.z), v = this.#ritmo(j);
+      for (let i = 1; i < ps.length && ps[i].t < hasta; i++) {
+        const q = ps[i]; if (q.t <= this.t || !q.legal || q.fuera || q.y > ALTURA_MAX || (!lejos && p.t - q.t >= 0.25)) continue;
+        const u = lejos || d < 0.01 ? 0 : Math.min(1, (v * (q.t - this.t)) / d), x = j.x + (p.x - j.x) * u, z = j.z + (p.z - j.z) * u;
+        if ((q.z - ps[i - 1].z) * j.id > 0 && (q.z - z) * j.id > -0.2 && Math.hypot(q.x - x, q.z - z) <= ALCANCE) return q.t;
+      }
+      return hasta;
+    }
+    // Cómo de bien ha soltado el botón: `d`, segundos de más (tarde) o de menos (pronto).
+    #valeSoltar(d) {
+      const { justo, bien, pierde } = SOLTAR, k = this.n.margen, a = Math.abs(d); if (a <= justo * k) return { como: 'justo', mal: 0 };
+      if (d > 0) return d <= Math.min(bien * k, SOLTAR.antes - 0.015) ? { como: 'bien', mal: 0 } : { como: 'tarde', mal: this.n.tarde };
+      return a <= bien * k ? { como: 'bien', mal: 0 } : { como: 'pronto', mal: 0.3 + 0.7 * limitar((a - bien * k) / (pierde - bien * k), 0, 1) };
+    }
+    #suelta(j, d) { j.toque = { ...this.#valeSoltar(d), d, t: this.t }; }
 
     #lejano(j, p) { return j.humano && !p.fuera && Math.hypot(p.x - j.x, p.z - j.z) > this.n.ayuda; }
 
@@ -636,20 +670,23 @@
 
     // `encima`: la bola le venía al cuerpo y solo puede quitársela como pueda.
     #golpear(j, tipo, a, encima = false) {
-      const b = this.bola, listo = encima ? 0 : limitar(j.prep / CARGA_MAX, 0, 1), alto = b.y > ALTO;
+      const b = this.bola, listo = encima ? 0 : limitar(j.prep / (j.humano ? PREPARA : CARGA_MAX), 0, 1), alto = b.y > ALTO;
+      // Si la persona sigue apretando, ha tardado en soltar. No es culpa suya si la bola ha llegado antes de lo que decía el aro, o tan rápida que solo le ha dado tiempo a apretar.
+      if (j.humano && !encima && j.pulsa) { const q = this.tiempo(j); this.#suelta(j, Math.max(q && j.prep > PREPARA ? -q.falta : 0, SOLTAR.justo * this.n.margen + 0.001)); }
+      if (encima) j.toque = null; const toque = j.humano ? j.toque : null, mal = toque?.mal || 0;
       const lejos = limitar((Math.hypot(b.x - j.x, b.z - j.z) - 0.8) / 0.45, 0, 1);
-      let c = j.r.pot * (j.humano ? j.fuerza : (a.fuerza ?? 0.6) * j.cal.potencia * this.#cansado(j, -FLOJO));
+      let c = j.r.pot * (j.humano ? j.fuerza * (1 - SOLTAR.afloja * mal) : (a.fuerza ?? 0.6) * j.cal.potencia * this.#cansado(j, -FLOJO));
       const llega = { alto, volea: this.arb.botes === 0, fuera: b.fuera, contra: !!j.plan?.contra && this.arb.botes === 1 && !b.fuera };
-      let clase = claseDe(tipo, llega, j); const cr = j.humano ? j.r.pot * (REMATE + (1 - REMATE) * j.fuerza) : c, especial = clase === 'remate' ? this.#efecto(j, a, cr) : null;
+      let clase = claseDe(tipo, llega, j); const cr = j.humano ? j.r.pot * (REMATE + (1 - REMATE) * j.fuerza) * (1 - SOLTAR.afloja * mal) : c, especial = clase === 'remate' ? this.#efecto(j, a, cr) : null;
       const plano = clase === 'remate' && !especial && j.humano && quiereDe(a)[0] === 'vuelve'; // la B sola remata siempre, aunque no se la traiga
-      if (especial || plano) c = cr; else if (clase === 'remate') clase = c >= VIBORA ? 'vibora' : 'bandeja'; // desde ahí no sale
+      if (especial || plano) c = cr; else if (clase === 'remate') clase = (j.humano ? j.fuerza >= VIBORA : c >= 0.3) ? 'vibora' : 'bandeja'; // desde ahí no sale
       const tiro = clase === 'globo' && !j.humano ? { z: 8.4, t: 1.62 + 0.43 * c + (this.azar() < 0.35 ? 0.49 * this.azar() : 0), margen: 1.4, ef: 0 } : TIROS[clase](a, c, Math.abs(b.z)); // el ordenador mide sus globos; algunos los sube más
       j.pegada = c; this.#gastar(j, 0.05 + 0.3 * c); if (!this.entreno) j.aliento = Math.max(0, j.aliento - (ALIENTO.golpe + ALIENTO.fuerza * c) * j.r.gasto);
       // Fallan más: los golpes sin preparar, muy fuertes, en carrera o estirado, las bolas muy bajas y los peloteos largos.
       const carrera = Math.min(1, Math.hypot(j.vx, j.vz) / A_TOPE);
       const sigma = ((j.humano ? ERROR_JUGADOR : ERROR_JUGADOR * 0.6 + 0.5 * j.cal.error)
-        + 0.5 * lejos + 0.3 * (1 - listo) + (encima ? 0.35 : 0) + (tiro.vel > 20 && !especial ? ERROR_FUERZA * c : 0) + 0.45 * carrera + (b.y < 0.35 ? 0.25 : 0) + (clase === 'contrapared' ? 0.3 : clase === 'globo' && j.humano ? 0.2 * c : 0))
-        * (1 + PELOTEO * Math.max(0, this.golpes - 8)) * j.r.error * this.#cansado(j, TORPE);
+        + 0.5 * lejos + 0.3 * (1 - listo) + SOLTAR.desvia * mal + (encima ? 0.35 : 0) + (tiro.vel > 20 && !especial ? ERROR_FUERZA * c : 0) + 0.45 * carrera + (b.y < 0.35 ? 0.25 : 0) + (clase === 'contrapared' ? 0.3 : clase === 'globo' && j.humano ? 0.2 * c : 0))
+        * (1 + PELOTEO * Math.max(0, this.golpes - 8)) * j.r.error * this.#cansado(j, TORPE) * (toque?.como === 'justo' ? SOLTAR.afina : 1);
       this.arb.golpe(j.id);
       // La pareja sube y baja junta: arriba tras un globo, una bandeja o una víbora, o si ya estaba en la red; si no, defiende atrás.
       const rivalesAtras = this.parejas[-j.id].every((r) => Math.abs(r.z) > 5.5);
@@ -680,7 +717,7 @@
       };
       const dist = Math.hypot(obj.x - b.x, obj.z - b.z);
       const v = resolverTiro(b, obj, { t: tiro.t ?? Math.max(0.18, dist / tiro.vel), margen: tiro.margen, ef: tiro.ef, encima: b.fuera });
-      v.vy += this.gauss() * sigma * 0.3;
+      v.vy += this.gauss() * sigma * 0.3; if (tiro.gl) v.gl = tiro.gl * (Math.abs(obj.x) > 0.8 ? Math.sign(obj.x) : -j.mano * j.id); // la víbora se abre hacia el lado al que va; por el centro, hacia el contrario de la pala
       this.#soltar(j, v, tiro.ef, clase, plano && j.remates?.vuelve ? 'vuelve' : null, b.fuera ? 'encima' : null); // si iba a traérsela, el cuerpo acaba el mismo gesto
     }
 
@@ -768,10 +805,12 @@
 
       // La fuerza la da el tiempo con el botón pulsado: un toque corto deja un golpe suave preparado y mantenerlo pega con todo.
       const pulsa = !!e.golpe && !j.bloqueado;
-      if (pulsa) { if (!j.pulsa) j.fuerza = 0; j.tipo = e.golpe; j.buffer = ESPERA_GOLPE; }
+      if (j.pulsa && !pulsa && j.tipo) { const q = this.tiempo(j); this.#suelta(j, q ? -q.falta : -9); }
+      if (!pulsa) j.sigue = false; if (pulsa) { if (!j.pulsa) { j.fuerza = 0; if (!j.sigue) j.toque = null; } j.tipo = e.golpe; j.buffer = ESPERA_GOLPE; }
       else if (!j.tipo || !this.vieneAlHumano(j) || this.prediccion().sale) j.buffer -= dt; // con una bola buena suya en camino, no caduca
       j.pulsa = pulsa;
-      if (j.buffer <= 0) { j.tipo = null; j.prep = 0; j.fuerza = 0; }
+      if (j.remoto && !pulsa && j.tipo && e.toque) { this.#suelta(j, e.toque[0]); j.fuerza = Math.min(this.#cansado(j, -FLOJO), e.toque[1]); } // desde otro ordenador llega ya medido cuándo soltó y cuánta fuerza llevaba, para que el retardo no le estropee el golpe
+      if (j.buffer <= 0) { j.tipo = null; j.prep = 0; j.fuerza = 0; if (!pulsa && j.toque && this.t - j.toque.t > 0.5) j.toque = null; } // un instante más, para que se vea cómo ha soltado
       const pide = pideContra(j) ? 'contra' : j.tipo === 'remate' ? 'remate' : ''; if (pide !== (j.pedia || '')) { j.pedia = pide; this.tPlan[j.id] = 0; } // va a otro sitio: se vuelve a pensar ya
 
       const viene = this.#viene(j); if (!viene) j.remates = null;
@@ -779,7 +818,7 @@
       j.vuelve = esFuera(j.x) || (j.vuelve && largo < 0.1 && Math.abs(j.x) > 3.2); // está fuera, o entrando todavía
       const ritmo = this.#ritmo(j); let vx = dir.x * ritmo, vz = dir.z * j.id * ritmo;
       if (j.tipo && viene) {
-        j.prep += dt; if (pulsa) j.fuerza = Math.min(this.#cansado(j, -FLOJO), j.fuerza + dt / CARGA_MAX);
+        j.prep += dt; if (pulsa && j.plan) this.tiempo(j); if (pulsa) j.fuerza = Math.min(this.#cansado(j, -FLOJO), j.fuerza + dt / CARGA_MAX);
         // Al preparar el golpe, las flechas apuntan y los pies se ajustan solos si la bola está cerca: andando, o corriendo con Shift.
         // Si la bola se ha salido, corre él solo a buscarla por la puerta.
         if (plan && mia && (plan.fuera || Math.hypot(plan.x - j.x, plan.z - j.z) <= this.n.ayuda)) { this.#irA(j, plan.x, plan.z, dt, plan.fuera ? this.#fuera(j) : ritmo); vx = null; }
@@ -870,7 +909,7 @@
         else this.#apuntar(hondo > 6.4, hondo > 6.4 ? '¡Buen globo!' : 'Corto', bota);
       } else if (this.entreno === 'bandeja' || this.entreno === 'vibora') {
         const es = this.entreno, nombre = { bandeja: 'una bandeja', vibora: 'una víbora', remate: 'un remate' }[clase], hasta = es === 'bandeja' ? 6 : 5.5;
-        if (clase !== es) this.#apuntar(false, nombre ? `Eso es ${nombre}` : 'Ha bajado demasiado', !nombre ? 'Ponte debajo antes de que baje' : es === 'bandeja' ? clase === 'vibora' ? 'Suelta antes: basta un toque' : 'Sin apuntar, y basta un toque' : clase === 'bandeja' ? 'Mantén un poco más' : 'Sin apuntar arriba, abajo ni a un lado');
+        if (clase !== es) this.#apuntar(false, nombre ? `Eso es ${nombre}` : 'Ha bajado demasiado', !nombre ? 'Ponte debajo antes de que baje' : es === 'bandeja' ? clase === 'vibora' ? 'Empieza a apretar más tarde' : 'Sin apuntar, y apretando poco' : clase === 'bandeja' ? 'Empieza a apretar antes' : 'Sin apuntar arriba, abajo ni a un lado');
         else this.#apuntar(hondo > hasta, hondo <= hasta ? 'Corta' : es === 'bandeja' ? '¡Buena bandeja!' : '¡Buena víbora!', bota);
       } else if (this.entreno === 'dejada') {
         if (clase !== 'dejada') this.#apuntar(false, 'Eso no es una dejada', 'Prepárala con el botón de dejada');
@@ -886,6 +925,7 @@
       else this.#apuntar(false, 'Fallo', r.motivo);
     }
     #apuntar(bien, titulo, detalle, efecto = null) {
+      const como = this.ultimo?.toque; if (!bien && ['pronto', 'tarde'].includes(como) && this.arb.golpeador === 1 && !titulo.startsWith('Eso')) detalle = como === 'pronto' ? 'Has soltado pronto: espera a que se cierre el aro' : 'Has soltado tarde: hazlo al cerrarse el aro';
       const q = this.ensayos; q.n++; if (bien) q.bien++; q.racha = bien ? q.racha + 1 : 0; q.mejor = Math.max(q.mejor, q.racha);
       this.fase = 'fin'; this.tFase = 0; this.pausa = 1.4; this.arb.cerrado = true; this.va = { [1]: null, [-1]: null };
       for (const j of this.todos) Object.assign(j, { plan: null, tipo: null, prep: 0 });

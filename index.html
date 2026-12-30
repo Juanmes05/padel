@@ -255,7 +255,7 @@ h2{margin:0;font-size:40px}
       </div></fieldset>
       <fieldset data-en="entreno" class="ancho"><legend>Qué practicas</legend><div class="lista-op">
         <label><input type="radio" id="entreno-remate" name="ejercicio" value="remate" checked><b>Remates</b><span>Te tiran globos cerca de la red. Sácala por 3, por 4 o tráetela.</span><small></small></label>
-        <label><input type="radio" id="entreno-bandeja" name="ejercicio" value="bandeja"><b>Bandejas</b><span>Un globo y un toque corto. Mándala al fondo y quédate en la red.</span><small></small></label>
+        <label><input type="radio" id="entreno-bandeja" name="ejercicio" value="bandeja"><b>Bandejas</b><span>Un globo y aprietas poco rato. Mándala al fondo y quédate en la red.</span><small></small></label>
         <label><input type="radio" id="entreno-vibora" name="ejercicio" value="vibora"><b>Víboras</b><span>Un globo y el golpe mantenido, sin apuntar. Rápida, con efecto y difícil de levantar.</span><small></small></label>
         <label><input type="radio" id="entreno-globo" name="ejercicio" value="globo"><b>Globos</b><span>Dos rivales en la red. Pásalos por alto y que bote al fondo, sin pasarte de fuerza.</span><small></small></label>
         <label><input type="radio" id="entreno-dejada" name="ejercicio" value="dejada"><b>Dejadas</b><span>Los dos rivales están atrás. Déjala muerta junto a la red.</span><small></small></label>
@@ -311,7 +311,7 @@ h2{margin:0;font-size:40px}
     <div data-en="controles" id="controles">
       <section class="con-dedos ancho"><h3>En la pantalla</h3><dl>
         <dt>Palanca</dt><dd>Sale donde pongas el dedo. Un poco, andas y apuntas; hasta el borde, corres, pero te quedas sin aire; parado lo recuperas</dd>
-        <dt>Plano</dt><dd>Un toque, suave; mantenido, fuerte. Con la bola alta: un toque, bandeja; mantenido, víbora</dd>
+        <dt>Plano</dt><dd>Cuanto más lo mantienes, más fuerte. Con la bola alta: poco rato, bandeja; más, víbora</dd>
         <dt>Remate</dt><dd>Con la bola alta: sin apuntar, te la traes a tu campo si lo mantienes cerca de la red; a un lado, por 3; hacia arriba, por 4</dd>
         <dt>Dejada</dt><dd>Corta, junto a la red. Hacia arriba, cortada al fondo</dd>
         <dt>Globo</dt><dd>Cuanto más lo mantienes, más alto y más hondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
@@ -322,7 +322,7 @@ h2{margin:0;font-size:40px}
       <section class="dedos-no ancho"><h3>Teclado</h3><dl>
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar y apuntar</dd>
         <dt><kbd>Shift</kbd></dt><dd>Mantenida, corres: llegas antes, pero te quedas sin aire. Parado lo recuperas</dd>
-        <dt><kbd>Espacio</kbd></dt><dd>Plano: un toque, suave; mantenida, fuerte. Si viene alta: un toque, bandeja; mantenida, víbora</dd>
+        <dt><kbd>Espacio</kbd></dt><dd>Plano: cuanto más mantienes, más fuerte. Si viene alta: menos de un tercio de segundo, bandeja; más, víbora</dd>
         <dt><kbd>B</kbd></dt><dd>Remate, si viene alta: solo, te la traes si lo mantienes cerca de la red; con A o D, por 3; con W, por 4. El por 3 sale también desde lejos y, cuanto más mantienes, más efecto pilla en la pared</dd>
         <dt><kbd>N</kbd></dt><dd>Dejada, corta junto a la red. Con W, cortado al fondo</dd>
         <dt><kbd>M</kbd></dt><dd>Globo: un toque, corto y bajo; mantenida, alto y al fondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
@@ -350,6 +350,10 @@ h2{margin:0;font-size:40px}
         <dt><kbd>X</kbd></dt><dd>Dejada</dd>
         <dt><kbd>B</kbd></dt><dd>Globo</dd>
       </dl><p>Si jugáis dos con un solo mando, es del jugador 2. Con dos mandos, uno para cada uno.</p></section>
+      <section><h3>Cuándo soltar</h3>
+        <p>Lo que mantienes el botón da la fuerza. Cuándo lo sueltas da la puntería, en todos los golpes.</p>
+        <p>Cuando te viene la bola, un aro se cierra sobre tu jugador. Suelta al llegar al suyo, cuando se pone verde.</p>
+        <p>Si sueltas pronto (naranja) o tarde (rojo), el golpe sale más flojo y se desvía. Para pegar suave, empieza a apretar más tarde.</p></section>
       <section><h3>En la pista</h3>
         <p>Aro blanco: bola tuya. Aro azul oscuro: va tu compañero, salvo que prepares tú el golpe.</p>
         <p>Si la bola os da en el cuerpo, perdéis el punto. En el cristal sale limpia; en la malla se queda corta y se tuerce.</p>
@@ -382,7 +386,7 @@ h2{margin:0;font-size:40px}
   <div id="botonera"><button id="pausar">Pausa</button></div>
   <div id="aviso" role="status"><strong></strong><span></span></div>
   <div class="indica" data-de="0"><div class="pista" hidden></div>
-    <div class="alta elige" hidden><u class="con"></u><span data-alta="bandeja">Toque: bandeja</span><span data-alta="vibora">Mantén: víbora</span></div>
+    <div class="alta elige" hidden><u class="con"></u><span data-alta="bandeja">Poco: bandeja</span><span data-alta="vibora">Más: víbora</span></div>
     <div class="remate elige" hidden><u class="con"></u><span data-efecto="vuelve">Solo: te la traes</span><span data-efecto="por3"><kbd>A</kbd><kbd>D</kbd><i>←→</i>Por 3</span><span data-efecto="por4"><kbd>W</kbd><i>↑</i>Por 4</span></div>
     <div class="vuelta elige" hidden><span data-via="encima"><kbd>W</kbd><i>↑</i>Por encima</span><span data-via="puerta"><kbd>S</kbd><i>↓</i>Por la puerta</span></div>
     <div class="fuerza" hidden><div class="zona"></div><div class="pasada"></div><div class="aguja"></div></div></div>

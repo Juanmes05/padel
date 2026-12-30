@@ -45,7 +45,7 @@
     // reloj(): segundos de este ordenador. alSoltar({ carga, x, z }): esta persona ha soltado su saque.
     constructor({ orden, s, reloj = () => performance.now() / 1000, alSoltar = () => {}, marcador, datos, ...resto }) {
       super({ ...resto, marcador: marcador && girarCuenta(marcador, s), datos: datos && girarDatos(datos, s) });
-      Object.assign(this, { espejo: true, orden, s, reloj, alSoltar, fotos: [], cola: [], llegadas: [], retraso: 0.06, pasos: [], predN: -1, saque: null, enviado: 0, visto: 0 });
+      Object.assign(this, { espejo: true, orden, s, reloj, alSoltar, fotos: [], cola: [], llegadas: [], retraso: 0.06, pasos: [], predN: -1, saque: null, enviado: 0, visto: 0, adelanto: 0.12 }); // adelanto: lo que tarda en notarse allí lo que se hace aquí; el momento de soltar el botón se enseña ese rato antes
     }
 
     // ---- Lo que llega --------------------------------------------------------------------------
@@ -114,7 +114,7 @@
       const { yo } = this;
       if (e.tipo === 'golpe') {
         const j = this.todos[e.n], o = this.companero(j); j.contacto = { x: e.x, y: e.y, z: e.z }; j.clase = e.clase; j.desdeGolpe = 0; j.vueltas = null; j.tras = !!e.pared; this.final = null; this.ultimo = { clase: e.clase, efecto: e.efecto, via: e.via, n: e.n };
-        if (j === yo) Object.assign(yo, { tipo: null, prep: 0, buffer: 0, bloqueado: true }); else if (o === yo && j.humano) yo.tipo = null;
+        if (j === yo) { if (yo.pulsa && e.toque) yo.toque = { como: e.toque, d: 0.12, t: this.t }; Object.assign(yo, { tipo: null, prep: 0, buffer: 0, bloqueado: true, sigue: !!yo.pulsa, pulsa: false }); } else if (o === yo && j.humano) yo.tipo = null;
       } else if (['punto', 'falta', 'let', 'final'].includes(e.tipo)) Object.assign(yo, { tipo: null, prep: 0 });
       if (e.tipo === 'punto') this.final = { gana: e.gana, autor: e.autor, cierre: e.cierre };
     }
@@ -145,9 +145,10 @@
 
     // Número del próximo mensaje: queda apuntado dónde estaba al mandarlo, para comparar luego con lo que diga el partido de verdad.
     numerar() { this.enviado++; this.#apuntarPaso(); return this.enviado; }
-    #apuntarPaso() { const l = this.pasos, u = l.at(-1), { x, z } = this.yo; if (u?.s === this.enviado) { u.x = x; u.z = z; } else { l.push({ s: this.enviado, x, z }); if (l.length > HISTORIA) l.shift(); } }
+    #apuntarPaso() { const l = this.pasos, u = l.at(-1), { x, z } = this.yo; if (u?.s === this.enviado) { u.x = x; u.z = z; } else { l.push({ s: this.enviado, x, z, t: this.t }); if (l.length > HISTORIA) l.shift(); } }
     #corregir(f) {
       const j = this.yo, [x, z] = f.j[0], l = this.pasos, i = l.findIndex((q) => q.s === f.visto); if (i < 0) { if (Math.hypot(x - j.x, z - j.z) > 2.5) Object.assign(j, { x, z }); return; }
+      this.adelanto = limitar(mezcla(this.adelanto, f.t - l[i].t, 0.05), 0, 0.4);
       const dx = x - l[i].x, dz = z - l[i].z, d = Math.hypot(dx, dz); if (i) l.splice(0, i); if (d < 0.01) return;
       // Si se ha ido mucho, o está al otro lado de la valla, se pone en su sitio de golpe; si no, poco a poco.
       const cruza = Math.abs(x) > C.MX !== Math.abs(j.x) > C.MX, k = d > 2 || (cruza && d > 1) ? 1 : 0.14;

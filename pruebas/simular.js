@@ -12,8 +12,15 @@ function semilla(a) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 // Un humano simulado con teclado: reacciona en 0,25 s, corre hacia donde botará la bola y apunta con teclas todo o nada.
-// De cada cuatro golpes, uno lo da suave, con un toque corto. Sube a la red cuando su golpe va largo y, si puede rematar, prueba los remates con efecto que se le ofrecen.
+// Suelta el botón mirando el aro, con el tino de una persona (YERRO: segundos que se desvía; YERRO=no, no lo suelta nunca). De cada cuatro golpes, uno lo da suave, apretando tarde. Sube a la red cuando su golpe va largo y, si puede rematar, prueba los remates con efecto que se le ofrecen.
 function bot(p, r) {
+  const e = piensa(p, r), q = e.golpe && p.fase === 'juego' && p.tiempo(); if (!q || process.env.YERRO === 'no') return e;
+  if (p.tino !== p.golpes) { p.tino = p.golpes; p.yerro = (r() + r() + r() + r() - 2) * Math.sqrt(3) * (process.env.YERRO ?? 0.045); }
+  if (q.falta <= p.yerro) { if (p.yo.tipo) e.golpe = null; } // si no le ha dado tiempo ni a apretar, un toque
+  else if (e.dura && q.falta - p.yerro > e.dura) { const { plan } = p.yo, dx = plan.x - p.yo.x, dz = plan.z - p.yo.z, a = (v) => (Math.abs(v) > 0.2 ? Math.sign(v) : 0); return { golpe: null, corre: e.corre, x: a(dx), z: a(dz) }; } // mientras espera para apretar, se coloca
+  return e;
+}
+function piensa(p, r) {
   const j = p.yo, rs = p.parejas[-1], medio = rs.reduce((n, q) => n + q.x, 0), hueco = () => (Math.abs(medio) < 0.8 ? [-1, 0, 1][Math.floor(r() * 3)] : medio > 0 ? -1 : 1), e = { x: 0, z: 0, golpe: null, corre: false };
   if (p.sacador === j && p.fase === 'saque') e.golpe = p.tFase > 0.3 ? 'plano' : null;
   else if (p.sacador === j && p.fase === 'cargando') e.golpe = p.carga < 0.66 ? 'plano' : null;
@@ -32,8 +39,8 @@ function bot(p, r) {
     const alLado = viene && p.bola.z < j.z && Math.hypot(p.bola.x - j.x, p.bola.z - j.z) < 4 && Math.abs(p.bola.x - j.x) < 1.2; // le pasa cerca: la golpea
     if (viene && (d < 1.4 || alLado)) {
       if (p.eligio !== p.golpes) { p.eligio = p.golpes; p.toca = r() < (process.env.DEJADA ? +process.env.DEJADA : 0) ? 'dejada' : r() < 0.85 ? 'plano' : 'globo'; } // un golpe por bola
-      const basta = p.toca === 'globo' ? p.apuntado()?.z < -8.5 : p.golpes % 4 === 1 && j.fuerza > 0.15; // el globo lo suelta cuando la marca llega al fondo
-      e.golpe = basta ? null : p.toca; e.x = hueco(); e.z = [0, 0, -1][Math.floor(p.golpes / 2) % 3];
+      e.golpe = p.toca; e.dura = p.toca === 'globo' ? 0.32 : p.golpes % 4 === 1 ? 0.15 : 0; // dura: cuánto aprieta, si no es desde el principio; con el globo, para que llegue al fondo sin irse
+      e.x = hueco(); e.z = [0, 0, -1][Math.floor(p.golpes / 2) % 3];
     }
     else { e.x = Math.abs(dx) > 0.25 ? Math.sign(dx) : 0; e.z = Math.abs(dz) > 0.25 ? Math.sign(dz) : 0; }
   }

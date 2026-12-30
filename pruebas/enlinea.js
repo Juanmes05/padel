@@ -95,6 +95,17 @@ test('el saque de quien juega lejos sale con la fuerza con la que lo soltó', ()
   m.jugar(4, () => real.fase === 'juego'); assert.ok(suelta > 0.55 && suelta < 0.75, String(suelta)); cerca(real.carga, suelta, 0.002, 'carga');
 });
 
+test('soltar el botón en su momento vale igual para quien juega lejos, aunque los mensajes tarden', () => {
+  for (const red of [{ ida: 0.02, baile: 0.01, pierde: 0.01 }, { ida: 0.09, baile: 0.05, pierde: 0.08 }]) {
+    // Los dos sueltan cuando el aro que ven llega a su sitio. En su pantalla, a quien juega lejos se le cierra antes: lo que tarda en llegar.
+    const m = montar({ n: 1, asientos: [0, 2], sem: 6, ...red }); m.empezar();
+    for (const id of ['casa', 'p1']) { const f = m.juegan[id]; let suelto = -1; m.juegan[id] = (p) => { const e = f(p), q = p.tiempo(); if (e.golpe && q && p.fase === 'juego') { if (suelto !== p.golpes && q.falta <= 0) suelto = p.golpes; if (suelto === p.golpes || q.falta > 0.5) e.golpe = null; } return e; }; }
+    m.jugar(150); const c = { casa: {}, p1: {} }; for (const e of m.eventos.casa) if (e.tipo === 'golpe' && e.toque) { const o = c[e.n === 0 ? 'casa' : 'p1']; o[e.toque] = (o[e.toque] || 0) + 1; }
+    for (const id in c) { const n = Object.values(c[id]).reduce((a, b) => a + b, 0), q = JSON.stringify(c); assert.ok(n > 12, q); assert.ok(((c[id].justo || 0) + (c[id].bien || 0)) / n > 0.75, q); assert.ok((c[id].justo || 0) / n > 0.4, q); }
+    if (process.env.VER) console.log(JSON.stringify(c), m.salas.p1.juego.adelanto.toFixed(3));
+  }
+});
+
 test('si alguien se va sigue el ordenador, y puede volver a su puesto', () => {
   const m = montar({ n: 1, asientos: [0, 2] }); m.empezar(); m.jugar(6); const { casa } = m.salas, real = casa.juego;
   casa.sale('p1'); delete m.salas.p1; assert.equal(real.todos[2].humano, false); assert.match(m.avisos.at(-1)[1], /p1 se ha ido/);

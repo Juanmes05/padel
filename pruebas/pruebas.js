@@ -88,14 +88,17 @@ test('por 4 y traerla solo cerca de la red; por 3, desde más lejos', () => {
   assert.ok(Math.abs(a.z + b.z) < 1e-9 && Math.abs(a.nota - b.nota) < 1e-6, 'los dos lados son iguales');
 });
 
+// Un dedo con tino: aprieta `seg` segundos y suelta en el momento justo. `yerro`: lo que se retrasa (o se adelanta, en negativo).
+const dedo = (p, seg, yerro = 0) => { let v = 0; return () => { const q = p.tiempo(); if (!v && q && q.falta + yerro <= seg) v = 1; else if (v === 1 && (!q || q.falta + yerro <= 0)) v = 2; return v === 1; }; };
+
 test('en el remate la dirección elige: arriba por 4, a un lado por 3; sin apuntar, te la traes. Con el golpe plano, víbora', () => {
   // Globo corto del rival a un jugador que espera junto a la red, con los dos rivales lejos de la jugada.
   const remata = (dir, boton = 'remate') => {
     const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: 4.4 }, { t: 1.8, margen: 1.4 });
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 });
     Object.assign(p.yo, { x: 0, z: 3, bloqueado: false }); const lejos = () => p.parejas[-1].forEach((r) => Object.assign(r, { x: dir.x < 0 ? 4.5 : -4.5, z: -9.5 })); lejos();
-    let golpe = null;
-    for (let i = 0; i < 300; i++) for (const e of p.actualizar(1 / 60, { x: 0, z: 0, ...dir, golpe: golpe ? null : boton })) {
+    const aprieta = dedo(p, 9); let golpe = null;
+    for (let i = 0; i < 300; i++) for (const e of p.actualizar(1 / 60, { x: 0, z: 0, ...dir, golpe: aprieta() ? boton : null })) {
       if (e.tipo === 'golpe') { golpe ??= e; lejos(); }
       if (e.tipo === 'punto') return [golpe.clase, golpe.efecto, e.efecto, e.gana];
     }
@@ -109,12 +112,12 @@ test('en el remate la dirección elige: arriba por 4, a un lado por 3; sin apunt
 
 test('con la B sola se remata siempre: de un toque se queda en el otro campo y, para traérsela, hay que mantener más cuanto más lejos', () => {
   const remata = (z, seg) => {
-    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: z + 1.6 }, { t: 1.8, margen: 1.4 }); let desde = null;
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: z + 1.6 }, { t: 1.8, margen: 1.4 }), aprieta = dedo(p, seg);
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 0, z, bloqueado: false });
-    for (let i = 0; i < 300; i++) { const q = p.yo.plan; if (desde === null && q && q.t - p.t < 0.75) desde = p.t; for (const e of p.actualizar(1 / 60, { x: 0, z: 0, golpe: desde !== null && p.t - desde < seg ? 'remate' : null })) if (e.tipo === 'golpe') return [e.clase, P.trasElBote(p.bola, p.bola, p.bola.ef, 2.8).fin]; }
+    for (let i = 0; i < 300; i++) { for (const e of p.actualizar(1 / 60, { x: 0, z: 0, golpe: aprieta() ? 'remate' : null })) if (e.tipo === 'golpe') return [e.clase, P.trasElBote(p.bola, p.bola, p.bola.ef, 2.8).fin]; }
   };
   // Metros hasta la red de quien remata y si se la trae con un toque, manteniendo un poco y a tope.
-  for (const [z, ...trae] of [[2.4, 0, 1, 1], [4, 0, 1, 1], [6, 0, 0, 1], [8.4, 0, 0, 0]]) assert.deepEqual([0.05, 0.3, 1].map((seg) => remata(z, seg).join()), trae.map((si) => 'remate,' + (si ? 'vuelve' : '')), `a ${z} m de la red`);
+  for (const [z, ...trae] of [[2.4, 0, 1, 1], [4, 0, 1, 1], [6, 0, 0, 1], [8.4, 0, 0, 0]]) assert.deepEqual([z > 8 ? 0.3 : 0.05, 0.3, 1].map((seg) => remata(z, seg).join()), trae.map((si) => 'remate,' + (si ? 'vuelve' : '')), `a ${z} m de la red`);
   const t = performance.now(); for (let i = 0; i < 200; i++) buscarEfecto({ x: 0.5, y: 2.5, z: 8 }, 'vuelve', 0, 0.6, [1, -1]); assert.ok(performance.now() - t < 100, 'si no tiene fuerza para volver, no se pierde el tiempo buscándolo');
 });
 
@@ -198,10 +201,10 @@ function aBuscarla(lado, tipo, z, azar) {
   p.sacador = p.todos[2]; p.fase = 'juego'; p.arb.saque(-1, 1); p.arb.golpe(-1); p.pred = null; p.ultimo = { clase: 'remate' };
   Object.assign(p.bola, b, P.resolverTiro(b, { x: e.x, z: e.z }, { t: e.t, margen: -9, ef: 1.3 }), { ef: 1.3, gl: e.gl, fuera: false });
   Object.assign(j, { x: 0, z: 5, bloqueado: false }); Object.assign(p.todos[2], { x: b.x, z: b.z });
-  const r = {};
+  const r = {}, aprieta = dedo(p, 9);
   for (let i = 0; i < 260 && !r.entra; i++) {
     const v = p.vueltas(), ap = p.apuntado(); if (v && ap && !r.golpe) Object.assign(r, { v, ap });
-    for (const q of p.actualizar(1 / 60, { x: 0, z: i > 14 ? z : 0, golpe: i > 14 && !r.golpe ? tipo : null })) { if (q.tipo === 'golpe') r.golpe ??= q; if (r.golpe && (q.tipo === 'entra' || q.exterior)) r.entra ??= q; }
+    for (const q of p.actualizar(1 / 60, { x: 0, z: i > 14 ? z : 0, golpe: i > 14 && aprieta() ? tipo : null })) { if (q.tipo === 'golpe') r.golpe ??= q; if (r.golpe && (q.tipo === 'entra' || q.exterior)) r.entra ??= q; }
   }
   return r;
 }
@@ -256,16 +259,16 @@ test('el remate se arma con las dos manos arriba, la pala cae por detrás y se a
 
 test('bola alta: con el golpe plano, bandeja o víbora según la fuerza; con el remate, siempre remate si desde ahí sale', () => {
   const pega = (seg, dir = {}, hondo = 5.4, boton = 'plano') => {
-    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: hondo }, { t: 1.8, margen: 1.4 }), dice = [];
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: hondo }, { t: 1.8, margen: 1.4 }), dice = [], aprieta = dedo(p, seg); let ya = false; // hasta que aprieta está quieto
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 0, z: hondo - 1.4, bloqueado: false });
-    for (let i = 0; i < 300; i++) { p.remates();
-      for (const e of p.actualizar(1 / 60, { x: 0, z: 0, ...dir, golpe: i > 20 && i < 20 + seg * 60 ? boton : null })) if (e.tipo === 'golpe') return { ...e, dice: dice.at(-1), alLado: e.x - p.yo.x };
+    for (let i = 0; i < 300; i++) { p.remates(); const va = aprieta(); ya ||= va;
+      for (const e of p.actualizar(1 / 60, { x: 0, z: 0, ...(ya && dir), golpe: va ? boton : null })) if (e.tipo === 'golpe') return { ...e, dice: dice.at(-1), alLado: e.x - p.yo.x };
       dice.push(p.porAlto()?.elegido);
     }
   };
-  const b = pega(0.08), v = pega(0.24), w = pega(0.7), r = pega(0.7, { x: 1 }, 5.4, 'remate');
-  assert.deepEqual([b.clase, v.clase, w.clase, r.clase], ['bandeja', 'vibora', 'vibora', 'remate']); assert.deepEqual([b.dice, v.dice, w.dice, r.dice], ['bandeja', 'vibora', 'vibora', 'remate'], 'y el letrero lo dice antes');
-  assert.ok(b.fuerza < v.fuerza - 2 && v.fuerza < w.fuerza - 4 && w.fuerza < r.fuerza, `${b.fuerza}, ${v.fuerza}, ${w.fuerza} y ${r.fuerza} m/s`);
+  const b = pega(0.08), b2 = pega(0.28), v = pega(0.4), w = pega(0.7), r = pega(0.7, { x: 1 }, 5.4, 'remate');
+  assert.deepEqual([b.clase, b2.clase, v.clase, w.clase, r.clase], ['bandeja', 'bandeja', 'vibora', 'vibora', 'remate']); assert.deepEqual([b.dice, v.dice, w.dice, r.dice], ['bandeja', 'vibora', 'vibora', 'remate'], 'y el letrero lo dice antes');
+  assert.ok(b.fuerza < b2.fuerza - 2 && b2.fuerza < v.fuerza - 1 && v.fuerza < w.fuerza - 5 && w.fuerza < r.fuerza && w.fuerza > b.fuerza * 2.2, `${b.fuerza}, ${b2.fuerza}, ${v.fuerza}, ${w.fuerza} y ${r.fuerza} m/s`);
   assert.ok(b.alLado > r.alLado + 0.15 && b.y < r.y, 'la bandeja se pega más a un lado y más baja');
   assert.equal(pega(0.08, { z: -1 }).clase, 'bandeja'); assert.equal(pega(0.7, { x: 1 }).clase, 'vibora', 'apuntar no la convierte en remate');
   const toque = pega(0.08, { x: 1 }, 5.4, 'remate'); assert.deepEqual([toque.clase, toque.efecto, toque.dice], ['remate', 'por3', 'remate'], 'al remate le basta un toque'); assert.ok(toque.fuerza < r.fuerza, 'pero mantenido va más fuerte');
@@ -481,11 +484,11 @@ test('la dejada cae junto a la red y, apuntando hacia arriba, se alarga', () => 
 
 test('el globo sube y se alarga con la fuerza: un toque se queda corto y, desde según dónde, con todo se va', () => {
   const lanza = (seg, dz = 6.8) => {
-    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: dz - 2.8 }, { t: 1.1, margen: 0.4 }); let desde = null, marca = null;
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: dz - 2.8 }, { t: 1.1, margen: 0.4 }), aprieta = dedo(p, seg); let marca = null;
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 1.8, z: dz, bloqueado: false });
     for (let i = 0; i < 240; i++) {
-      marca = p.apuntado() || marca; if (desde === null && p.yo.plan && p.yo.plan.t - p.t < 0.7) desde = p.t;
-      for (const e of p.actualizar(1 / 60, { x: 0, z: 0, golpe: desde !== null && p.t - desde < seg ? 'globo' : null })) if (e.tipo === 'golpe') { const b = { ...p.bola }, ev = []; let t = 0, red = 0, alto = 0; for (; !ev.length && t < 4; t += C.DT) { paso(b, C.DT, ev); alto = Math.max(alto, b.y); if (b.z > -3.1) red = b.y; } return { t, red, alto, z: -b.z, que: ev[0].tipo, marca }; }
+      marca = p.apuntado() || marca;
+      for (const e of p.actualizar(1 / 60, { x: 0, z: 0, golpe: aprieta() ? 'globo' : null })) if (e.tipo === 'golpe') { const b = { ...p.bola }, ev = []; let t = 0, red = 0, alto = 0; for (; !ev.length && t < 4; t += C.DT) { paso(b, C.DT, ev); alto = Math.max(alto, b.y); if (b.z > -3.1) red = b.y; } return { t, red, alto, z: -b.z, que: ev[0].tipo, marca }; }
     }
   };
   const toque = lanza(0.05), medio = lanza(0.3), todo = lanza(1), atras = lanza(1, 9);
@@ -498,19 +501,48 @@ test('el globo sube y se alarga con la fuerza: un toque se queda corto y, desde 
 
 test('un toque corto pega suave y mantener el botón, fuerte; y cada golpe tiene su velocidad', () => {
   // Bola cómoda al fondo; se pulsa durante `seg` segundos y se mide la salida en km/h.
-  const pega = (golpe, seg, globo, antes = 0.7, dir = { x: 0 }) => {
+  const pega = (golpe, seg, globo, yerro = 0, dir = { x: 0 }) => {
     const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), z = globo ? 3 : 7.4, v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: globo ? 4.4 : 4.6 }, { t: globo ? 1.8 : 1.1, margen: globo ? 1.4 : 0.4 });
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 1.8, z, bloqueado: false });
-    let desde = null;
+    const aprieta = dedo(p, seg, yerro);
     for (let i = 0; i < 240; i++) {
-      const falta = p.yo.plan ? p.yo.plan.t - p.t : 9; if (desde === null && falta < antes) desde = p.t;
-      for (const e of p.actualizar(1 / 60, { z: 0, ...dir, golpe: desde !== null && p.t - desde < seg ? golpe : null })) { if (e.tipo === 'golpe') return e.fuerza * 3.6; if (e.tipo === 'punto') return e.motivo; }
+      for (const e of p.actualizar(1 / 60, { z: 0, ...dir, golpe: aprieta() ? golpe : null })) { if (e.tipo === 'golpe') return e.fuerza * 3.6; if (e.tipo === 'punto') return e.motivo; }
     }
   };
-  const suave = pega('plano', 0.05), fuerte = pega('plano', 1), corte = pega('corte', 1), vibora = pega('plano', 1, true), remate = pega('remate', 1, true, 0.7, { x: 1 }), flojo = pega('plano', 0.05, true);
-  assert.ok(pega('plano', 0.05, false, 1.4) < 70, 'un toque dado pronto no caduca');
+  const suave = pega('plano', 0.05), fuerte = pega('plano', 1), corte = pega('corte', 1), vibora = pega('plano', 1, true), remate = pega('remate', 1, true, 0, { x: 1 }), flojo = pega('plano', 0.05, true);
+  assert.ok(pega('plano', 0.05, false, -0.6) < 70, 'un toque dado pronto no caduca');
   assert.ok(fuerte > suave * 1.6, `plano: ${suave} y ${fuerte} km/h`); assert.ok(corte < 50, `cortado: ${corte} km/h`);
   assert.ok(remate > 115 && remate < 130 && remate > vibora * 1.15 && vibora > flojo * 1.7, `por alto: ${flojo}, ${vibora} y ${remate} km/h`);
+});
+
+test('soltar el botón en su momento afina el golpe; pronto o tarde, sale más flojo y se desvía', () => {
+  // Bola cómoda al fondo. `yerro`: segundos que se retrasa en soltar; null, no suelta. Mide cómo dice que ha soltado, los km/h y lo que se va del sitio al que apunta, a lo largo de muchos golpes.
+  const pega = (yerro, nivel = 'normal') => {
+    const r = { como: {}, v: 0, dx: 0 }, N = 60; let n = 0, xs = [];
+    for (let s = 1; s <= N; s++) {
+      const p = new Partido({ nivel, azar: semilla(s) }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: 4.6 }, { t: 1.1, margen: 0.4 }), aprieta = dedo(p, 0.45, yerro === null ? -9 : yerro); let fin = false, desde = false;
+      p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 1.8, z: 7.4, bloqueado: false });
+      for (let i = 0; i < 240 && !fin; i++) { if (yerro === null) { const q = p.tiempo(); desde ||= !!q && q.falta <= 0.45; } const a = yerro === null ? desde : aprieta();
+        for (const e of p.actualizar(1 / 60, { x: 0, z: 0, golpe: a ? 'plano' : null })) if (e.tipo === 'golpe') { fin = true; n++; r.como[e.toque] = (r.como[e.toque] || 0) + 1; r.v += e.fuerza * 3.6; const ev = [], b = { ...p.bola }; while (!ev.length) paso(b, C.DT, ev); xs.push(b.x); } }
+    }
+    assert.equal(n, N); const m = xs.reduce((a, b) => a + b) / n; return { como: Object.entries(r.como).sort((a, b) => b[1] - a[1])[0][0], v: r.v / n, ancho: Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / n) };
+  };
+  const justo = pega(0), bien = pega(0.075), pronto = pega(-0.3), tarde = pega(null), cuenta = JSON.stringify({ justo, bien, pronto, tarde });
+  assert.deepEqual([justo.como, bien.como, pronto.como, tarde.como], ['justo', 'bien', 'pronto', 'tarde'], cuenta);
+  assert.ok(justo.ancho < bien.ancho && bien.ancho < pronto.ancho * 0.8 && justo.ancho * 1.8 < tarde.ancho, cuenta); assert.ok(tarde.v < justo.v && pronto.v < justo.v * 0.95, cuenta); // la tarde ha apretado más rato y aun así va más floja
+  // El momento bueno es más ancho en fácil que en difícil, y sin bola en camino no hay nada que soltar.
+  assert.equal(pega(0.035, 'facil').como, 'justo'); assert.equal(pega(0.035, 'dificil').como, 'bien'); assert.equal(new Partido({ nivel: 'normal', azar: semilla(1) }).tiempo(), null);
+});
+
+test('la víbora lleva efecto de lado: al dar en el cristal se abre hacia donde iba', () => {
+  const pega = (x) => {
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: 5.4 }, { t: 1.8, margen: 1.4 }), aprieta = dedo(p, 0.45); let ya = false;
+    p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 0, z: 4, bloqueado: false });
+    for (let i = 0; i < 300; i++) { const a = aprieta(); ya ||= a; for (const e of p.actualizar(1 / 60, { x: ya ? x : 0, z: 0, golpe: a ? 'plano' : null })) if (e.tipo === 'golpe') { assert.equal(e.clase, 'vibora');
+      const tras = (gl) => { const b = { ...p.bola, gl }, ev = []; while (!ev.some((q) => q.tipo === 'cristal') && ev.length < 5) paso(b, C.DT, ev); return b; }; return { gl: p.bola.gl, con: tras(p.bola.gl), sin: tras(0) }; } }
+  };
+  for (const lado of [1, -1]) { const { gl, con, sin } = pega(lado); assert.ok(gl * lado > 0.3 && gl * lado < 0.8, `efecto ${gl}`); assert.ok((con.vx - sin.vx) * lado > 0.8, `se abre ${con.vx - sin.vx} m/s`); assert.ok(con.vy > sin.vy); }
+  assert.ok(Math.abs(pega(0).gl) > 0.3, 'también por el centro');
 });
 
 test('los cuerpos salen cerrados, con la altura de una persona y cada punto atado a sus huesos', () => {
@@ -538,8 +570,8 @@ test('un remate por 3 a tope sigue siendo bueno, pero los rivales salen por la p
     for (let s = 0; s < 160; s++) {
       const r = semilla(s * 7 + 3), p = new Partido({ nivel, azar: r }), lado = s % 2 ? 1 : -1, x0 = (r() * 2 - 1) * 2.4, z0 = 2.6 + 3.4 * r(), v = resolverTiro({ x: lado, y: 1, z: -8 }, { x: x0, z: z0 + 1.3 }, { t: 1.8, margen: 1.4 });
       p.fase = 'juego'; p.arb.saque(-1, 1); p.arb.golpe(-1); p.sacador = p.todos[2]; Object.assign(p.bola, { x: lado, y: 1, z: -8, ...v }); [[x0, z0], [-x0, 3.5], [2.3, -7.3], [-2.3, -7.3]].forEach(([x, z], i) => Object.assign(p.todos[i], { x, z, bloqueado: false }));
-      let g = null, sale = false, dev = null, fin = null;
-      for (let i = 0; i < 700 && !fin && !dev; i++) { const da = !g && !!p.yo.plan && p.yo.plan.t - p.t < 0.75; for (const e of p.actualizar(1 / 60, { x: da ? (s % 4 < 2 ? 1 : -1) : 0, z: 0, corre: true, golpe: da ? 'remate' : null })) { if (e.tipo === 'golpe') { if (!g && e.quien === 1) g = e; else if (g && e.quien === -1) dev ??= e; } else if (e.tipo === 'fuera' && g && !dev) sale = true; else if (e.tipo === 'punto') fin = e; } }
+      const aprieta = dedo(p, 0.65); let g = null, sale = false, dev = null, fin = null, da = false;
+      for (let i = 0; i < 700 && !fin && !dev; i++) { da = !g && (da || (!!p.yo.plan && p.yo.plan.t - p.t < 0.75)); for (const e of p.actualizar(1 / 60, { x: da ? (s % 4 < 2 ? 1 : -1) : 0, z: 0, corre: true, golpe: aprieta() ? 'remate' : null })) { if (e.tipo === 'golpe') { if (!g && e.quien === 1) g = e; else if (g && e.quien === -1) dev ??= e; } else if (e.tipo === 'fuera' && g && !dev) sale = true; else if (e.tipo === 'punto') fin = e; } }
       if (g?.efecto !== 'por3') continue; c.n++; if (sale) { c.salen++; if (dev?.fuera) c.vuelven++; } if (fin?.gana === 1) c.directos++;
     }
     return c;

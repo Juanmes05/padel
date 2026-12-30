@@ -81,16 +81,30 @@
       a.energia.forEach((o, i) => { const [de, hasta] = [[0, van], [van, hay], [hay, entreno ? 0 : GAJOS]][i]; o.visible = hasta > de; o.geometry.setDrawRange(de * 6, (hasta - de) * 6); o.position.set(h.x, 0.018, h.z); o.rotation.z = h.id === 1 ? 0 : Math.PI; });
       if (a.color2 !== color) { a.color2 = color; a.energia[0].material.color.set(COLOR.energia[color]); }
     }
+    // El momento de soltar el botón: un aro fino que se cierra y llega al del jugador justo entonces, donde se pone verde y grueso.
+    // Al soltarlo se queda un instante: verde y abriéndose si ha sido en su momento; naranja, todavía grande, si ha sido pronto; rojo si ha sido tarde.
+    const CIERRA = 0.8, JUNTO = 0.67, GRUESO = 0.8, SUELTA = { justo: '#7dff5a', bien: '#ffffff', pronto: '#ffae2b', tarde: '#ff3b1f' };
+    const talla = (falta) => JUNTO + 1.7 * (limitar(falta, 0, CIERRA) / CIERRA);
+    function pintarMomento(a, partido, h) {
+      const q = partido.vieneAlHumano(h) && !partido.prediccion().sale && (h.plan?.llega || h.tipo) ? partido.tiempo(h) : null, s = h.toque, u = s ? (partido.t - s.t) / 0.45 : 1;
+      const pinta = (o, color, opacidad, radio) => { o.visible = true; o.material.color.set(color); o.material.opacity = opacidad; o.scale.setScalar(radio); o.position.set(h.x, 0.024, h.z); }; a.cierra.visible = a.suelta.visible = false;
+      if (s && s.d > -4 && u >= 0 && u < 1) pinta(a.suelta, SUELTA[s.como], 0.95 * (1 - u * u), s.como === 'justo' ? GRUESO * (1 + 0.5 * suave(u)) : Math.max(GRUESO, talla(-s.d)));
+      else if (q && !(s && h.tipo && !h.pulsa) && q.falta < CIERRA) {
+        const d = -q.falta, ve = (h.pulsa ? 0.95 : 0.4) * Math.min(1, (CIERRA - q.falta) / 0.15), ya = Math.abs(d) <= q.justo;
+        if (ya || d > q.tarde) pinta(a.suelta, ya ? SUELTA.justo : SUELTA.tarde, ve, GRUESO); else pinta(a.cierra, SUELTA.bien, ve, talla(q.falta));
+      }
+    }
     // Ayudas de una persona: dónde bota, dónde colocarse, a dónde apunta, su flecha y la fuerza que lleva.
     const crearAyudas = (color) => {
       const a = { color, carga1: new THREE.Color(color), aro: plana(new THREE.RingGeometry(0.24, 0.31, 36), '#ffffff', 0.9), punto: plana(new THREE.CircleGeometry(0.07, 16), '#ffffff', 0.9),
         diana: plana(new THREE.RingGeometry(0.36, 0.46, 40), color, 0.95), dianaF: plana(new THREE.CircleGeometry(0.36, 32), color, 0.3),
         ventana: plana(new THREE.RingGeometry(0.19, 0.26, 32), COLOR.efecto, 0.95), // por dónde va a entrar la bola que devuelves desde fuera: el hueco de la puerta o encima de la pared
         flecha: new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 4), new THREE.MeshBasicMaterial({ color, toneMapped: false })), // sobre el jugador que controlas, para no perderlo entre los cuatro
-        base: plana(new THREE.RingGeometry(0.44, 0.49, 40), color === COLOR.bola ? '#ffffff' : color, 0.45), // entrenando no hay cansancio: solo un aro fino
+        base: plana(new THREE.RingGeometry(0.58, 0.63, 48), color === COLOR.bola ? '#ffffff' : color, 0.45), // entrenando no hay cansancio: solo un aro fino
+        cierra: plana(new THREE.RingGeometry(0.93, 1, 64), '#ffffff', 0.9), suelta: plana(new THREE.RingGeometry(0.82, 1, 64), '#ffffff', 0.9), // cuándo soltar el botón: se cierra sobre el aro del jugador
         carga: plana(new THREE.CircleGeometry(0.44, 36), color, 0.5) };
       a.ventana.material.depthTest = false; a.ventana.renderOrder = 5; a.flecha.rotation.x = Math.PI; a.flecha.visible = false; mundo.add(a.flecha);
-      a.energia = crearEnergia(); a.piezas = [a.aro, a.punto, a.diana, a.dianaF, a.ventana, a.flecha, a.base, a.carga, ...a.energia]; return a;
+      a.energia = crearEnergia(); a.piezas = [a.aro, a.punto, a.diana, a.dianaF, a.ventana, a.flecha, a.base, a.carga, a.cierra, a.suelta, ...a.energia]; return a;
     };
     const ayudasDe = COLOR.persona.map(crearAyudas);
     const estela = new THREE.InstancedMesh(new THREE.SphereGeometry(BOLA * 0.89, 8, 6), new THREE.MeshBasicMaterial({ color: '#f4ffa0', transparent: true, opacity: 0.32, depthWrite: false }), 18);
@@ -267,7 +281,7 @@
       ventana.visible = !!ap?.cruce;
       if (ventana.visible) { ventana.position.set(ap.lado * P.C.MX, ap.cruce.y, ap.cruce.z); ventana.quaternion.copy(ve.quaternion); if (vuelta(id === -1 && partida)) ventana.quaternion.premultiply(MEDIA_VUELTA); }
       if (ap) for (const o of [diana, dianaF]) { o.material.color.set(ap.larga ? '#ff5b3a' : ap.efecto ? COLOR.efecto : a.color); o.position.x = amortiguar(o.position.x, ap.x, 22, dt); o.position.z = amortiguar(o.position.z, ap.larga ? Math.sign(ap.z) * 9.45 : ap.z, 22, dt); o.position.y = 0.022; o.scale.setScalar(ap.larga ? 1.4 : 1); } // si se va, en rojo, más grande y sin meterse bajo el cristal
-      flecha.visible = true; base.visible = !!partido.entreno; pintarEnergia(a, h, partido.entreno); flecha.position.set(h.x, 2.12 + m.alto + (calma ? 0 : Math.sin(t * 3) * 0.04), h.z); flecha.rotation.y = calma ? 0 : t * 1.5; base.position.set(h.x, 0.018, h.z);
+      flecha.visible = true; base.visible = !!partido.entreno; pintarEnergia(a, h, partido.entreno); pintarMomento(a, partido, h); flecha.position.set(h.x, 2.12 + m.alto + (calma ? 0 : Math.sin(t * 3) * 0.04), h.z); flecha.rotation.y = calma ? 0 : t * 1.5; base.position.set(h.x, 0.018, h.z);
       const c = h.tipo ? Math.max(0.12, h.fuerza) : 0; carga.material.color.copy(a.carga1).lerp(RAPIDA, c * c);
       carga.visible = c > 0.02; carga.position.set(h.x, 0.016, h.z); carga.scale.setScalar(Math.max(0.01, c));
     }
