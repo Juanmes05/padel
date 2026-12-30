@@ -60,7 +60,8 @@
     let alegria = 0;
 
     // ---- Bola y ayudas visuales --------------------------------------------------------------
-    const bola = malla(new THREE.SphereGeometry(0.062, 18, 14), new THREE.MeshStandardMaterial({ emissive: '#93a800', emissiveIntensity: 0.4, roughness: 0.95, map: textura(256, 128, (g, w, h) => {
+    // BOLA: el radio con el que se dibuja, algo mayor que el de verdad para no perderla de vista. Los botes y los golpes usan el real, el de la física.
+    const BOLA = 0.05, bola = malla(new THREE.SphereGeometry(BOLA, 18, 14), new THREE.MeshStandardMaterial({ emissive: '#93a800', emissiveIntensity: 0.4, roughness: 0.95, map: textura(256, 128, (g, w, h) => {
       g.fillStyle = COLOR.bola; g.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.12)' : 'rgba(90,110,0,.14)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 1); } // fieltro y costura
       g.strokeStyle = '#f7f8ee'; g.lineWidth = 5; g.beginPath(); for (let x = -4; x <= w + 4; x += 4) g.lineTo(x, h / 2 + Math.sin((x / w) * Math.PI * 4) * h * 0.27); g.stroke();
     }) }));
@@ -69,7 +70,7 @@
     const borde = new THREE.Mesh(bola.geometry, new THREE.MeshBasicMaterial({ color: '#10243d', side: THREE.BackSide, fog: false })), agranda = V(), lejosDe = V(), ojoDe = V(); bola.add(borde);
     borde.onBeforeRender = (r, e, camara) => { const d = lejosDe.setFromMatrixPosition(bola.matrixWorld).distanceTo(ojoDe.setFromMatrixPosition(camara.matrixWorld)); borde.matrixWorld.copy(bola.matrixWorld).scale(agranda.setScalar(1 + Math.min(0.55, 0.021 * d))); };
     const plana = (geo, color, op) => { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, toneMapped: false })); o.rotation.x = -Math.PI / 2; o.visible = false; mundo.add(o); return o; };
-    const sombra = plana(new THREE.CircleGeometry(0.09, 20), '#04142e', 0.5); sombra.visible = true;
+    const sombra = plana(new THREE.CircleGeometry(BOLA * 1.45, 20), '#04142e', 0.5); sombra.visible = true;
     const efectos = ligero ? P.sinEfectos(THREE, render, escena, textura) : P.crearEfectos(THREE, { render, escena, V, potente, espejos: taller.espejos, entorno, bola }); for (const o of [bola, ...munecos.map((m) => m.g)]) efectos.reflejable(o);
     // Ayudas de una persona: dónde bota, dónde colocarse, a dónde apunta, su flecha y la fuerza que lleva.
     const crearAyudas = (color) => {
@@ -82,7 +83,7 @@
       a.piezas = [a.aro, a.punto, a.diana, a.dianaF, a.ventana, a.flecha, a.base, a.carga]; return a;
     };
     const ayudasDe = COLOR.persona.map(crearAyudas);
-    const estela = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: '#f4ffa0', transparent: true, opacity: 0.32, depthWrite: false }), 18);
+    const estela = new THREE.InstancedMesh(new THREE.SphereGeometry(BOLA * 0.89, 8, 6), new THREE.MeshBasicMaterial({ color: '#f4ffa0', transparent: true, opacity: 0.32, depthWrite: false }), 18);
     estela.frustumCulled = false; mundo.add(estela);
     const rastro = [], LENTA = new THREE.Color('#f4ffa0'), RAPIDA = new THREE.Color('#ff6a1f');
     const marcas = Array.from({ length: 10 }, () => { const o = plana(new THREE.RingGeometry(0.75, 1, 32), '#ffffff', 0); o.material.side = THREE.DoubleSide; o.material.forceSinglePass = true; o.userData.t = 9; return o; });
@@ -224,7 +225,7 @@
     // ---- Fotograma ---------------------------------------------------------------------------
     const MARCAN = ['suelo', 'cristal', 'malla', 'cuerpo'];
     function moverBola(b, dt) {
-      bola.position.set(b.x, Math.max(0.06, b.y), b.z);
+      bola.position.set(b.x, Math.max(BOLA, b.y), b.z);
       bola.rotation.x -= b.vz * dt * 5 + (b.ef || 0) * dt * 12; bola.rotation.z += b.vx * dt * 5;
       const enSuelo = Math.abs(b.x) < 5.2 && Math.abs(b.z) < 10.2;
       sombra.position.set(b.x, enSuelo ? 0.012 : -0.01, b.z); sombra.scale.setScalar(1 + b.y * 0.22); sombra.material.opacity = 0.55 / (1 + b.y * 0.35);
