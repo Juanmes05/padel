@@ -60,9 +60,9 @@
     // Cae corta, junto a la red; apuntando hacia arriba se alarga y queda un cortado al fondo.
     dejada: (a) => { const larga = Math.max(0, -a.z); return { z: 1.7 + 5 * larga - 0.3 * Math.max(0, a.z), vel: 8 + 3.4 * larga, margen: 0.15, ef: -1.6 + 0.5 * larga }; },
     // Un toque sale bajo y se queda a medias; con más fuerza va cada vez más alto y más hondo. Desde el fondo cabe entero, pero cuanto más cerca de la red se pega, antes se va.
-    globo:  (a, c, d) => ({ z: 7.1 + c * (2.1 + 0.55 * Math.max(0, 9 - d)) - a.z * 0.6, t: 1.5 + 0.9 * c ** 1.2, margen: 1.4, ef: 0 }),
+    globo:  (a, c, d) => ({ z: 7.1 + c * (2.1 + 0.55 * Math.max(0, 9 - d)) - a.z * 0.6, t: 1.62 + 0.98 * c ** 1.2, margen: 1.4, ef: 0 }),
     // De espaldas a la red, contra el cristal propio: suave vuelve muy bombeada y fuerte, más tensa.
-    contrapared: (a, c) => ({ z: 6.6 + 0.9 * c, vel: 14, t: 1.95 - 0.55 * c, margen: 0.3, ef: 0 }),
+    contrapared: (a, c) => ({ z: 6.6 + 0.9 * c, vel: 14, t: 2.1 - 0.6 * c, margen: 0.3, ef: 0 }),
     bandeja: (a, c) => ({ z: 7.6 - a.z * 1.2, vel: 10.5 + 5 * c, margen: 0.3, ef: -1 }),
     vibora: (a, c) => ({ z: 7.2 - a.z * 1.2, vel: 13.5 + 12 * c, margen: 0.18, ef: -1 }),
     remate: (a, c) => ({ z: 6.4 - a.z * 1.9, vel: 17 + 21 * c, margen: 0.1, ef: 0.3 }),
@@ -626,7 +626,7 @@
       const llega = { alto, volea: this.arb.botes === 0, fuera: b.fuera, contra: !!j.plan?.contra && this.arb.botes === 1 && !b.fuera };
       let clase = claseDe(tipo, llega, j); const cr = j.humano ? j.r.pot * (REMATE + (1 - REMATE) * j.fuerza) : c, especial = clase === 'remate' ? this.#efecto(j, a, cr) : null;
       if (especial) c = cr; else if (clase === 'remate') clase = c >= VIBORA ? 'vibora' : 'bandeja'; // desde ahí no sale
-      const tiro = clase === 'globo' && !j.humano ? { z: 8.4, t: 1.5 + 0.4 * c + (this.azar() < 0.35 ? 0.45 * this.azar() : 0), margen: 1.4, ef: 0 } : TIROS[clase](a, c, Math.abs(b.z)); // el ordenador mide sus globos; algunos los sube más
+      const tiro = clase === 'globo' && !j.humano ? { z: 8.4, t: 1.62 + 0.43 * c + (this.azar() < 0.35 ? 0.49 * this.azar() : 0), margen: 1.4, ef: 0 } : TIROS[clase](a, c, Math.abs(b.z)); // el ordenador mide sus globos; algunos los sube más
       j.pegada = c; this.#gastar(j, 0.05 + 0.3 * c);
       // Fallan más: los golpes sin preparar, muy fuertes, en carrera o estirado, las bolas muy bajas y los peloteos largos.
       const carrera = Math.min(1, Math.hypot(j.vx, j.vz) / A_TOPE);
@@ -655,7 +655,7 @@
       if (clase === 'contrapared') {
         const v = contraPared(b, { x: limitar(a.x * 3 + this.gauss() * sigma, -4.6, 4.6), z: -j.id * (tiro.z + this.gauss() * sigma * 1.3) }, tiro.t);
         if (v) { v.vy += this.gauss() * sigma * 0.25; this.#soltar(j, v, 0, clase); return; }
-        clase = 'globo'; Object.assign(tiro, { z: 7.6, t: 1.6, margen: 1.2 }); // demasiado baja o pegada al cristal: la levanta como puede
+        clase = 'globo'; Object.assign(tiro, { z: 7.6, t: 1.73, margen: 1.2 }); // demasiado baja o pegada al cristal: la levanta como puede
       }
       const obj = {
         x: limitar(a.x * ANCHO_TIRO + this.gauss() * sigma, -5.4, 5.4),
@@ -815,13 +815,13 @@
       const a = this.azar, j = this.sacador, tipo = this.entreno, s = this.lado, m = j.id * j.mano;
       const p = { x: j.x + m * (tipo === 'puerta' ? 0.25 : 0.62), y: { globo: 1.25, cristal: 1.25, contrapared: 1.25, puerta: 2.55 }[tipo] || 0.95, z: j.z + j.id * 0.4 };
       let tiro = null;
-      if (tipo === 'remate') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.4, z: 5 + 1.4 * a() }, { t: 1.55 + 0.15 * a(), margen: 1.4, ef: 0 }) };
-      if (tipo === 'bandeja' || tipo === 'vibora') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.4, z: 5.8 + 1.2 * a() }, { t: 1.55 + 0.15 * a(), margen: 1.4, ef: 0 }) };
+      if (tipo === 'remate') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.4, z: 5 + 1.4 * a() }, { t: 1.68 + 0.16 * a(), margen: 1.4, ef: 0 }) };
+      if (tipo === 'bandeja' || tipo === 'vibora') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.4, z: 5.8 + 1.2 * a() }, { t: 1.68 + 0.16 * a(), margen: 1.4, ef: 0 }) };
       if (tipo === 'dejada') tiro = { clase: 'plano', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2, z: 3.2 + 1 * a() }, { t: 1.1 + 0.15 * a(), margen: 0.4, ef: 0 }) };
       // Honda y rápida, para que tras el bote dé en el cristal del fondo y vuelva.
       if (tipo === 'cristal') tiro = { clase: 'volea', ef: 0, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.6, z: 7 + 0.9 * a() }, { t: 0.78 + 0.12 * a(), margen: 0.3, ef: 0 }) };
       // Por encima de quien espera, para que tenga que ir de espaldas a por ella.
-      if (tipo === 'contrapared') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: 1.2 * this.yo.px + (a() * 2 - 1) * 1.2, z: 6.3 + 0.7 * a() }, { t: 1.35 + 0.15 * a(), margen: 1.2, ef: 0 }) };
+      if (tipo === 'contrapared') tiro = { clase: 'globo', ef: 0, v: resolverTiro(p, { x: 1.2 * this.yo.px + (a() * 2 - 1) * 1.2, z: 6.3 + 0.7 * a() }, { t: 1.46 + 0.16 * a(), margen: 1.2, ef: 0 }) };
       if (tipo === 'globo') tiro = { clase: 'volea', ef: -0.2, v: resolverTiro(p, { x: (a() * 2 - 1) * 2.8, z: 5.6 + 1.6 * a() }, { t: 0.95 + 0.2 * a(), margen: 0.3, ef: -0.2 }) };
       // Para salir por la puerta, un remate por 3 flojito: el más flojo que se vaya fuera.
       for (const c of tipo === 'puerta' ? [0, 0.15, 0.3, 0.5] : []) { const e = !tiro && buscarEfecto(p, 'por3', s, c, []); if (e) { tiro = { clase: 'remate', efecto: 'por3', ef: EFECTO_BOLA, v: resolverTiro(p, e, { t: e.t, margen: -9, ef: EFECTO_BOLA }) }; tiro.v.gl = e.gl; } }

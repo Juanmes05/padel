@@ -5,7 +5,7 @@
     RED_CENTRO: 0.88, RED_POSTE: 0.92,
     SAQUE: 6.95,                   // línea de saque, medida desde la red
     R: 0.033,
-    G: 11.5,                       // algo más que la real (9,81): la bola pesa más y cae antes
+    G: 9.8,                        // la real
     ROCE: 0.018,                   // frenado del aire (1/m)
     EFECTO: 0.2,                   // caída o flotación extra por liftado / cortado
     PUERTA: 1.4, PUERTA_ALTO: 2.05, // hueco a cada lado de la red, en los dos laterales
@@ -29,7 +29,7 @@
   // El cristal es duro y liso: sale rápida y siempre igual. La malla cede y engancha: la bola se queda muerta y sale torcida.
   const REBOTE = { cristal: { e: 0.76, f: 0.93, raro: 0 }, malla: { e: 0.34, f: 0.5, raro: 0.32 } };
 
-  const GIRO = [0.26, 0.24], FRENO = 0.17; // GIRO: cuánto de la fuerza con la que llega se va hacia el lado y hacia arriba · FRENO: la que pierde al agarrar, que es lo que da tiempo a salir a por ella
+  const GIRO = [0.24, 0.2], FRENO = 0.24; // GIRO: cuánto de la fuerza con la que llega se va hacia el lado y hacia arriba · FRENO: la que pierde al agarrar, que es lo que da tiempo a salir a por ella
 
   function mover(b, dt) {
     const v = Math.hypot(b.vx, b.vy, b.vz), k = C.ROCE * v;

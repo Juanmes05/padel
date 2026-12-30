@@ -1,7 +1,7 @@
 // Gestos: cómo se mueve el cuerpo en cada golpe. Solo números; quien los dibuja es escena.js.
 // Coordenadas de un jugador diestro: x a su derecha, y arriba, z hacia atrás (la red queda en -z). t = 0 es el impacto.
 (function (P) {
-  const LARGO = 0.34; // de la mano al centro de la pala
+  const LARGO = 0.26, DIBUJO = 0.34; // de la mano al centro de la pala · DIBUJO: lo mismo en la pala con la que se dibujaron las claves, más larga que la de verdad
   const LISTA = { mano: [0.12, 1.06, -0.42], dir: [-0.35, 0.75, -0.5], izq: [-0.12, 1.16, -0.44], giro: 0, peso: 0, baja: 0.1, arco: -0.1, lado: 0, cadera: 0, pies: 0, patada: 0, codo: 0, abre: 0, vuelta: 0 };
   const TODO = ['giro', 'peso', 'baja', 'arco', 'lado', 'cadera', 'pies', 'patada', 'codo', 'abre', 'vuelta']; // vuelta: giro de la cadera, que va por delante del de los hombros
   const ANTES = 0.045; // lo que se adelanta la cadera, en segundos
@@ -335,19 +335,19 @@
   }
 
   // Colocación de la mano y la pala para que el centro de la pala esté justo en la bola.
-  function impacto(nombre, bola) {
+  function impacto(nombre, bola, largo = LARGO) {
     const [lado, golpe] = nombre.split('_'), s = lado === 'R' ? -1 : 1, h = bola[1] - 0.95;
     const dir = unidad(lado === 'S' ? [0.45, -0.6, -0.62] : golpe === 'remate' || golpe === 'liftado' ? [0.12, 0.95, -0.2] : golpe === 'traida' ? [0.08, 0.98, -0.12] : golpe === 'por4' ? [-0.1, 0.97, -0.1] : golpe === 'bandeja' ? [0.55, 0.8, -0.25] : golpe === 'vibora' ? [0.75, 0.6, -0.25]
       : golpe === 'volea' ? [0.8 * s, sobre(0.3 + h * 0.7, -0.5, 0.8), -0.3] : golpe === 'globo' || golpe === 'contra' ? [0.9 * s, sobre(h * 0.8 - 0.3, -0.85, 0.2), -0.2]
       : [s, sobre(h * 0.9, -0.75, 0.5), -0.25]);
-    return { mano: bola.map((v, i) => v - dir[i] * LARGO), dir };
+    return { mano: bola.map((v, i) => v - dir[i] * largo), dir };
   }
 
   // Dónde está la bola en el gesto tal como está dibujado; si llega a otro sitio, las claves con `sigue` se mueven con ella.
   const DIBUJADA = { D_baja: [0.8, 0.58, -0.35], R_baja: [-0.8, 0.58, -0.4], D_bajada: [0.75, 1.72, -0.4], R_bajada: [-0.75, 1.55, -0.4], D_forzado: [1.15, 0.75, -0.35], R_forzado: [-1.1, 0.75, -0.35], D_contra: [0.55, 0.85, -0.5], R_contra: [-0.55, 0.85, -0.5] };
   // Pose del gesto en el instante t (segundos respecto al impacto), pasando de clave en clave con curvas suaves.
   function pose(nombre, contacto, t) {
-    const ks = CLAVES[nombre], nominal = impacto(nombre, DIBUJADA[nombre] || (nombre === 'A_bandeja' || nombre === 'A_vibora' ? [0.55, 2.25, -0.25] : nombre === 'A_por4' ? [-0.02, 2.35, -0.08] : nombre[0] === 'A' ? [0.25, 2.4, -0.25] : [nombre[0] === 'R' ? -0.8 : 0.8, 1, -0.4])).mano;
+    const ks = CLAVES[nombre], nominal = impacto(nombre, DIBUJADA[nombre] || (nombre === 'A_bandeja' || nombre === 'A_vibora' ? [0.55, 2.25, -0.25] : nombre === 'A_por4' ? [-0.02, 2.35, -0.08] : nombre[0] === 'A' ? [0.25, 2.4, -0.25] : [nombre[0] === 'R' ? -0.8 : 0.8, 1, -0.4]), DIBUJO).mano;
     const claves = ks.map(([kt, mano, dir, izq, giro, peso, baja, arco, sigue = 0, mas], i) => {
       const resto = { lado: 0, cadera: 0, pies: 0, patada: 0, codo: 0, abre: 0, vuelta: giro, ...mas };
       if (i === ks.length - 1) return { t: kt, ...LISTA };
@@ -369,5 +369,5 @@
     return r;
   }
 
-  Object.assign(P, { gestos: { LISTA, TODO, elegirGesto, impacto, pose, inicio: (n) => CLAVES[n][0][0], cara: (n) => CARA[n.split('_')[1]], nombres: Object.keys(CLAVES) } });
+  Object.assign(P, { gestos: { LARGO, LISTA, TODO, elegirGesto, impacto, pose, inicio: (n) => CLAVES[n][0][0], cara: (n) => CARA[n.split('_')[1]], nombres: Object.keys(CLAVES) } });
 })((globalThis.Padel ??= {}));

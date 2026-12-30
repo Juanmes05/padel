@@ -221,7 +221,7 @@ test('en cada gesto la pala llega a la bola justo en el impacto y se mueve sin s
   const G = P.gestos, resta = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
   for (const n of G.nombres) {
     const bola = n[0] === 'A' ? [0.25, 2.3, -0.25] : n[0] === 'S' ? P.BOLA_SAQUE : [n[0] === 'R' ? -0.75 : 0.75, 0.9, -0.3], c = G.impacto(n, bola);
-    const pala = (t) => { const p = G.pose(n, c, t); return p.mano.map((v, i) => v + p.dir[i] * 0.34); };
+    const pala = (t) => { const p = G.pose(n, c, t); return p.mano.map((v, i) => v + p.dir[i] * G.LARGO); };
     assert.ok(resta(pala(0), bola) < 1e-6, `${n}: la pala no está en la bola`);
     let rapida = 0;
     for (let t = G.inicio(n); t < 0.7; t += 1 / 240) rapida = Math.max(rapida, resta(pala(t), pala(t + 1 / 240)) * 240);
@@ -469,7 +469,7 @@ test('la dejada cae junto a la red y, apuntando hacia arriba, se alarga', () => 
 });
 
 test('el globo sube y se alarga con la fuerza: un toque se queda corto y, desde según dónde, con todo se va', () => {
-  const lanza = (seg, dz = 7.4) => {
+  const lanza = (seg, dz = 6.8) => {
     const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: dz - 2.8 }, { t: 1.1, margen: 0.4 }); let desde = null, marca = null;
     p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 1.8, z: dz, bloqueado: false });
     for (let i = 0; i < 240; i++) {

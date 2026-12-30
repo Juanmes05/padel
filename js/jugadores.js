@@ -121,20 +121,21 @@
     };
 
     // ---- Pala -----------------------------------------------------------------------------------
+    // A tamaño real: 45,5 cm de punta a punta, 26 de ancho y 38 mm de grosor. El origen es la mano y el mango acaba justo detrás del puño.
     function crearPala(color) {
       const g = new THREE.Group(), f = new THREE.Shape(), corazon = new THREE.Path();
-      f.moveTo(-0.021, 0.1); f.bezierCurveTo(-0.035, 0.17, -0.128, 0.2, -0.128, 0.335); f.bezierCurveTo(-0.128, 0.45, -0.07, 0.5, 0, 0.5); f.bezierCurveTo(0.07, 0.5, 0.128, 0.45, 0.128, 0.335); f.bezierCurveTo(0.128, 0.2, 0.035, 0.17, 0.021, 0.1);
-      corazon.moveTo(0, 0.142); corazon.bezierCurveTo(-0.014, 0.17, -0.032, 0.2, -0.034, 0.214); corazon.bezierCurveTo(-0.02, 0.222, 0.02, 0.222, 0.034, 0.214); corazon.bezierCurveTo(0.032, 0.2, 0.014, 0.17, 0, 0.142); f.holes.push(corazon);
-      for (let i = -3; i <= 3; i++) for (let k = -3; k <= 3; k++) { const x = i * 0.027 + (k % 2 ? 0.0135 : 0), y = 0.35 + k * 0.026; if (Math.hypot(x, y - 0.35) < 0.083) { const h = new THREE.Path(); h.absarc(x, y, 0.0058, 0, Math.PI * 2); f.holes.push(h); } }
+      f.moveTo(-0.021, 0.062); f.bezierCurveTo(-0.035, 0.118, -0.128, 0.138, -0.128, 0.25); f.bezierCurveTo(-0.128, 0.346, -0.07, 0.388, 0, 0.388); f.bezierCurveTo(0.07, 0.388, 0.128, 0.346, 0.128, 0.25); f.bezierCurveTo(0.128, 0.138, 0.035, 0.118, 0.021, 0.062);
+      corazon.moveTo(0, 0.094); corazon.bezierCurveTo(-0.013, 0.116, -0.03, 0.138, -0.032, 0.15); corazon.bezierCurveTo(-0.02, 0.157, 0.02, 0.157, 0.032, 0.15); corazon.bezierCurveTo(0.03, 0.138, 0.013, 0.116, 0, 0.094); f.holes.push(corazon);
+      for (let i = -3; i <= 3; i++) for (let k = -3; k <= 3; k++) { const x = i * 0.027 + (k % 2 ? 0.0135 : 0), y = 0.265 + k * 0.026; if (Math.hypot(x, y - 0.265) < 0.083) { const h = new THREE.Path(); h.absarc(x, y, 0.0058, 0, Math.PI * 2); f.holes.push(h); } }
       const dibujo = textura(256, 512, (c, w, h) => { // carbono, con el dibujo de la marca en el centro
         c.fillStyle = '#17181b'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 64; i++) for (let k = 0; k < 128; k++) if ((i + k) % 2) c.fillRect(i * 4, k * 4, 4, 4);
         c.fillStyle = color; c.beginPath(); c.moveTo(0, h * 0.02); c.lineTo(w, h * 0.02); c.lineTo(w, h * 0.3); c.lineTo(w / 2, h * 0.52); c.lineTo(0, h * 0.3); c.fill(); c.lineWidth = 10; c.strokeStyle = color; c.beginPath(); c.moveTo(0, h * 0.38); c.lineTo(w / 2, h * 0.6); c.lineTo(w, h * 0.38); c.stroke();
       });
-      dibujo.repeat.set(1 / 0.26, 1 / 0.42); dibujo.offset.set(0.5, -0.09 / 0.42);
+      dibujo.repeat.set(1 / 0.26, 1 / 0.34); dibujo.offset.set(0.5, -0.054 / 0.34);
       const marco = mat('#1a1b1f', { roughness: 0.32, metalness: 0.2 });
       g.add(malla(new THREE.ExtrudeGeometry(f, { depth: 0.03, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 8 }), [new THREE.MeshStandardMaterial({ map: dibujo, roughness: 0.38 }), marco], 0, 0, -0.015));
       const grip = textura(64, 128, (c, w, h) => { c.fillStyle = '#e9e7e1'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(60,60,60,.5)'; c.lineWidth = 3; for (let i = -2; i < 12; i++) { c.beginPath(); c.moveTo(0, i * 13); c.lineTo(w, i * 13 + 13); c.stroke(); } });
-      g.add(malla(new THREE.CylinderGeometry(0.0165, 0.0155, 0.2, 12), new THREE.MeshStandardMaterial({ map: grip, roughness: 0.9 }), 0, 0.018, 0), malla(new THREE.CylinderGeometry(0.0185, 0.0185, 0.014, 12), marco, 0, -0.085, 0), malla(new THREE.CylinderGeometry(0.0172, 0.0172, 0.012, 12), marco, 0, 0.115, 0));
+      g.add(malla(new THREE.CylinderGeometry(0.0165, 0.0155, 0.134, 12), new THREE.MeshStandardMaterial({ map: grip, roughness: 0.9 }), 0, 0.011, 0), malla(new THREE.CylinderGeometry(0.0185, 0.0185, 0.014, 12), marco, 0, -0.056, 0), malla(new THREE.CylinderGeometry(0.0172, 0.0172, 0.012, 12), marco, 0, 0.078, 0));
       return g;
     }
 
@@ -153,7 +154,7 @@
         if (m.pala !== r.pala) { if (m.raqueta) { g.remove(m.raqueta); m.raqueta.traverse((o) => { o.geometry?.dispose(); for (const q of [o.material].flat()) { q?.map?.dispose(); q?.dispose(); } }); } m.pala = r.pala; m.raqueta = crearPala(r.pala); g.add(m.raqueta); }
       };
       const quitar = () => { g.removeFromParent(); geo.dispose(); figura.material.dispose(); figura.skeleton.dispose(); };
-      const m = { g, huesos, vestir, quitar, hombro: c.medidas.hombro, fase: 0, amp: 0, incl: V(), desv: V(), bajo: 0, salto: 0, alto: 0, brinco: 9, dolor: 9, bolazo: V(), rumbo: 0, perfil: 0, mira: V(0, 0, -1), latigo: V(), palma: V(0, 0, 1), clave: '', t: 0, vista: [...LISTA], resto: LISTA.map(() => 0), sobra: LISTA.map(() => 0), ritmo: LISTA.map(() => 0), contra: null, arriba: 0, pies: null, vuelco: 0, vuelcoA: 0, hunde: 0, hundeV: 0, lado: 0, frena: 0, freno: 0, tenso: 0, acel: V(), antesV: V(), semilla: (semillas += 0.37), golpeN: -1, vario: null, animo: null, codoI: null, codoD: null, dir: V(0, 1, 0), cara: V(0, 0, 1) };
+      const m = { g, huesos, vestir, quitar, hombro: c.medidas.hombro, fase: 0, amp: 0, incl: V(), desv: V(), bajo: 0, salto: 0, alto: 0, aUnLado: 0, brinco: 9, dolor: 9, bolazo: V(), rumbo: 0, perfil: 0, mira: V(0, 0, -1), latigo: V(), palma: V(0, 0, 1), clave: '', t: 0, vista: [...LISTA], resto: LISTA.map(() => 0), sobra: LISTA.map(() => 0), ritmo: LISTA.map(() => 0), contra: null, arriba: 0, pies: null, vuelco: 0, vuelcoA: 0, hunde: 0, hundeV: 0, lado: 0, frena: 0, freno: 0, tenso: 0, acel: V(), antesV: V(), semilla: (semillas += 0.37), golpeN: -1, vario: null, animo: null, codoI: null, codoD: null, dir: V(0, 1, 0), cara: V(0, 0, 1) };
       vestir(ropa, mano); return m;
     }
 
@@ -177,7 +178,7 @@
     const ANIMO = {
       puno: (t) => { const k = Math.exp(-1.6 * t) * Math.sin(t * 17); return suelta([[0.36, 0.92, -0.14], [0.25, -0.55, -0.8], [-0.24, 1.26 + 0.12 * k, -0.34], 0.2, 0.1, 0.09 + 0.04 * k, -0.12 + 0.05 * k]); }, // aprieta el puño
       brazos: (t) => { const k = Math.sin(t * 9) * 0.03; return suelta([[0.4, 1.84 + k, -0.12], [0.22, 0.97, 0], [-0.42, 1.88 - k, -0.1], 0, 0, 0.01, 0.07]); }, // los dos brazos arriba
-      palmas: (t) => { const k = 0.05 + 0.05 * Math.cos(t * 21); return suelta([[0.2, 1.14, -0.36], [-0.62, 0.55, -0.56], [-0.06 - k, 1.32, -0.44 - k * 0.4], 0.1, 0, 0.03, -0.04]); }, // palmadas en la pala
+      palmas: (t) => { const k = 0.05 + 0.05 * Math.cos(t * 21); return suelta([[0.15, 1.18, -0.4], [-0.62, 0.55, -0.56], [-0.06 - k, 1.32, -0.44 - k * 0.4], 0.1, 0, 0.03, -0.04]); }, // palmadas en la pala
       lamento: () => suelta([[0.2, 0.74, -0.3], [0.1, -0.85, -0.5], [-0.2, 0.74, -0.28], 0, 0.2, 0.17, -0.42]), // doblado, con las manos en las rodillas
       cabeza: () => suelta([[0.32, 0.8, -0.08], [0.08, -0.96, -0.25], [-0.27, 1, 0.06], -0.18, 0, 0.03, -0.13]), // mirando al suelo, con la mano en la cadera
       manos: (t) => { const k = rampa(t, 0, 0.25) * (1 - rampa(t, 0.7, 1.1)); return suelta([[0.34 + 0.16 * k, 0.84 + 0.14 * k, -0.1 - 0.12 * k], [0.6 * k + 0.1, -0.7 + 0.5 * k, -0.7], [-0.3 - 0.2 * k, 0.86 + 0.16 * k, -0.06 - 0.18 * k], 0.12, 0, 0.03, -0.02]); }, // "¿pero qué ha pasado?"
@@ -197,7 +198,7 @@
       const p = otro && local(otro), d = p ? Math.hypot(p.x, p.z) : 9;
       if (!acaba && partido.fase === 'fin' && d < 1.8 && d > 0.5 && v < 1.4 && a.t > 0.6) { // se juntan y chocan las palas a media altura entre los dos
         const ux = p.x / d, uz = p.z / d, k = 0.05 * Math.cos(Math.min(a.t - 0.6, 0.9) * 14); m.modo = 'choque'; m.ojos = V(p.x, 1.5, p.z);
-        return suelta([[p.x / 2 - ux * (0.3 + k), 1.02, p.z / 2 - uz * (0.3 + k) - 0.06], [ux * 0.8, 0.62, uz * 0.8 - 0.1], [-0.27, 0.9, -0.08], limitar(Math.atan2(-ux, -uz), -0.75, 0.75), 0, 0.03, -0.05]);
+        return suelta([[p.x / 2 - ux * (0.24 + k), 1.07, p.z / 2 - uz * (0.24 + k) - 0.06], [ux * 0.8, 0.62, uz * 0.8 - 0.1], [-0.27, 0.9, -0.08], limitar(Math.atan2(-ux, -uz), -0.75, 0.75), 0, 0.03, -0.05]);
       }
       if (a.t < 0) { m.modo = 'mira'; return LISTA; }
       if (a.t < a.dura || (acaba && ['brazos', 'puno', 'cabeza'].includes(a.cual))) { if (v < 3 || a.cual === 'puno') { m.modo = a.cual; if (['lamento', 'cabeza'].includes(a.cual)) m.ojos = V(0, 0.1, -1.1); return ANIMO[a.cual](a.t); } }
@@ -285,8 +286,9 @@
 
       // Altura: las bolas muy altas se rematan en el aire, y cuando pega el rival se da un saltito para arrancar.
       const recien = !plan && j.contacto && j.desdeGolpe < 0.3, yBola = plan ? plan.bola.y : recien ? j.contacto.y : 0;
+      if (plan) m.aUnLado = Math.hypot(plan.bola.x - plan.x, plan.bola.z - plan.z); const llega = 2.28 - 0.08 * rampa(m.aUnLado, 0.4, 0.7); // hasta qué altura le da sin despegarse del suelo: menos si la bola no le cae encima
       // Lo que dura el vuelo depende de lo alto que sube, y se pega arriba del todo. Un remate fuerte por encima de 2,05 m lleva siempre algo de salto.
-      const remata = plan ? partido.prepara(j, plan) === 'remate' : j.clase === 'remate', sube = Math.max(0, yBola - 2.35, remata ? 0.14 * rampa(yBola, 2.05, 2.35) : 0);
+      const remata = plan ? partido.prepara(j, plan) === 'remate' : j.clase === 'remate', sube = Math.max(0, yBola - llega, remata ? 0.14 * rampa(yBola, llega - 0.3, llega) : 0);
       const u = (plan ? Math.max(0, plan.t - partido.t) : j.desdeGolpe) / Math.sqrt(0.02 + sube * 0.17);
       m.salto = amortiguar(m.salto, u < 1 ? sube * (1 - u * u) : 0, 45, dt);
       m.brinco += dt; const b = m.brinco < 0.24 && !calma ? Math.sin((Math.PI * m.brinco) / 0.24) : 0;
