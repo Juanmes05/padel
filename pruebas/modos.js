@@ -1,9 +1,9 @@
 // Torneo, tu jugador, juez, entrenamientos, dos personas y partidos guardados. Ejecutar con: node pruebas/modos.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const f of ['fisica', 'reglas', 'partido', 'torneo', 'gestos']) require(`../js/${f}.js`);
+for (const f of ['fisica', 'reglas', 'partido', 'carrera', 'torneo', 'gestos']) require(`../js/${f}.js`);
 const P = globalThis.Padel;
-const { C, Partido, Marcador, Torneo, PAREJAS, FUERTES, TOTAL } = P;
+const { C, Partido, Marcador, Torneo, PAREJAS, CUALIDADES, CATEGORIAS } = P, todas = (n) => Object.fromEntries(CUALIDADES.map((k) => [k, n]));
 function semilla(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const copia = (x) => JSON.parse(JSON.stringify(x));
 
@@ -43,12 +43,14 @@ test('cada pareja juega a su manera', () => {
   assert.ok(todo(remate) > 0.42 && todo(remate) > todo(base) * 2, `remates ${todo(remate)} y ${todo(base)}`);
 });
 
-test('tu jugador: un guardado raro se corrige y los puntos fuertes no pasan del total', () => {
+test('tu jugador: un guardado raro se corrige y las cualidades no suman más de lo ganado', () => {
   for (const d of [undefined, null, {}, { nombre: 'x'.repeat(50), mano: 7, tipo: 'robot', dorsal: 'abc', potencia: 99, control: 5, velocidad: 5, resistencia: 5, camiseta: 'javascript:1' }]) {
-    const y = P.perfil(d); assert.ok(y.nombre.length <= 12); assert.ok([1, -1].includes(y.mano)); assert.ok(['hombre', 'mujer'].includes(y.tipo)); assert.match(String(y.dorsal), /^\d{1,2}$/);
-    assert.ok(FUERTES.reduce((n, k) => n + y[k], 0) <= TOTAL); for (const c in P.COLORES) assert.ok(Object.values(P.COLORES[c]).includes(y[c]));
+    const y = P.perfil(d, 0); assert.ok(y.nombre.length <= 12); assert.ok([1, -1].includes(y.mano)); assert.ok(['hombre', 'mujer'].includes(y.tipo)); assert.match(String(y.dorsal), /^\d{1,2}$/);
+    assert.ok(P.gastados(y) <= 0); for (const c in P.COLORES) assert.ok(Object.values(P.COLORES[c]).includes(y[c]));
   }
-  const bueno = P.perfil({ nombre: 'Leo', mano: -1, potencia: 5, control: 1, velocidad: 3, resistencia: 3 }); assert.deepEqual(P.perfil(copia(bueno)), bueno);
+  const bueno = P.perfil({ nombre: 'Leo', mano: -1, potencia: 5, control: 1, velocidad: 3, resistencia: 3 }, 0); assert.deepEqual(P.perfil(copia(bueno), 0), bueno);
+  assert.deepEqual(CUALIDADES.map((k) => bueno[k]), [80, 40, 60, 60, 60, 60]); // los puntos fuertes de antes, del 1 al 5, pasan a la escala de ahora
+  assert.equal(P.perfil(todas(70), 59).remate, 60); assert.equal(P.perfil(todas(70), 60).remate, 70); assert.equal(P.perfil(todas(100)).remate, 60);
   const r = P.rasgosDe(bueno), medio = P.rasgosDe(P.perfil({})); assert.ok(r.pot > medio.pot && r.error > medio.error); assert.equal(r.mano, -1);
   for (const q of PAREJAS) for (const tuya of Object.values(P.COLORES.camiseta)) for (const ropa of P.ropaPareja(q.id, tuya)) assert.notEqual(ropa.camiseta, tuya);
 });
@@ -167,4 +169,39 @@ test('uno contra uno se juega en una pista de 6 m de ancho y dobles sigue en la 
 
 test('pegarle desde fuera a una bola que está cruzando la puerta no rompe el partido', () => {
   const { C, porLaPuerta, ensanchar } = globalThis.Padel; for (const solos of [true, false]) { ensanchar(solos); for (const d of [0.001, 0.02]) for (let z = -1.3; z < 1.4; z += 0.1) for (const y of [0.4, 1, 1.6]) for (const ax of [-1, 0, 1]) for (const s of [1, -1]) assert.doesNotThrow(() => porLaPuerta({ x: s * (C.MX - d), y, z }, 1, ax, 0.6)); } ensanchar(false);
+});
+
+test('la media: se empieza con 60, cada nivel sube uno hasta 85 y el último llega a 99 en todo', () => {
+  const y = P.perfil({}); assert.equal(P.mediaDe(y), 60); assert.deepEqual(P.rasgosDe(y), { mano: 1, pot: 1, error: 1, vel: 1, gasto: 1, rem: 1, tino: 1, def: 1, salva: 0 }); // con 60 se juega como siempre
+  for (const n of [0, 1, 99]) assert.equal(P.nivelDe(n).nivel, 1); assert.equal(P.nivelDe(100).nivel, 2); let antes = 0;
+  for (let e = 0; e < 40000; e += 50) { const { nivel, tiene, pide } = P.nivelDe(e); assert.ok(nivel >= antes && tiene >= 0 && tiene <= pide); antes = nivel; } assert.equal(antes, P.TOPE);
+  const exp = (nivel) => { let e = 0; while (P.nivelDe(e).nivel < nivel) e += 10; return e; }; assert.equal(P.gastados(todas(85)), P.puntosDe(exp(26))); assert.equal(P.gastados(todas(99)), P.puntosDe(1e6));
+  assert.equal(P.cuesta(84), 1); assert.ok(P.cuesta(85) > 1 && P.cuesta(95) > P.cuesta(90)); assert.equal(P.cuesta(99), Infinity);
+  // Donde el progreso no cuenta se juega con el mismo estilo y 60 de media.
+  const fuerte = { ...todas(80), potencia: 95, control: 65 }, q = P.igualar(fuerte); assert.ok(Math.abs(CUALIDADES.reduce((n, k) => n + q[k], 0) - 360) < 1e-9); assert.equal(q.potencia - q.control, 30); assert.deepEqual(P.rasgosDe(P.igualar(todas(90))), P.rasgosDe(todas(60)));
+  const mejor = P.rasgosDe(todas(90)), peor = P.rasgosDe(y); for (const k of ['pot', 'vel', 'rem', 'salva']) assert.ok(mejor[k] > peor[k], k); for (const k of ['error', 'gasto', 'tino', 'def']) assert.ok(mejor[k] < peor[k] && mejor[k] > 0.3, k);
+});
+
+test('la experiencia: más si se gana, si dura más y si el rival es mejor; con amigos, poca, y nunca se pierde', () => {
+  const e = (o) => P.experiencia({ gano: true, formato: 'rapido', mia: 70, rival: 70, ...o }); assert.ok(e({}) > e({ gano: false }) && e({ gano: false }) > 0);
+  assert.ok(e({ rival: 76 }) > e({}) && e({}) > e({ rival: 62 }) && e({ rival: 40 }) > 0); assert.ok(e({ formato: 'partido' }) > e({ formato: 'set' }) && e({ formato: 'set' }) > e({})); assert.ok(e({ amigos: true }) <= e({}) / 3 && e({ amigos: true, gano: false }) > 0);
+  for (const d of [null, 7, 'x', { exp: -5, ganados: 'no' }, { exp: NaN, ganados: [1.5, -1, 'a'] }]) assert.deepEqual(P.carrera(d), { exp: 0, ganados: [0, 0, 0, 0, 0] }); assert.deepEqual(P.carrera({ exp: 300, ganados: [2, 1] }), { exp: 300, ganados: [2, 1, 0, 0, 0] });
+});
+
+test('los torneos por categorías: se abren con la media, cada una es más dura y con otras parejas', () => {
+  assert.equal(P.abiertas(60), 1); assert.equal(P.abiertas(65), 1); assert.equal(P.abiertas(66), 2); assert.equal(P.abiertas(99), 5); assert.equal(P.abiertas(50), 0);
+  const nombres = CATEGORIAS.flatMap((c) => Object.values(c.parejas).flat()); assert.equal(new Set([...nombres, ...PAREJAS.flatMap((q) => q.nombres)]).size, 84);
+  for (const c of CATEGORIAS) for (const n of Object.values(c.parejas)) assert.equal(new Set(n.map(P.iniciales)).size, 2, n.join());
+  CATEGORIAS.forEach((c, cat) => {
+    const t = new Torneo({ nivel: c.nivel, cat, edicion: 2, azar: semilla(cat + 1) }); assert.equal(new Set(t.rondas[0].flatMap((p) => [p.a, p.b])).size, 8);
+    for (let r = 0; r < 3; r++) { const q = P.parejaDe(t.rival); assert.ok(t.rival.endsWith('@' + cat) && q.media >= c.rivales - 3 && q.media <= c.rivales + 4); const g = Torneo.de(copia(t)); assert.deepEqual(copia(g), copia(t)); assert.equal(t.anotar(true, [[3, 0]]), r < 2 ? 'sigue' : 'campeon'); }
+    if (cat) { const cal = (k) => P.rasgosPareja('muro@' + k, 'normal')[0].cal, a = cal(cat - 1), b = cal(cat); assert.ok(b.vel > a.vel && b.error < a.error && b.reaccion < a.reaccion); }
+  });
+  const t = copia(new Torneo({ cat: 1, edicion: 2 })); assert.equal(Torneo.de({ ...t, cat: 9 }), null); assert.equal(Torneo.de({ ...t, cat: 2 }), null); assert.equal(Torneo.de({ ...t, cat: undefined }), null); assert.equal(P.parejaDe('muro@9'), undefined);
+  for (const [k, n] of [[55, 'facil'], [70, 'normal'], [90, 'dificil']]) { const c = P.calDe(k); for (const q in c) assert.equal(c[q], P.NIVELES[n][q]); }
+});
+
+test('un jugador con más media gana más puntos contra los mismos rivales', () => {
+  const gana = (n) => { let a = 0, t = 0; for (let s = 1; s <= 3; s++) { const p = new Partido({ nivel: 'normal', formato: 'partido', demo: true, azar: semilla(s), rasgos: [P.rasgosDe(todas(n)), {}, ...P.rasgosPareja('red@2', 'normal')] }); for (let k = 0, q = 0; q < 50 && k < 60000; k++) for (const e of p.actualizar(1 / 60, [])) if (e.tipo === 'punto') { q++; t++; a += e.gana === 1; } } return a / t; };
+  const poco = gana(50), mucho = gana(95); assert.ok(mucho > poco + 0.08, `${poco} y ${mucho}`);
 });

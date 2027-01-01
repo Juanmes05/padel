@@ -1,4 +1,4 @@
-// La hoja «Online» del menú: crear una sala o entrar en ella, el enlace para los amigos, los puestos y lo que se dice cuando algo falla.
+// «Partido con amigos», dentro de Online: crear una sala o entrar en ella, el enlace para los amigos, los puestos y lo que se dice cuando algo falla.
 (function (P) {
   const WEB = 'https://juanmes05.github.io/padel/'; // la página pública: lo que se manda a los amigos cuando el juego está abierto en otro sitio
   const FALLO = {
@@ -14,7 +14,7 @@
 
   // al: lo que hace el juego. { cambia(), empieza(partido), equipos(texto), pausa(quien), sigue(), repite(), vuelve(), fuera(), nombre(texto), invitado(codigo) }
   P.crearEnLinea = function ({ $, datos, al }) {
-    const { NIVEL, DURA } = P.TEXTOS, puede = P.puedeEnLinea(), { ajustes, yo } = datos, elegido = () => ({ nivel: ajustes.nivel, formato: ajustes.formato, solos: ajustes.equipos === 'solos' });
+    const { NIVEL, DURA } = P.TEXTOS, puede = P.puedeEnLinea(), { ajustes, yo } = datos, elegido = () => ({ nivel: ajustes.nivel, formato: ajustes.formato, solos: ajustes.equipos === 'solos', iguales: ajustes.reparto === 'iguales' });
     let red = null, sala = null, codigo = null, conectando = false, aviso = '', copiado = 0;
 
     const enlace = () => (location.protocol === 'https:' ? location.origin + location.pathname : WEB) + '#sala-' + codigo;
@@ -67,12 +67,12 @@
       const { solos } = sala; $('puestos').classList.toggle('solos', solos);
       puestos.forEach((b, n) => {
         b.hidden = !sala.sitios.includes(n);
-        const g = sala.en(n), mio = g?.id === sala.yo; b.querySelector('small').textContent = (solos ? LADO : DONDE)[n]; b.querySelector('b').textContent = g ? sala.nombre(n) + (mio ? ' (tú)' : '') : 'Ordenador';
+        const g = sala.en(n), mio = g?.id === sala.yo; b.querySelector('small').textContent = (solos ? LADO : DONDE)[n] + (g && !sala.iguales ? ` · media ${P.mediaDe(g.perfil)}` : ''); b.querySelector('b').textContent = g ? sala.nombre(n) + (mio ? ' (tú)' : '') : 'Ordenador';
         b.className = mio ? 'mio' : g ? 'lleno' : ''; b.setAttribute('aria-pressed', mio); b.disabled = sala.jugando || (!!g && !mio && !casa);
       });
       const faltan = sala.sitios.length - sala.gente.length;
       $('sala-nota').textContent = casa ? (sala.gente.length < 2 ? 'Pasa el enlace a tus amigos y espera aquí. No cierres esta página: la sala se cierra con ella.' : `Toca un puesto para cambiarte. ${faltan ? 'Los libres los juega el ordenador.' : solos ? 'Ya estáis los dos.' : 'Estáis los cuatro.'}`)
-        : sala.jugando ? 'Están acabando un partido. Entras en el siguiente.' : `${solos ? '1 contra 1' : 'Toca un puesto libre para cambiarte. 2 contra 2'}, nivel ${NIVEL[sala.nivel].toLowerCase()}, ${DURA[sala.formato]}.`;
+        : sala.jugando ? 'Están acabando un partido. Entras en el siguiente.' : `${solos ? '1 contra 1' : 'Toca un puesto libre para cambiarte. 2 contra 2'}, nivel ${NIVEL[sala.nivel].toLowerCase()}, ${DURA[sala.formato]}${sala.iguales ? ' y todos con la misma media' : ''}.`;
     }
     // Lo que pone el botón grande en esta hoja.
     function boton() {

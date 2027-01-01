@@ -7,12 +7,14 @@
   // ---- Lo que se guarda en este navegador ----------------------------------------------------
   const leer = (k, si) => { try { return JSON.parse(localStorage.getItem('padel-' + k)) ?? si; } catch { return si; } };
   const guardar = (k, v) => { try { if (v === null) localStorage.removeItem('padel-' + k); else localStorage.setItem('padel-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
-  const ajustes = { nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', equipos: 'dobles', ejercicio: 'remate', hora: 'tarde', camara: 'normal', calidad: 'auto', hoja: 'partido', sonido: true, voz: true, repeticiones: true, torneos: 0, titulos: 0, ...leer('ajustes', {}) };
-  // Una partida guardada: { cfg, marcador, energias, datos }. Hay sitio para una suelta y otra del torneo.
+  const ajustes = { nivel: 'normal', formato: 'rapido', puesto: 'drive', modo: 'una', equipos: 'dobles', reparto: 'propio', categoria: '0', ejercicio: 'remate', hora: 'tarde', camara: 'normal', calidad: 'auto', hoja: 'partido', sonido: true, voz: true, repeticiones: true, torneos: 0, titulos: 0, ...leer('ajustes', {}) };
+  // Una partida guardada: { cfg, marcador, energias, datos }. Hay sitio para una suelta, otra del torneo y otra del torneo por categorías (`copa`).
   const vale = (g) => { const m = g?.marcador, dos = (l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger); return m && NIVELES[g.cfg?.nivel] && FORMATOS[m.formato] && dos(m.puntos) && dos(m.juegos) && dos(m.sets) && !m.ganador ? g : null; };
-  const guardadas = leer('partidas', {}), dato = leer('torneo', null);
-  const datos = { ajustes, yo: P.perfil(leer('jugador', {})), torneo: dato && Torneo.de(dato), medias: { partido: vale(guardadas.partido), torneo: vale(guardadas.torneo) }, marcas: leer('entrenos', {}) };
-  if (!datos.torneo || datos.torneo.fin || datos.medias.torneo?.cfg.rival !== datos.torneo.rival) datos.medias.torneo = null;
+  // La carrera: la experiencia y los torneos ganados de cada categoría. Las cualidades van con el jugador, y no pueden sumar más de lo que ha ganado.
+  const guardadas = leer('partidas', {}), carrera = P.carrera(leer('carrera', {})), elTorneo = (k) => { const d = leer(k, null), t = d && Torneo.de(d); return t && (k === 'copa') === (t.cat !== undefined) ? t : null; };
+  const datos = { ajustes, yo: P.perfil(leer('jugador', {}), P.puntosDe(carrera.exp)), carrera, torneo: elTorneo('torneo'), copa: elTorneo('copa'), medias: { partido: vale(guardadas.partido), torneo: vale(guardadas.torneo), copa: vale(guardadas.copa) }, marcas: leer('entrenos', {}) };
+  const deCuadro = (tipo) => tipo === 'torneo' || tipo === 'copa'; // los que tienen un cuadro detrás
+  for (const k of ['torneo', 'copa']) if (!datos[k] || datos[k].fin || datos.medias[k]?.cfg.rival !== datos[k].rival) datos.medias[k] = null;
 
   let estado = 'menu', partido = null, cfg = null, escena = null;
   let llegada = 0, reloj = 0; // cuándo se entró en el estado actual; segundos de juego
@@ -23,7 +25,7 @@
   const entrada = P.crearEntrada({ $, jugando: () => estado === 'juego', alMando });
   const menu = P.crearMenu({ $, datos, al: {
     cambia(que) {
-      if (que === 'jugador') { guardar('jugador', datos.yo); vestir(); enlinea?.perfil(); return; }
+      if (que === 'jugador' || que === 'cualidades') { guardar('jugador', datos.yo); if (que === 'jugador') vestir(); enlinea?.perfil(); return; }
       guardar('ajustes', ajustes); if (que === 'ajustes') { sonido.poner(); escena?.cambiarHora(ajustes.hora); escena?.ponerCamara(ajustes.camara); escena?.ponerCalidad(ajustes.calidad); enlinea?.opciones(); }
     },
   } });
@@ -36,7 +38,7 @@
   enlinea = datos.online = P.crearEnLinea({ $, datos, al: {
     cambia: () => menu.pintar(),
     nombre(n) { datos.yo.nombre = n; guardar('jugador', datos.yo); menu.pintarEditor(); enlinea.perfil(); },
-    invitado(codigo) { if (estado === 'menu' && escena) { menu.ir('online'); enlinea.entrar(codigo); } },
+    invitado(codigo) { if (estado === 'menu' && escena) { menu.ir('amigos'); enlinea.entrar(codigo); } },
     empieza(p) { const s = enlinea.sala; comenzar({ tipo: 'online', nivel: s.nivel, formato: s.formato, puesto: p.yo.puesto, modo: 'una', solos: p.solos }, p); },
     equipos(texto) { if (enRed()) { vestir(); pintarMarcador(); avisar(texto, '', 1800); } },
     pausa(quien) { const s = enRed(); if (!s || estado === 'final' || (s.casa && estado === 'pausa')) return; dejarRepeticion(); parar(quien === s.nombre(s.mio.asiento) ? '' : quien); if (s.casa) s.pausar(quien); },
@@ -130,7 +132,8 @@
   const poner = (nuevo) => { estado = nuevo; llegada = performance.now(); document.body.dataset.estado = nuevo; $('pausar').setAttribute('aria-label', nuevo === 'pausa' ? 'Reanudar' : 'Pausa'); entrada.soltar(); if (nuevo !== 'juego' && nuevo !== 'repeticion') sonido.callar(); };
   // tipo: 'partido', 'torneo' o 'entreno'. `resto`: marcador, energías y datos, si se sigue uno guardado.
   function empezar(c, resto = {}) {
-    const rasgos = [P.rasgosDe(datos.yo), {}, ...(c.rival ? P.rasgosPareja(c.rival, c.nivel, c.ronda) : [])];
+    // Lo que has mejorado cuenta en los torneos por categorías, donde tu pareja va a la par que tú. En lo demás se juega con el mismo estilo y 60 de media.
+    const { yo } = datos, rasgos = [...(c.tipo === 'copa' ? [P.rasgosDe(yo), { cal: P.calDe(P.mediaDe(yo)) }] : [P.rasgosDe(P.igualar(yo)), {}]), ...(c.rival ? P.rasgosPareja(c.rival, c.nivel, c.ronda) : [])];
     comenzar(c, new Partido({ nivel: c.nivel, formato: c.formato, puesto: c.puesto, modo: c.modo, solos: !!c.solos, entreno: c.entreno || null, rasgos, marcador: resto.marcador, energias: resto.energias, datos: resto.datos }));
   }
   function comenzar(c, nuevo) {
@@ -140,8 +143,8 @@
     guardarPartida(); $('lienzo').focus({ preventScroll: true });
   }
   const deAjustes = (tipo) => ({ tipo, nivel: ajustes.nivel, formato: ajustes.formato, puesto: ajustes.puesto, modo: ajustes.modo });
-  const deTorneo = () => { const t = datos.torneo; return { tipo: 'torneo', nivel: t.nivel, formato: t.formato, puesto: t.puesto, modo: t.modo, rival: t.rival, ronda: t.ronda }; };
-  const seSigue = (tipo) => tipo === 'partido' || tipo === 'torneo'; // los que se guardan para otro día
+  const deTorneo = (tipo) => { const t = datos[tipo]; return { tipo, nivel: t.nivel, formato: t.formato, puesto: t.puesto, modo: t.modo, rival: t.rival, ronda: t.ronda }; };
+  const seSigue = (tipo) => tipo === 'partido' || deCuadro(tipo); // los que se guardan para otro día
   const seguirGuardado = (g) => empezar({ ...g.cfg, formato: g.marcador.formato }, g);
 
   // Se guarda tras cada punto, al pausar y al cerrar: se vuelve al último punto jugado.
@@ -162,19 +165,30 @@
   function pausar() { if (estado !== 'juego') return; parar(); enRed()?.pausar(); }
   const jugar = () => { poner('juego'); $('lienzo').focus({ preventScroll: true }); };
   function seguir() { const s = enRed(); s?.seguir(); if (!s || s.casa) jugar(); else $('guardado').textContent = `Esperando a ${s.nombre(s.gente[0].asiento)}…`; } // desde fuera se pide y se espera a que siga el partido de verdad
-  function salir(vista = cfg.tipo) { guardarPartida(); partido = deFondo(); entrada.ponerPersonas(1); escena.dejarRepeticion(); poner('menu'); vestir(); menu.ir(vista); }
+  function salir(vista = cfg.tipo === 'online' ? 'amigos' : cfg.tipo) { guardarPartida(); partido = deFondo(); entrada.ponerPersonas(1); escena.dejarRepeticion(); poner('menu'); vestir(); menu.ir(vista); }
+
+  // La experiencia del partido que acaba de terminar. Solo dan los torneos por categorías y, poca, los partidos con amigos.
+  function progresar(gano, s, premio) {
+    const caja = $('final-exp'); caja.hidden = cfg.tipo !== 'copa' && !s; if (caja.hidden) return;
+    const mia = P.mediaDe(datos.yo), otros = s && s.equipo().slice(2).filter((_, i) => !s.solos || !i).map((e) => (s.iguales ? mia : e.perfil ? P.mediaDe(e.perfil) : P.MEDIA[s.nivel]));
+    const rival = s ? otros.reduce((a, b) => a + b, 0) / otros.length : P.parejaDe(cfg.rival).media, antes = P.nivelDe(carrera.exp).nivel, n = premio + P.experiencia({ gano, formato: partido.marcador.formato, mia, rival, amigos: !!s });
+    carrera.exp += n; guardar('carrera', carrera); const { nivel, tiene, pide, tope } = P.nivelDe(carrera.exp), sobran = P.puntosDe(carrera.exp) - P.gastados(datos.yo);
+    caja.querySelector('b').textContent = `+${n} de experiencia`; caja.querySelector('i').style.width = `${(100 * tiene) / pide}%`;
+    caja.querySelector('p').textContent = nivel > antes ? `¡Subes al nivel ${nivel}! Tienes ${sobran} puntos para repartir en Jugador.` : tope ? `Nivel ${nivel}, el último.` : `Nivel ${nivel}. Te faltan ${pide - tiene} para el siguiente.`;
+  }
 
   function terminar(gana) {
     const m = partido.marcador, d = partido.datos, gano = gana === 1, n = nombres().pantalla; let titulo = partido.solos ? (gano ? '¡Has ganado!' : 'Gana el rival') : gano ? '¡Habéis ganado!' : 'Ganan los rivales', sigue = 'Jugar la revancha', texto = '';
     if (cfg.modo === 'contra') titulo = `Gana ${n[gano ? 0 : 1]}`;
-    if (cfg.tipo === 'torneo') {
-      const t = datos.torneo, r = t.anotar(gano, m.historial); if (r === 'campeon') ajustes.titulos++; guardar('torneo', t); guardar('ajustes', ajustes);
-      titulo = r === 'campeon' ? '¡Campeones!' : r === 'sigue' ? `¡A ${menu.LA_RONDA[t.ronda]}!` : `Eliminados en ${menu.LA_RONDA[t.ronda]}`; sigue = r === 'sigue' ? `Jugar ${menu.LA_RONDA[t.ronda]}` : 'Ver el cuadro';
+    let premio = 0;
+    if (deCuadro(cfg.tipo)) {
+      const t = datos[cfg.tipo], c = P.CATEGORIAS[t.cat], r = t.anotar(gano, m.historial); if (r === 'campeon') { if (c) { carrera.ganados[t.cat]++; premio = c.premio; } else ajustes.titulos++; } guardar(cfg.tipo, t); guardar('ajustes', ajustes);
+      titulo = r === 'campeon' ? (c ? `¡Campeones de ${c.nombre}!` : '¡Campeones!') : r === 'sigue' ? `¡A ${menu.LA_RONDA[t.ronda]}!` : `Eliminados en ${menu.LA_RONDA[t.ronda]}`; sigue = r === 'sigue' ? `Jugar ${menu.LA_RONDA[t.ronda]}` : 'Ver el cuadro';
       texto = r === 'sigue' ? `Os toca ${menu.llamar(t.rival)}: ${P.parejaDe(t.rival).lema.toLowerCase()}.` : r === 'campeon' ? 'Tres partidos, tres victorias. El torneo es vuestro.' : `${n[1]} siguen adelante.`;
     }
     const s = enRed(); if (s && !gano && !/^Rival/.test(n[1])) titulo = `${partido.solos ? 'Gana' : 'Ganan'} ${n[1]}`;
     if (s && !s.casa) texto = `Si ${s.nombre(s.gente[0].asiento)} pone la revancha, empieza sola.`;
-    guardarPartida(); rotularSalida(s); $('revancha').hidden = !!s && !s.casa;
+    guardarPartida(); progresar(gano, s, premio); rotularSalida(s); $('revancha').hidden = !!s && !s.casa;
     $('final-titulo').textContent = titulo; $('revancha').textContent = sigue; $('final-torneo').textContent = texto; $('final-torneo').hidden = !texto;
     $('final-sets').textContent = m.historial.map(([a, b]) => `${a}-${b}`).join('   ');
     const filas = [['Puntos ganados', d.ganados[0], d.ganados[1]], ['Saques directos', d.directos[0], d.directos[1]], ['Remates por 3, por 4 o traídos', d.efectos[0], d.efectos[1]]];
@@ -199,15 +213,15 @@
   // ---- Botones y teclas --------------------------------------------------------------------------
   $('jugar').addEventListener('click', () => {
     sonido.abrir(); const v = menu.vista;
-    if (v === 'online') enlinea.pulsar();
+    if (v === 'amigos') enlinea.pulsar();
     else if (v === 'entreno') empezar({ ...deAjustes('entreno'), modo: 'una', entreno: ajustes.ejercicio });
     else if (v === 'partido-nuevo') empezar({ ...deAjustes('partido'), solos: ajustes.equipos === 'solos' });
     else if (v === 'torneo-nuevo') { datos.torneo = new Torneo({ ...deAjustes('torneo'), edicion: ++ajustes.torneos }); datos.medias.torneo = null; guardar('torneo', datos.torneo); guardar('partidas', datos.medias); guardar('ajustes', ajustes); menu.ir('torneo-curso'); }
-    else if (!datos.torneo || datos.torneo.fin) menu.ir('torneo-nuevo');
-    else if (datos.medias.torneo) seguirGuardado(datos.medias.torneo); else empezar(deTorneo());
+    else if (v === 'copa') { const cat = +ajustes.categoria, { nivel } = P.CATEGORIAS[cat]; datos.copa = new Torneo({ nivel, formato: ajustes.formato, puesto: ajustes.puesto, cat, edicion: 2 }); datos.medias.copa = null; guardar('copa', datos.copa); guardar('partidas', datos.medias); menu.ir('copa-curso'); }
+    else { const k = v === 'copa-curso' ? 'copa' : 'torneo'; if (!datos[k] || datos[k].fin) menu.ir(k === 'copa' ? 'copa' : 'torneo-nuevo'); else if (datos.medias[k]) seguirGuardado(datos.medias[k]); else empezar(deTorneo(k)); }
   });
   $('continuar').addEventListener('click', () => { sonido.abrir(); seguirGuardado(datos.medias.partido); });
-  $('revancha').addEventListener('click', () => { sonido.abrir(); if (cfg.tipo === 'online') enlinea.pulsar(); else if (cfg.tipo !== 'torneo') empezar(cfg); else if (datos.torneo.fin) salir('torneo-curso'); else empezar(deTorneo()); });
+  $('revancha').addEventListener('click', () => { sonido.abrir(); if (cfg.tipo === 'online') enlinea.pulsar(); else if (!deCuadro(cfg.tipo)) empezar(cfg); else if (datos[cfg.tipo].fin) salir(cfg.tipo + '-curso'); else empezar(deTorneo(cfg.tipo)); });
   $('seguir').addEventListener('click', () => { sonido.abrir(); seguir(); });
   for (const id of ['jugar', 'continuar', 'revancha', 'seguir']) $(id).addEventListener('click', () => { if (estado !== 'menu') pantalla.alJugar(); }); // lo que solo cambia de vista en el menú no es jugar
   let tocado = 0; const alternar = () => { const t = performance.now(); if (t - tocado < 350) return; tocado = t; if (estado === 'pausa') $('seguir').click(); else pausar(); }; // para y sigue; un mismo toque no cuenta dos veces
@@ -317,8 +331,8 @@
     document.body.classList.add('lista'); vestir(); menu.pintar();
     // Si la página se actualiza a medio partido, vuelve a él en pausa. Las versiones anteriores guardaban el nivel y el puesto sueltos.
     const g = vale(guardado?.cfg ? guardado : guardado?.marcador ? { ...guardado, cfg: { tipo: 'partido', modo: 'una', nivel: guardado.nivel, formato: guardado.marcador.formato, puesto: guardado.puesto || 'drive' } } : null);
-    if (g && (g.cfg.tipo !== 'torneo' || g.cfg.rival === datos.torneo?.rival)) { seguirGuardado(g); pausar(); }
-    else if (enlinea.delEnlace) { menu.ir('online'); enlinea.entrar(enlinea.delEnlace); }
+    if (g && (!deCuadro(g.cfg.tipo) || g.cfg.rival === datos[g.cfg.tipo]?.rival)) { seguirGuardado(g); pausar(); }
+    else if (enlinea.delEnlace) { menu.ir('amigos'); enlinea.entrar(enlinea.delEnlace); }
     P.juego = { get partido() { return partido; }, get estado() { return estado; }, get cfg() { return cfg; }, datos, escena, empezar, sonido, enlinea };
 
     let antes = performance.now();

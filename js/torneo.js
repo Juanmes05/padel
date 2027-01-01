@@ -1,11 +1,9 @@
-// Tu jugador (nombre, ropa, mano y puntos fuertes) y el torneo: las parejas, con su manera de jugar, y el cuadro. Solo datos y cuentas.
+// Tu jugador (nombre, ropa, mano y cualidades) y los torneos: las parejas, con su manera de jugar, y el cuadro. Solo datos y cuentas.
 (function (P) {
-  const { NIVELES } = P;
+  const { NIVELES, CUALIDADES, BASE, MIN, MAX, gastados, CATEGORIAS, calDe } = P;
 
   // ---- Tu jugador --------------------------------------------------------------------------
-  // Cada punto fuerte va de 1 a 5 y entre los cuatro suman TOTAL. Con todo a 3 se juega como el jugador de siempre.
-  const TOTAL = 12, FUERTES = ['potencia', 'control', 'velocidad', 'resistencia'];
-  const NUEVO = { nombre: '', tipo: 'hombre', gorra: 'cinta', mano: 1, dorsal: '7', piel: '#c98d68', cabello: '#2b1a12', camiseta: '#f4f5f3', pantalon: '#c4492a', pala: '#d3e41c', potencia: 3, control: 3, velocidad: 3, resistencia: 3 };
+  const NUEVO = { nombre: '', tipo: 'hombre', gorra: 'cinta', mano: 1, dorsal: '7', piel: '#c98d68', cabello: '#2b1a12', camiseta: '#f4f5f3', pantalon: '#c4492a', pala: '#d3e41c', ...Object.fromEntries(CUALIDADES.map((k) => [k, BASE])) };
   const COLORES = {
     camiseta: { Blanco: '#f4f5f3', Negro: '#1d1f24', Rojo: '#c22f2b', Naranja: '#ea7a22', Amarillo: '#f0c52c', Verde: '#2f8a52', Celeste: '#7cc4e6', Marino: '#17315f', Morado: '#6a3f94', Rosa: '#e889ab' },
     pantalon: { Teja: '#c4492a', Negro: '#1d1f24', Blanco: '#eceae4', Gris: '#7d838c', Marino: '#17315f', Azul: '#1b6c9e', Verde: '#24573b', Granate: '#6d2031' },
@@ -13,8 +11,8 @@
     cabello: { Negro: '#120d0b', 'Castaño oscuro': '#2b1a12', Castaño: '#5a3820', Rubio: '#b98b4a', Pelirrojo: '#8c3d1c', Canoso: '#a5a29c' },
     pala: { Lima: '#d3e41c', Rojo: '#d13b2f', Azul: '#3fa9cf', Naranja: '#e8863a', Rosa: '#e46fa0', Blanco: '#eef0ee' },
   };
-  // Lo guardado puede venir de otra versión o estar tocado: se queda solo lo que vale.
-  function perfil(d = {}) {
+  // Lo guardado puede venir de otra versión o estar tocado: se queda solo lo que vale. `puntos`: los que ha ganado para repartir; de quien juega desde otro sitio no se saben.
+  function perfil(d = {}, puntos = Infinity) {
     const p = { ...NUEVO };
     if (typeof d?.nombre === 'string') p.nombre = d.nombre.trim().slice(0, 12);
     if (d?.tipo === 'mujer') p.tipo = 'mujer';
@@ -22,7 +20,9 @@
     if (d?.mano === -1) p.mano = -1;
     if (/^\d{1,2}$/.test(d?.dorsal)) p.dorsal = d.dorsal;
     for (const c in COLORES) if (Object.values(COLORES[c]).includes(d?.[c])) p[c] = d[c];
-    const f = FUERTES.map((k) => d?.[k]); if (f.every((n) => Number.isInteger(n) && n >= 1 && n <= 5) && f.reduce((a, b) => a + b, 0) <= TOTAL) FUERTES.forEach((k, i) => { p[k] = f[i]; });
+    const viejas = CUALIDADES.slice(0, 4).every((k) => d?.[k] >= 1 && d[k] <= 5), q = { ...p }; // antes eran cuatro, del 1 al 5: el 3 es el 60 de ahora
+    for (const k of CUALIDADES) { const v = viejas && d[k] !== undefined ? BASE + 10 * (d[k] - 3) : d?.[k]; if (Number.isInteger(v) && v >= MIN && v <= MAX) q[k] = v; }
+    if (gastados(q) <= puntos) Object.assign(p, q);
     return p;
   }
   // Un nombre en tres letras, como en los marcadores de la tele: el apellido si lo lleva, y sin tildes. Mesa, MES; Iván, IVA; Leo Peña, PEÑ; Jugador 2, J2.
@@ -30,7 +30,6 @@
     const w = String(nombre).normalize('NFD').replace(/[\u0300-\u0302\u0304-\u036f]/g, '').normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean), ultima = w.at(-1) || '';
     return (w.length > 1 && /^\d+$/.test(ultima) ? w[0][0] + ultima : w.length > 1 && ultima.length > 2 ? ultima : w.join('')).slice(0, 3).toLocaleUpperCase('es');
   }
-  const rasgosDe = (p) => ({ mano: p.mano, pot: 1 + 0.06 * (p.potencia - 3), error: 1 - 0.14 * (p.control - 3), vel: 1 + 0.05 * (p.velocidad - 3), gasto: 1 - 0.18 * (p.resistencia - 3) });
   const ropaDe = (p) => ({ tipo: p.tipo, pelo: p.tipo === 'mujer' ? 'coleta' : 'corto', gorra: p.gorra, piel: p.piel, cabello: p.cabello, camiseta: p.camiseta, pantalon: p.pantalon, detalle: p.pantalon === p.camiseta ? '#c4492a' : p.pantalon, zapatilla: '#f1f1ee', tocado: p.pantalon, dorsal: p.dorsal, barba: p.tipo === 'mujer' ? 0 : 0.55, pala: p.pala });
 
   // ---- Parejas del torneo ------------------------------------------------------------------
@@ -61,11 +60,16 @@
       ropa: equipo('#6a3f94', '#f0c52c', '#f3efe4', '#f0c52c', { cuerpo: 0, ...H, piel: '#a06a48', cabello: '#120d0b', dorsal: '2', pala: '#f0c52c' }, { cuerpo: 2, ...H, piel: '#ecc3a4', cabello: '#8c3d1c', dorsal: '6', pala: '#f0c52c' }) },
   ];
   const RONDAS = ['Cuartos', 'Semifinal', 'Final'], APURO = [{ vel: 0.97, error: 1.1, reaccion: 1.08 }, {}, { vel: 1.03, error: 0.92, reaccion: 0.95 }]; // en cada ronda aprietan un poco más
-  const parejaDe = (id) => PAREJAS.find((q) => q.id === id);
+  // Las de una categoría llevan su número detrás: 'muro@2' juega como 'muro', con la media y los nombres de la 3ª.
+  const deCategoria = (id) => CATEGORIAS[String(id).split('@')[1]];
+  function parejaDe(id) {
+    const q = PAREJAS.find((o) => o.id === String(id).split('@')[0]), c = deCategoria(id); if (!q || !c) return String(id).includes('@') ? undefined : q;
+    return { ...q, id, nombres: c.parejas[q.id], media: c.rivales + [-3, -1, 1, 4][q.fuerza - 1] };
+  }
   const TOPES = { juicio: 1, colocacion: 1, efecto: 1, reflejo: 0.95 };
   // Rasgos de los dos rivales, para `Partido`.
   function rasgosPareja(id, nivel, ronda = 1) {
-    const q = parejaDe(id), base = NIVELES[nivel], cal = {};
+    const q = parejaDe(id), c = deCategoria(id), base = c ? calDe(c.rivales) : NIVELES[nivel], cal = {};
     for (const k in base) if (typeof base[k] === 'number') cal[k] = Math.min(TOPES[k] ?? 99, base[k] * (q.cal[k] ?? 1) * (APURO[ronda][k] ?? 1));
     if (q.cal.gusto) cal.gusto = q.cal.gusto;
     return [0, 1].map((i) => ({ mano: q.manos?.[i] ?? 1, gasto: q.gasto ?? 1, cal }));
@@ -76,19 +80,19 @@
   const ropaPareja = (id, tuya) => parejaDe(id).ropa.map(({ otra, ...r }) => ({ ...r, camiseta: distinta(r.camiseta, tuya, otra) }));
 
   // ---- Cuadro ------------------------------------------------------------------------------
-  // Ocho parejas; la tuya es 'tu'. `rondas[r]` son los partidos de esa ronda: { a, b, gana, sets } (gana y sets, null hasta que se juega).
+  // Ocho parejas; la tuya es 'tu'. `cat`: en los torneos por categorías, el número de la suya. `rondas[r]` son los partidos de esa ronda: { a, b, gana, sets } (gana y sets, null hasta que se juega).
   class Torneo {
-    constructor({ nivel = 'normal', formato = 'rapido', puesto = 'drive', modo = 'una', edicion = 1, azar = Math.random } = {}) {
-      Object.assign(this, { nivel, formato, puesto, modo, edicion, ronda: 0, fin: null });
+    constructor({ nivel = 'normal', formato = 'rapido', puesto = 'drive', modo = 'una', edicion = 1, cat, azar = Math.random } = {}) {
+      Object.assign(this, { nivel, formato, puesto, modo, edicion, cat, ronda: 0, fin: null });
       const baraja = (l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
       // El primer torneo te cruza con las tres parejas más distintas entre sí. Después se sortea: empiezas contra una de las flojas y la favorita va por el otro lado.
       const f = baraja(['globos', 'dejadas', 'muro']), d = baraja(['red', 'remate', 'incansables']);
-      const orden = edicion === 1 ? ['tu', 'globos', 'remate', 'red', 'incansables', 'dejadas', 'completos', 'muro'] : ['tu', f[0], d[0], f[1], 'completos', f[2], d[1], d[2]];
-      this.rondas = [[0, 2, 4, 6].map((i) => ({ a: orden[i], b: orden[i + 1], gana: null, sets: null }))];
+      const orden = edicion === 1 ? ['tu', 'globos', 'remate', 'red', 'incansables', 'dejadas', 'completos', 'muro'] : ['tu', f[0], d[0], f[1], 'completos', f[2], d[1], d[2]], con = (e) => (cat === undefined || e === 'tu' ? e : `${e}@${cat}`);
+      this.rondas = [[0, 2, 4, 6].map((i) => ({ a: con(orden[i]), b: con(orden[i + 1]), gana: null, sets: null }))];
     }
     static de(d) { // de lo guardado; null si no vale
-      const t = Object.assign(Object.create(Torneo.prototype), d), ids = ['tu', ...PAREJAS.map((q) => q.id)];
-      return Array.isArray(t.rondas) && t.rondas.length === t.ronda + 1 && t.rondas.every((r) => Array.isArray(r) && r.every((p) => ids.includes(p.a) && ids.includes(p.b))) && t.rondas[t.ronda].some((p) => p.a === 'tu') && NIVELES[t.nivel] && P.FORMATOS[t.formato] ? t : null;
+      const t = Object.assign(Object.create(Torneo.prototype), d), ids = ['tu', ...PAREJAS.map((q) => q.id + (t.cat === undefined ? '' : `@${t.cat}`))];
+      return (t.cat === undefined || CATEGORIAS[t.cat]) && Array.isArray(t.rondas) && t.rondas.length === t.ronda + 1 && t.rondas.every((r) => Array.isArray(r) && r.every((p) => ids.includes(p.a) && ids.includes(p.b))) && t.rondas[t.ronda].some((p) => p.a === 'tu') && NIVELES[t.nivel] && P.FORMATOS[t.formato] ? t : null;
     }
     get mio() { return this.rondas[this.ronda].find((p) => p.a === 'tu'); }
     get rival() { return this.mio.b; }
@@ -111,5 +115,5 @@
     return azar() < 0.35 ? [set(ganaA), set(!ganaA), set(ganaA)] : [set(ganaA), set(ganaA)];
   }
 
-  Object.assign(P, { TOTAL, FUERTES, COLORES, perfil, iniciales, rasgosDe, ropaDe, PAREJAS, RONDAS, parejaDe, rasgosPareja, ropaPareja, distinta, Torneo });
+  Object.assign(P, { COLORES, perfil, iniciales, ropaDe, PAREJAS, RONDAS, parejaDe, rasgosPareja, ropaPareja, distinta, Torneo });
 })((globalThis.Padel ??= {}));

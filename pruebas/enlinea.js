@@ -1,7 +1,7 @@
 // Partidos en línea: una sala de verdad, con los mensajes tardando y perdiéndose como en internet. Ejecutar con: node pruebas/enlinea.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const f of ['fisica', 'reglas', 'partido', 'torneo', 'espejo', 'sala']) require(`../js/${f}.js`);
+for (const f of ['fisica', 'reglas', 'partido', 'carrera', 'torneo', 'espejo', 'sala']) require(`../js/${f}.js`);
 const P = globalThis.Padel;
 const { Sala, Espejo } = P;
 function semilla(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -124,7 +124,7 @@ test('si alguien se va sigue el ordenador, y puede volver a su puesto', () => {
 test('la sala: cuatro como mucho, sin puestos repetidos, y no se cuela cualquier cosa', () => {
   const m = montar({ n: 3 }), { casa } = m.salas; m.llega('p4', 0); for (let i = 0; i < 20; i++) m.pasar(0.02); assert.deepEqual(m.avisos.at(-1), ['p4', 'fuera', 'llena']); assert.equal(casa.gente.length, 4);
   m.salas.p1.sentarse(0); for (let i = 0; i < 20; i++) m.pasar(0.02); assert.equal(casa.en(0).id, 'casa'); assert.equal(new Set(casa.gente.map((g) => g.asiento)).size, 4);
-  casa.mensaje('p1', { k: 'perfil', perfil: { nombre: '<img src=x onerror=alert(1)>', camiseta: 'url(x)', potencia: 99 } }); const q = casa.gente.find((g) => g.id === 'p1').perfil; assert.ok(q.nombre.length <= 12 && q.potencia <= 5 && /^#/.test(q.camiseta));
+  casa.mensaje('p1', { k: 'perfil', perfil: { nombre: '<img src=x onerror=alert(1)>', camiseta: 'url(x)', potencia: 500, control: 99.5, remate: 'x', defensa: 80 } }); const q = casa.gente.find((g) => g.id === 'p1').perfil; assert.ok(q.nombre.length <= 12 && /^#/.test(q.camiseta)); assert.deepEqual([q.potencia, q.control, q.remate, q.defensa], [60, 60, 60, 80]);
   m.empezar(); for (const d of [null, 5, 'x', [], [1], [NaN], [9e9, NaN, Infinity, 1, 77, 'a', -3], { j: 1 }]) casa.rapido('p1', d); for (const d of [{ k: 'suelta', carga: NaN }, { k: 'suelta', carga: 1e9, x: 'a' }, { k: 'asiento', n: 1.5 }, { k: 'hola' }, {}]) casa.mensaje('p1', d);
   m.jugar(2); const b = casa.juego.bola; assert.ok([b.x, b.y, b.z, ...casa.juego.todos.flatMap((j) => [j.x, j.z])].every(Number.isFinite));
 });
@@ -155,4 +155,14 @@ test('uno contra uno en línea: dos personas, una a cada lado, y nadie más cabe
 test('con más de dos personas en la sala no se puede pasar a uno contra uno', () => {
   const m = montar({ n: 2 }), { casa } = m.salas; casa.opciones({ solos: true }); for (let i = 0; i < 20; i++) m.pasar(0.02); assert.ok(!casa.solos); assert.equal(casa.gente.length, 3);
   casa.sale('p2'); delete m.salas.p2; casa.opciones({ solos: true }); assert.ok(casa.solos); casa.opciones({ solos: false }); assert.ok(!casa.solos); assert.equal(new Set(casa.gente.map((g) => g.asiento)).size, 2);
+});
+
+test('en línea cada uno juega con lo que ha mejorado, salvo si se pide que todos vayan iguales', () => {
+  const todas = (n) => Object.fromEntries(P.CUALIDADES.map((k) => [k, n]));
+  for (const iguales of [false, true]) {
+    const m = montar({ n: 1, asientos: [0, 2], perfiles: [todas(60), { ...todas(90), potencia: 99 }] }), { casa, p1 } = m.salas; casa.opciones({ iguales }); for (let k = 0; k < 10; k++) m.pasar(0.02);
+    assert.equal(p1.iguales, iguales); m.empezar(); const real = casa.juego.todos[2].r, suyo = p1.juego.yo.r, yo = casa.juego.yo.r;
+    assert.deepEqual(real, suyo); assert.equal(yo.vel, 1); if (iguales) { assert.ok(real.vel < 1.01 && real.pot > 1); assert.ok(Math.abs(P.mediaDe(P.igualar(p1.perfil)) - 60) <= 1); } else assert.ok(real.vel > 1.1 && real.error < 0.7);
+    m.jugar(2); assert.ok(m.eventos.p1.length);
+  }
 });

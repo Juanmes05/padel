@@ -50,7 +50,7 @@ h1{margin:0 0 clamp(10px,2.4vh,26px);padding-left:14px;font-size:clamp(36px,min(
 #menu [data-en]:not(.va){display:none}
 #cabeza{display:flex;align-items:center;gap:14px;min-height:44px;margin:0 0 clamp(12px,2.4vh,24px)}
 #titulo{outline:0;font-size:clamp(30px,4.6vh,40px)}#atras{min-height:44px;padding:0 16px 0 12px;font-size:16px}#atras::before{content:"";display:inline-block;width:8px;height:8px;margin:0 8px 1px 2px;border:solid;border-width:0 0 2.5px 2.5px;transform:rotate(45deg)}#atras.raiz{display:none}
-.lista-menu{display:grid;gap:12px}
+.lista-menu{display:grid;gap:12px}.lista-menu:has(#seguir-copa){margin-bottom:clamp(14px,2.4vh,22px)}
 .opcion{display:grid;gap:6px;align-content:center;width:100%;min-height:92px;padding:16px 22px;border-radius:12px;text-align:left}
 .opcion b{font:700 clamp(26px,3.8vh,32px)/1 "Barlow Condensed","Arial Narrow",sans-serif}.opcion small{font-size:16px;font-weight:500;line-height:1.35;color:var(--suave)}.opcion.fuerte small{color:#fff}
 .campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:clamp(12px,2.2vh,20px) 24px;align-items:start;margin-bottom:clamp(14px,2.4vh,24px)}.campos>*{margin:0}.ancho{grid-column:1/-1}
@@ -75,7 +75,7 @@ h1{margin:0 0 clamp(10px,2.4vh,26px);padding-left:14px;font-size:clamp(36px,min(
 .lista-op input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
 .lista-op b{font-weight:600;font-size:17px}.lista-op span{display:none}.lista-op small{font-size:14px;font-weight:600}.lista-op small:empty{display:none}
 .lista-op label:has(:checked){background:var(--azul);color:#fff}
-.lista-op label:has(:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
+.lista-op label:has(:disabled){background:none;color:var(--suave);cursor:default}.lista-op label:has(:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
 .par{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:12px;margin-bottom:clamp(12px,2vh,18px)}
 .par label{display:grid;gap:6px;font-weight:600}
 input[type=text]{width:100%;height:46px;padding:0 12px;border:0;border-radius:8px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea);font:500 16px/1 Barlow,"Segoe UI",sans-serif;color:var(--tinta);-webkit-user-select:text;user-select:text}
@@ -85,10 +85,17 @@ input[type=text]{width:100%;height:46px;padding:0 12px;border:0;border-radius:8p
 .muestras i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #0003}
 .muestras :checked+i{box-shadow:0 0 0 3px var(--cal),0 0 0 6px var(--azul)}
 .muestras :focus-visible+i{outline:3px solid var(--tinta);outline-offset:7px}
-.fuerte-n{display:grid;grid-template-columns:104px 44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin-bottom:6px}
+.fuerte-n{display:grid;grid-template-columns:94px 44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin-bottom:6px}
 .fuerte-n button{min-height:44px;padding:0;font-size:22px}.fuerte-n button:disabled{cursor:default;opacity:.35}
-.fuerte-n u{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-decoration:none}.fuerte-n u i{height:12px;border-radius:3px;background:var(--linea)}.fuerte-n u .si{background:var(--azul)}
-#sobran{margin:4px 0 16px;color:var(--suave);font-size:15px}
+.fuerte-n u{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:6px;text-decoration:none}.fuerte-n b,.media b{font:700 27px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+.barra{display:block;height:10px;border-radius:5px;background:var(--linea);overflow:hidden}.barra i{display:block;height:100%;border-radius:5px;background:var(--azul)}
+#sobran,#cuenta-en{margin:4px 0 0;color:var(--suave);font-size:15px;line-height:1.35}#sobran.hay{color:var(--tinta);font-weight:600}#cuenta-en{margin:8px 0 16px}
+/* La media de tu jugador y lo que le falta para el nivel siguiente. */
+.carnet{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 16px}div.carnet{margin:0 0 clamp(12px,2vh,18px);padding:14px 16px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea)}
+.media{display:grid;place-items:center;width:70px;height:70px;border-radius:12px;background:var(--tinta);color:#fff;font-size:13px;font-weight:600;line-height:1}.media b{font-size:42px;line-height:.9}
+.carnet>div{display:grid;gap:6px}.carnet strong{font:700 clamp(24px,3.4vh,29px)/1 "Barlow Condensed","Arial Narrow",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.carnet small{font-size:15px;font-weight:500;line-height:1.3;color:var(--suave)}.carnet .hay{color:var(--tinta);font-weight:600}
+#hojas [data-puntos]::after{content:"";display:inline-block;width:11px;height:11px;margin-left:9px;border-radius:50%;background:var(--teja);vertical-align:.3em}#hojas [aria-current][data-puntos]::after{background:var(--bola)}
+#final-exp{display:grid;gap:7px;padding:12px 14px;border-radius:10px;background:#fff}#final-exp b{font:700 24px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--tinta)}
 fieldset{border:0;padding:0;margin:0 0 clamp(12px,2vh,18px)}
 legend{padding:0;margin-bottom:6px;font-weight:600}
 .opciones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--linea)}
@@ -247,9 +254,16 @@ h2{margin:0;font-size:40px}
       <div class="ajustes" id="ajustes-menu"></div>
     </div>
 
-    <p class="texto" data-en="torneo torneo-curso" id="torneo-fin"></p>
-    <div data-en="torneo-curso"><div id="rival" hidden></div></div>
-    <div data-en="online">
+    <div class="lista-menu" data-en="online">
+      <button class="opcion carnet" id="ver-jugador" data-ir="jugador"></button>
+      <button class="opcion" id="ver-copa" data-ir="copa"><b>Torneos contra la máquina</b><small></small></button>
+      <button class="opcion" id="ver-amigos" data-ir="amigos"><b>Partido con amigos</b><small>Crea una sala y pásales el enlace. Cada uno juega con su jugador</small></button>
+    </div>
+
+    <p class="texto" data-en="torneo torneo-curso copa copa-curso" id="torneo-fin"></p>
+    <div class="lista-menu" data-en="copa"><button class="opcion fuerte" id="seguir-copa" data-ir="copa-curso"><b>Seguir el torneo</b><small></small></button></div>
+    <div data-en="torneo-curso copa-curso"><div id="rival" hidden></div></div>
+    <div data-en="amigos">
       <div id="no-online" hidden><p class="texto">Para jugar con amigos hay que abrir el juego en su página pública, porque aquí dentro no se puede conectar con otros ordenadores.</p><p class="texto"><a target="_blank" rel="noopener" href="#">Abrir la página del juego</a></p></div>
       <p id="o-aviso" role="alert" hidden></p>
       <div id="sala" hidden>
@@ -257,12 +271,13 @@ h2{margin:0;font-size:40px}
         <p class="texto" id="sala-nota" role="status"></p>
         <fieldset><legend>Puestos</legend><div id="puestos"><div class="pareja"><button id="puesto-0"><small></small><b></b></button><button id="puesto-1"><small></small><b></b></button></div><p>contra</p><div class="pareja"><button id="puesto-2"><small></small><b></b></button><button id="puesto-3"><small></small><b></b></button></div></div></fieldset>
       </div>
-      <p class="texto" id="online-intro">Juega con tus amigos, cada uno en su ordenador o su móvil. Crea una sala y pásales el enlace: entran sin cuenta. Podéis ser de dos a cuatro, y los puestos libres los juega el ordenador.</p>
+      <p class="texto" id="online-intro">Juega con tus amigos, cada uno en su ordenador o su móvil y con su jugador. Crea una sala y pásales el enlace: entran sin cuenta. Podéis ser de dos a cuatro, y los puestos libres los juega el ordenador.</p>
     </div>
 
-    <div class="campos" data-en="partido-nuevo torneo-nuevo entreno online">
-      <label class="dato" id="mi-nombre" data-en="online">Tu nombre<input type="text" id="o-nombre" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Cómo te llamas"></label>
-      <fieldset data-en="partido-nuevo online" class="previo"><legend>Modalidad</legend><div class="opciones dos">
+    <div class="campos" data-en="partido-nuevo torneo-nuevo entreno amigos copa">
+      <label class="dato" id="mi-nombre" data-en="amigos">Tu nombre<input type="text" id="o-nombre" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Cómo te llamas"></label>
+      <fieldset data-en="copa" class="ancho"><legend>Categoría</legend><div class="lista-op" id="categorias"></div></fieldset>
+      <fieldset data-en="partido-nuevo amigos" class="previo"><legend>Modalidad</legend><div class="opciones dos">
         <label><input type="radio" id="equipos-dobles" name="equipos" value="dobles" checked>2 contra 2</label>
         <label><input type="radio" id="equipos-solos" name="equipos" value="solos">1 contra 1</label>
       </div></fieldset>
@@ -281,48 +296,53 @@ h2{margin:0;font-size:40px}
         <label><input type="radio" id="entreno-contrapared" name="ejercicio" value="contrapared"><b>Contrapared</b><span>El globo te supera. Corre hacia atrás y pégale contra tu cristal para que vuelva.</span><small></small></label>
         <label><input type="radio" id="entreno-puerta" name="ejercicio" value="puerta"><b>Salir por la puerta</b><span>La bola se va por el lateral. Sal a buscarla y devuélvela.</span><small></small></label>
       </div><p class="texto" id="ejercicio-como"></p></fieldset>
-      <fieldset data-en="partido-nuevo torneo-nuevo" id="lado"><legend id="lado-leyenda">Tu lado</legend><div class="opciones dos">
+      <fieldset data-en="amigos" class="previo"><legend>Con qué jugáis</legend><div class="opciones dos">
+        <label><input type="radio" id="reparto-propio" name="reparto" value="propio" checked>Vuestro jugador</label>
+        <label><input type="radio" id="reparto-iguales" name="reparto" value="iguales">Todos iguales</label>
+      </div></fieldset>
+      <fieldset data-en="partido-nuevo torneo-nuevo copa" id="lado"><legend id="lado-leyenda">Tu lado</legend><div class="opciones dos">
         <label><input type="radio" id="puesto-drive" name="puesto" value="drive" checked>Drive (derecha)</label>
         <label><input type="radio" id="puesto-reves" name="puesto" value="reves">Revés (izquierda)</label>
       </div></fieldset>
-      <fieldset data-en="partido-nuevo torneo-nuevo online" class="previo"><legend>Nivel</legend><div class="opciones">
+      <fieldset data-en="partido-nuevo torneo-nuevo amigos" class="previo"><legend>Nivel</legend><div class="opciones">
         <label><input type="radio" id="nivel-facil" name="nivel" value="facil">Fácil</label>
         <label><input type="radio" id="nivel-normal" name="nivel" value="normal" checked>Normal</label>
         <label><input type="radio" id="nivel-dificil" name="nivel" value="dificil">Difícil</label>
       </div></fieldset>
-      <fieldset data-en="partido-nuevo torneo-nuevo online" class="previo"><legend>Duración</legend><div class="opciones">
+      <fieldset data-en="partido-nuevo torneo-nuevo amigos copa" class="previo"><legend>Duración</legend><div class="opciones">
         <label><input type="radio" id="formato-rapido" name="formato" value="rapido" checked>A 3 juegos</label>
         <label><input type="radio" id="formato-set" name="formato" value="set">1 set</label>
         <label><input type="radio" id="formato-partido" name="formato" value="partido">Mejor de 3</label>
       </div></fieldset>
-      <fieldset data-en="partido-nuevo torneo-nuevo entreno online"><legend>Hora</legend><div class="opciones dos">
+      <fieldset data-en="partido-nuevo torneo-nuevo entreno amigos copa"><legend>Hora</legend><div class="opciones dos">
         <label><input type="radio" id="hora-tarde" name="hora" value="tarde" checked>Tarde</label>
         <label><input type="radio" id="hora-noche" name="hora" value="noche">Noche</label>
       </div></fieldset>
-      <fieldset data-en="online" class="ancho"><legend>Cámara</legend><div class="opciones cuatro">
+      <fieldset data-en="amigos" class="ancho"><legend>Cámara</legend><div class="opciones cuatro">
         <label><input type="radio" id="camara-normal" name="camara" value="normal" checked>Normal</label>
         <label><input type="radio" id="camara-cerca" name="camara" value="cerca">Cerca</label>
         <label><input type="radio" id="camara-alta" name="camara" value="alta">Alta</label>
         <label><input type="radio" id="camara-tele" name="camara" value="tele">Televisión</label>
       </div></fieldset>
     </div>
-    <p class="texto" id="pierde" data-en="partido-nuevo torneo-nuevo" hidden></p>
-    <button id="jugar" class="fuerte grande" data-en="partido-nuevo torneo-nuevo torneo-curso entreno online" disabled>Preparando la pista…</button>
-    <div data-en="online"><div id="sin-sala"><label class="dato" for="o-codigo">¿Te han pasado un código?</label><div class="junto"><input type="text" id="o-codigo" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cinco letras"><button id="o-entrar">Entrar</button></div></div><button id="o-salir" hidden>Salir de la sala</button></div>
+    <p class="texto" id="pierde" data-en="partido-nuevo torneo-nuevo copa" hidden></p>
+    <button id="jugar" class="fuerte grande" data-en="partido-nuevo torneo-nuevo torneo-curso entreno amigos copa copa-curso" disabled>Preparando la pista…</button>
+    <div data-en="amigos"><div id="sin-sala"><label class="dato" for="o-codigo">¿Te han pasado un código?</label><div class="junto"><input type="text" id="o-codigo" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cinco letras"><button id="o-entrar">Entrar</button></div></div><button id="o-salir" hidden>Salir de la sala</button></div>
     <p id="error" role="alert" hidden></p>
-    <div data-en="torneo-curso"><div id="cuadro"></div></div>
+    <div data-en="torneo-curso copa-curso"><div id="cuadro"></div></div>
 
     <div data-en="jugador" id="editor">
       <div>
+        <div class="carnet" id="carnet"></div>
+        <fieldset><legend>Cualidades</legend><div id="fuertes"></div><p id="sobran" role="status"></p><p id="cuenta-en">Lo que mejoras cuenta en Online. En Partido, Torneo y Entrenar juegas con tu estilo y la fuerza de siempre.</p></fieldset>
         <div class="par"><label>Nombre<input type="text" id="j-nombre" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Cómo te llamas"></label><label>Dorsal<input type="text" id="j-dorsal" maxlength="2" inputmode="numeric" autocomplete="off"></label></div>
         <fieldset><legend>Mano de la pala</legend><div class="opciones dos"><label><input type="radio" id="mano-d" name="j-mano" value="1">Diestro</label><label><input type="radio" id="mano-z" name="j-mano" value="-1">Zurdo</label></div></fieldset>
-        <fieldset><legend>Puntos fuertes</legend><div id="fuertes"></div><p id="sobran" role="status"></p></fieldset>
       </div>
       <div>
         <fieldset><legend>Figura</legend><div class="opciones dos"><label><input type="radio" id="tipo-h" name="j-tipo" value="hombre">Hombre</label><label><input type="radio" id="tipo-m" name="j-tipo" value="mujer">Mujer</label></div></fieldset>
         <fieldset><legend>En la cabeza</legend><div class="opciones"><label><input type="radio" id="gorra-n" name="j-gorra" value="">Nada</label><label><input type="radio" id="gorra-c" name="j-gorra" value="cinta">Cinta</label><label><input type="radio" id="gorra-g" name="j-gorra" value="gorra">Gorra</label></div></fieldset>
         <div id="colores"></div>
-        <button id="de-serie">Volver al jugador de siempre</button>
+        <button id="de-serie">Volver al aspecto de siempre</button>
       </div>
     </div>
 
@@ -416,12 +436,13 @@ h2{margin:0;font-size:40px}
 <button id="repeticion" aria-label="Saltar la repetición"><b>Repetición</b><span>Pulsa para saltarla</span></button>
 
 <section id="pausa" class="panel"><h2>Pausa</h2><button id="seguir" class="fuerte">Seguir jugando</button><div class="ajustes" id="ajustes-pausa"><button data-pantalla hidden></button></div><button class="salir">Volver al menú</button><p id="guardado"></p></section>
-<section id="final" class="panel"><h2 id="final-titulo"></h2><div id="final-sets"></div><div id="final-datos"></div><p id="final-torneo" hidden></p><p id="final-peloteo"></p>
+<section id="final" class="panel"><h2 id="final-titulo"></h2><div id="final-sets"></div><div id="final-datos"></div><p id="final-torneo" hidden></p><div id="final-exp" hidden><b></b><span class="barra"><i></i></span><p></p></div><p id="final-peloteo"></p>
   <button id="revancha" class="fuerte">Jugar la revancha</button><button class="salir">Volver al menú</button></section>
 
 <script src="js/fisica.js"></script>
 <script src="js/reglas.js"></script>
 <script src="js/partido.js"></script>
+<script src="js/carrera.js"></script>
 <script src="js/torneo.js"></script>
 <script src="js/espejo.js"></script>
 <script src="js/paso.js"></script>

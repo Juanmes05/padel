@@ -3,8 +3,11 @@
 Pádel en 3D para el navegador, uno contra uno o dos contra dos, en una pista montada en el centro de la Plaza de la Rosa de Montilla. Se juega en **https://juanmes05.github.io/padel/**, sin instalar nada.
 
 - **Partido, torneo y entrenamientos** contra el ordenador, para una persona o dos en el mismo teclado. El partido puede ser de 2 contra 2 o de 1 contra 1; el torneo es siempre por parejas.
-- **Online**, de dos a cuatro personas: en «Online», crea una sala y pasa el enlace. Los puestos libres los juega el ordenador. También se puede jugar 1 contra 1, entre dos.
-- **De tarde o de noche**, con focos en la pista y la plaza iluminada, y con cuatro cámaras: normal, cerca, alta y tele. La hora se elige al empezar o en la pausa; la cámara, con la `C`, en la pausa o en «Online».
+- **Tu jugador progresa** en «Online»: empieza con 60 de media en seis cualidades (potencia, control, velocidad, resistencia, remate y defensa), gana experiencia y, al subir de nivel, puntos que se reparten en «Jugador». Partido, Torneo y Entrenar no dan experiencia y se juegan siempre con la fuerza de 60.
+- **Torneos contra la máquina**, de 5ª a 1ª categoría, que se abren según la media.
+- **Partido con amigos**, de dos a cuatro personas: crea una sala y pasa el enlace. Cada uno juega con su jugador, o «Todos iguales». Los puestos libres los juega el ordenador. También se puede jugar 1 contra 1, entre dos. Da poca experiencia.
+- **De tarde o de noche**, con focos en la pista y la plaza iluminada, y con cuatro cámaras: normal, cerca, alta y tele. La hora se elige al empezar o en la pausa; la cámara, con la `C`, en la pausa o en «Partido con amigos».
+- **El progreso se guarda en el navegador**: cada móvil u ordenador lleva el suyo, y se pierde si se borran los datos de la página. Las reglas (niveles, costes, experiencia y categorías) están en `js/carrera.js`.
 - Cada dos juegos se cambia de lado de la pista.
 - **A pantalla completa**: con el botón de arriba a la derecha del menú, en la pausa o con la `F`. El iPhone no lo permite desde el navegador: hay que añadir el juego a la pantalla de inicio (Compartir → «Añadir a pantalla de inicio») y abrirlo desde ahí. También se instala en Android y en el ordenador desde el menú del navegador, con su icono y sin barras.
 - **Sonido, voz del juez y repeticiones** se quitan y se ponen en «Opciones», donde también están explicados todos los controles.
