@@ -123,20 +123,31 @@
     // ---- Pala -----------------------------------------------------------------------------------
     // A tamaño real: 45,5 cm de punta a punta, 26 de ancho y 38 mm de grosor. El origen es la mano y el mango acaba justo detrás del puño.
     function crearPala(color) {
-      const g = new THREE.Group(), f = new THREE.Shape(), corazon = new THREE.Path();
+      const f = new THREE.Shape(), corazon = new THREE.Path();
       f.moveTo(-0.021, 0.062); f.bezierCurveTo(-0.035, 0.118, -0.128, 0.138, -0.128, 0.25); f.bezierCurveTo(-0.128, 0.346, -0.07, 0.388, 0, 0.388); f.bezierCurveTo(0.07, 0.388, 0.128, 0.346, 0.128, 0.25); f.bezierCurveTo(0.128, 0.138, 0.035, 0.118, 0.021, 0.062);
       corazon.moveTo(0, 0.094); corazon.bezierCurveTo(-0.013, 0.116, -0.03, 0.138, -0.032, 0.15); corazon.bezierCurveTo(-0.02, 0.157, 0.02, 0.157, 0.032, 0.15); corazon.bezierCurveTo(0.03, 0.138, 0.013, 0.116, 0, 0.094); f.holes.push(corazon);
       for (let i = -3; i <= 3; i++) for (let k = -3; k <= 3; k++) { const x = i * 0.027 + (k % 2 ? 0.0135 : 0), y = 0.265 + k * 0.026; if (Math.hypot(x, y - 0.265) < 0.083) { const h = new THREE.Path(); h.absarc(x, y, 0.0058, 0, Math.PI * 2); f.holes.push(h); } }
-      const dibujo = textura(256, 512, (c, w, h) => { // carbono, con el dibujo de la marca en el centro
+      // Todo en una sola pieza y con un solo lienzo, para que cada pala se dibuje de una vez: a la izquierda la cara y a la derecha la cinta del puño, sobre el negro del marco.
+      const LADO = 512, lienzo = textura(LADO, LADO, (c, W) => {
+        const w = W / 2, h = W; c.fillStyle = '#1a1b1f'; c.fillRect(0, 0, W, W);
+        c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip(); // carbono, con el dibujo de la marca en el centro
         c.fillStyle = '#17181b'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 64; i++) for (let k = 0; k < 128; k++) if ((i + k) % 2) c.fillRect(i * 4, k * 4, 4, 4);
-        c.fillStyle = color; c.beginPath(); c.moveTo(0, h * 0.02); c.lineTo(w, h * 0.02); c.lineTo(w, h * 0.3); c.lineTo(w / 2, h * 0.52); c.lineTo(0, h * 0.3); c.fill(); c.lineWidth = 10; c.strokeStyle = color; c.beginPath(); c.moveTo(0, h * 0.38); c.lineTo(w / 2, h * 0.6); c.lineTo(w, h * 0.38); c.stroke();
+        c.fillStyle = color; c.beginPath(); c.moveTo(0, h * 0.02); c.lineTo(w, h * 0.02); c.lineTo(w, h * 0.3); c.lineTo(w / 2, h * 0.52); c.lineTo(0, h * 0.3); c.fill(); c.lineWidth = 10; c.strokeStyle = color; c.beginPath(); c.moveTo(0, h * 0.38); c.lineTo(w / 2, h * 0.6); c.lineTo(w, h * 0.38); c.stroke(); c.restore();
+        c.save(); c.beginPath(); c.rect(288, 0, 192, 320); c.clip(); c.translate(320, 32); c.scale(2, 2); c.fillStyle = '#e9e7e1'; c.fillRect(-16, -16, 96, 160); c.strokeStyle = 'rgba(60,60,60,.5)'; c.lineWidth = 3; for (let i = -4; i < 14; i++) { c.beginPath(); c.moveTo(-64, i * 13 - 13); c.lineTo(128, i * 13 + 26); c.stroke(); } c.restore();
       });
-      dibujo.repeat.set(1 / 0.26, 1 / 0.34); dibujo.offset.set(0.5, -0.054 / 0.34);
-      const marco = mat('#1a1b1f', { roughness: 0.32, metalness: 0.2 });
-      g.add(malla(new THREE.ExtrudeGeometry(f, { depth: 0.03, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 8 }), [new THREE.MeshStandardMaterial({ map: dibujo, roughness: 0.38 }), marco], 0, 0, -0.015));
-      const grip = textura(64, 128, (c, w, h) => { c.fillStyle = '#e9e7e1'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(60,60,60,.5)'; c.lineWidth = 3; for (let i = -2; i < 12; i++) { c.beginPath(); c.moveTo(0, i * 13); c.lineTo(w, i * 13 + 13); c.stroke(); } });
-      g.add(malla(new THREE.CylinderGeometry(0.0165, 0.0155, 0.134, 12), new THREE.MeshStandardMaterial({ map: grip, roughness: 0.9 }), 0, 0.011, 0), malla(new THREE.CylinderGeometry(0.0185, 0.0185, 0.014, 12), marco, 0, -0.056, 0), malla(new THREE.CylinderGeometry(0.0172, 0.0172, 0.012, 12), marco, 0, 0.078, 0));
-      return g;
+      const dentro = (v) => Math.max(0.004, Math.min(0.996, v)), CARA = (u, v) => [dentro(u / 0.26 + 0.5) / 2, dentro((v - 0.054) / 0.34)], PUNO = (u, v) => [(320 + 128 * u) / LADO, 1 - (288 - 256 * v) / LADO], MARCO = () => [0.75, 0.19];
+      // Cada trozo: su forma, a qué altura va, de qué parte del lienzo sale y lo mate y metálico que es.
+      const cara = new THREE.ExtrudeGeometry(f, { depth: 0.03, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.015), [tapas, canto] = cara.groups, rollo = (a, b, h, y) => new THREE.CylinderGeometry(a, b, h, 12).toNonIndexed().translate(0, y, 0);
+      const trozos = [[cara, tapas, CARA, 0.38, 0], [cara, canto, MARCO, 0.32, 0.2], [rollo(0.0165, 0.0155, 0.134, 0.011), null, PUNO, 0.9, 0], [rollo(0.0185, 0.0185, 0.014, -0.056), null, MARCO, 0.32, 0.2], [rollo(0.0172, 0.0172, 0.012, 0.078), null, MARCO, 0.32, 0.2]];
+      const pos = [], nor = [], uv = [], acabado = [];
+      for (const [g, parte, sitio, mate, metal] of trozos) { const { position: p, normal: n, uv: u } = g.attributes, de = parte?.start ?? 0; for (let i = de; i < de + (parte?.count ?? p.count); i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); uv.push(...sitio(u.getX(i), u.getY(i))); acabado.push(mate, metal); } }
+      const geo = new THREE.BufferGeometry(); for (const [n, l, t] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['acabado', acabado, 2]]) geo.setAttribute(n, new THREE.Float32BufferAttribute(l, t));
+      const m = new THREE.MeshStandardMaterial({ map: lienzo }); m.customProgramCacheKey = () => 'pala';
+      m.onBeforeCompile = (s) => {
+        s.vertexShader = 'attribute vec2 acabado; varying vec2 vAcabado;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAcabado = acabado;');
+        s.fragmentShader = 'varying vec2 vAcabado;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vAcabado.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vAcabado.y;');
+      };
+      return malla(geo, m);
     }
 
     let semillas = 0;

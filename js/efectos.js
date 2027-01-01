@@ -52,6 +52,34 @@ ${fin}`);
   P.crearEspejos = (THREE) => { const uno = () => ({ imagen: { value: null }, matriz: { value: new THREE.Matrix4() }, fuerza: { value: 0 } }); return { suelo: uno(), cristal: { ...uno(), lado: { value: 1 } } }; };
 
   // Para móviles: se dibuja derecho en la pantalla y las luces llevan un halo pintado, que se dibuja todo de una vez.
+  // Por la tarde casi todas las sombras son de la plaza y de la pista, que no se mueven: se dibujan una vez y se guardan. En cada imagen se repone de ahí lo que taparon las personas y la bola
+  // en la anterior, y se pintan ellas encima. De noche solo dan sombra ellas y va como siempre. `bultos`: lo que se mueve, con su radio y su alto. `rehacer`: si cambia la luz o algo de sitio.
+  P.fijarSombras = function (THREE, render, { escena, mundo, sol, camaras, bultos }) {
+    const sm = render.shadowMap, pintar = sm.render, borrar = render.clear, gl = render.getContext(), { state, properties } = render, p = new THREE.Vector3(), marco = (t) => properties.get(t).__webglFramebuffer;
+    let guardada = null, encima = false, entera = true, sucias = [], probada = false, sirve = true;
+    const tirar = () => { guardada?.dispose(); guardada = null; entera = true; };
+    // En qué rectángulo de la sombra cae cada cosa que se mueve, con algo de margen.
+    const huellas = (lado) => bultos().map(([o, radio, alto]) => {
+      const c = [lado, lado, 0, 0]; for (let i = 0; i < 8; i++) { p.setFromMatrixPosition(o.matrixWorld); p.x += i & 1 ? radio : -radio; p.z += i & 2 ? radio : -radio; p.y += i & 4 ? alto : -radio; p.applyMatrix4(sol.shadow.matrix).multiplyScalar(lado); c[0] = Math.min(c[0], p.x); c[1] = Math.min(c[1], p.y); c[2] = Math.max(c[2], p.x); c[3] = Math.max(c[3], p.y); }
+      return [Math.floor(c[0]) - 2, Math.floor(c[1]) - 2, Math.ceil(c[2]) + 2, Math.ceil(c[3]) + 2].map((v) => Math.max(0, Math.min(lado, v)));
+    }).filter(([a, b, c, d]) => c > a && d > b);
+    // Three.js borra la sombra antes de pintarla: aquí, en vez de eso, se repone.
+    render.clear = function (...que) {
+      const mapa = sol.shadow.map; if (!encima || render.getRenderTarget() !== mapa) return borrar.apply(render, que);
+      const lado = mapa.width, prueba = !probada; if (prueba) { probada = true; while (gl.getError()); }
+      state.bindFramebuffer(gl.READ_FRAMEBUFFER, marco(guardada)); for (const [a, b, c, d] of entera ? [[0, 0, lado, lado]] : sucias) gl.blitFramebuffer(a, b, c, d, a, b, c, d, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      if (prueba && gl.getError()) sirve = false; entera = false; sucias = huellas(lado); // si esta gráfica no sabe copiarlas, se hacen como siempre
+    };
+    sm.render = function (luces, e, camara) {
+      const suya = sirve && e === escena && luces.length === 1 && luces[0] === sol && camaras.includes(camara);
+      if (!suya || !sm.enabled || !(sm.autoUpdate || sm.needsUpdate)) { if (sm.enabled && (sm.autoUpdate || sm.needsUpdate)) entera = true; return pintar.call(sm, luces, e, camara); }
+      const s = sol.shadow; if (!s.map) entera = true; if (guardada && guardada.width !== s.mapSize.x) tirar();
+      if (!guardada) { const mapa = s.map, antes = sm.needsUpdate; s.map = null; mundo.visible = false; pintar.call(sm, luces, escena, camara); mundo.visible = true; guardada = s.map; s.map = mapa; sm.needsUpdate = antes; entera = true; }
+      encima = true; pintar.call(sm, luces, mundo, camara); encima = false; if (!sirve) { entera = true; sm.needsUpdate = true; pintar.call(sm, luces, escena, camara); }
+    };
+    return { rehacer: tirar };
+  };
+
   P.sinEfectos = (THREE, render, escena, textura) => ({ retratar() {}, tamano() {}, reflejable() {}, ladear() {}, hora(noche) { this.noche = noche; if (this.pinta) this.pinta.size = noche ? 3.4 : 2.4; },
     preparar() {
       const sitios = [], tonos = [], p = new THREE.Vector3(), m = new THREE.Matrix4(); escena.updateMatrixWorld(true);

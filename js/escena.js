@@ -72,6 +72,7 @@
     const plana = (geo, color, op) => { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, toneMapped: false })); o.rotation.x = -Math.PI / 2; o.visible = false; mundo.add(o); return o; };
     const sombra = plana(new THREE.CircleGeometry(BOLA * 1.45, 20), '#04142e', 0.5); sombra.visible = true;
     const efectos = ligero ? P.sinEfectos(THREE, render, escena, textura) : P.crearEfectos(THREE, { render, escena, V, potente, espejos: taller.espejos, entorno, bola }); for (const o of [bola, ...munecos.map((m) => m.g)]) efectos.reflejable(o);
+    const sombras = P.fijarSombras(THREE, render, { escena, mundo, sol: entorno.sol, camaras: vistas.map((v) => v.camara), bultos: () => [[bola, 0.15, 0.15], ...munecos.map((m) => [m.g, 2.2, 4])].filter(([o]) => o.visible) });
     // La energía de cada persona, en un aro a sus pies: lo vivo es el aliento de ahora; lo claro, hasta donde se puede recuperar; lo oscuro, la resistencia que ya no vuelve.
     // Se vacía desde el lado de la cámara, que es el que nunca tapa el cuerpo. Los tres trozos son el mismo aro, y de cada uno se dibuja su parte.
     const GAJOS = 180, aroEnergia = new THREE.RingGeometry(0.47, 0.63, GAJOS, 1, -Math.PI / 2);
@@ -356,7 +357,7 @@
         while (falta()) {
           const otra = quiere.hora !== hora; fondo(quiere.hora); lienzo.classList.add('cambia'); await espera(calma ? 0 : 260);
           if (otra) { hora = quiere.hora; entorno.ponerHora(hora); await Promise.race([render.compileAsync(escena, camara).catch(() => {}), espera(8000)]); efectos.hora(hora === 'noche'); dejar(cedido[hora]); }
-          giro = quiere.giro; entorno.ponerLado(giro); efectos.ladear(giro); efectos.retratar();
+          giro = quiere.giro; entorno.ponerLado(giro); sombras.rehacer(); efectos.ladear(giro); efectos.retratar();
         }
         cambio = null; lienzo.classList.remove('cambia');
       })(); return cambio;
