@@ -12,7 +12,7 @@
   // reflejo: veces que mete la pala cuando una bola rápida le viene al cuerpo sin tiempo de reaccionar · salva: lo mismo para la persona cuando no ha preparado el golpe
   // margen: lo ancho que es el momento bueno para soltar el botón · tarde: cuánto estropea el golpe no haberlo soltado
   const ANDAR = 2.3, CORRER = 4.8, ERROR_JUGADOR = 0.16; // la persona anda y, con Shift, corre
-  const SOLOS = { persona: 1.22, ia: { facil: 1.5, normal: 1.55, dificil: 1.4 }, reaccion: 0.7, gasto: 0.8 }; // uno contra uno: hay que tapar la pista entera, así que los dos corren más y el ordenador arranca antes. gasto: para acabar igual de cansado que en dobles
+  const SOLOS = { ia: { facil: 1.25, normal: 1.3, dificil: 1.25 }, reaccion: 0.75, gasto: 0.8 }; // uno contra uno: la pista es más estrecha, pero hay que taparla entera, así que el ordenador corre algo más y arranca antes. gasto: para acabar igual de cansado que en dobles
   const BOLA_MANO = [0.08, 1, -0.62], BOLA_SAQUE = [0.52, 0.8, -0.6], BOTE_SAQUE = 0.62; // saque: de la mano al golpe, vista por quien saca
   const VEL_FUERA = 6.8;                    // carrera del jugador a por una bola que ha salido de la pista
   const A_TOPE = 4.25;                      // velocidad a la que pegar en carrera estropea del todo el golpe
@@ -40,7 +40,10 @@
   const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // Puertas junto a la red. Dentro se juega hasta DENTRO metros del centro; fuera, entre FUERA y LEJOS.
-  const DENTRO = 4.6, FUERA = 5.4, LEJOS = 9.3, EN_PUERTA = [0.35, 1.2], PASO = 0.78;
+  // ANCHO_TIRO: a cuánto del centro se apunta con la flecha del todo a un lado. K: lo ancha que es la pista comparada con la de dobles; encoge todo lo que se mide desde el centro, y lo que se desvían los golpes hacia los lados: si no, se irían a la pared uno de cada dos.
+  const EN_PUERTA = [0.35, 1.2], PASO = 0.78; let DENTRO, FUERA, LEJOS, ANCHO_TIRO, K;
+  function medir(solos) { P.ensanchar(solos); K = C.MX / C.DOBLES; DENTRO = C.MX - 0.4; FUERA = C.MX + 0.4; LEJOS = C.MX + 4.3; ANCHO_TIRO = 3.4 * K; }
+  medir(false);
   const esFuera = (x) => Math.abs(x) > C.MX;
   // Puntos por los que hay que pasar para ir de `j` a (x, z): si cambia de lado de la valla, por la puerta.
   function camino(j, x, z) {
@@ -91,7 +94,6 @@
   const pideContra = (j) => j.tipo === 'plano' && (j.humano ? j.dir.z > 0.5 : !!j.ia.golpe?.contra);
   const claseDe = (tipo, { alto, volea, fuera, contra }, j) => (tipo === 'globo' ? 'globo' : fuera ? 'fuera' : tipo === 'dejada' ? 'dejada' : contra && pideContra(j) ? 'contrapared' : alto ? porAlto(tipo, j)
     : tipo === 'corte' ? tipo : volea ? 'volea' : 'plano'); // el remate, con la bola baja, es un golpe plano
-  const ANCHO_TIRO = 3.4;
   // Bolas altas que remata la IA según lo lejos que esté de la red, como en el pádel de verdad: encima de ella, casi todas; de media pista
   // hacia atrás, bandeja o víbora, que no ganan el punto pero dejan a la pareja en la red. Una alta pero no mucho se remata peor.
   const REMATA = [[2.6, 0.8], [3.8, 0.55], [5, 0.25], [6.2, 0.06]];
@@ -130,7 +132,7 @@
     if (tipo === 'vuelve' && vel < VUELVE_MIN) return null;
     let mejor = null;
     for (const x0 of xs) {
-      const x = tipo === 'por3' ? x0 * Math.sign(ax || -p.x || 1) : x0;
+      const x = K * (tipo === 'por3' ? x0 * Math.sign(ax || -p.x || 1) : x0);
       if (tipo !== 'por3' && Math.abs(ax) > 0.3 && x * ax < 0) continue;
       for (const z0 of zs) {
         const z = -lado * z0, t = Math.hypot(x - p.x, p.y, z - p.z) / vel;
@@ -148,18 +150,18 @@
   const destinoSaque = (cuadro, ax, c) => {
     const [a, b] = SAQUE_BUENO;
     return {
-      x: cuadro * limitar(2.5 + ax * cuadro * 1.9, 0.45, 4.5),
+      x: cuadro * limitar((2.5 + ax * cuadro * 1.9) * K, 0.45, C.MX - 0.5),
       z: c <= b ? 4.6 + 1.5 * limitar((c - a + 0.3) / (b - a + 0.3), 0, 1) : 6.1 + ((c - b) / (1 - b)) * 2.6,
     };
   };
 
   // Desde fuera hay dos caminos: por el hueco de una puerta o por encima de la pared. Por la puerta va tensa y larga si el ángulo
-  // lo permite; si ya se ha pasado la red, solo cabe suave, para que caiga corta junto a ella. Null si no cabe de ninguna forma.
+  // lo permite; si ya se ha pasado la red, solo cabe suave, para que caiga corta junto a ella. Null si no cabe de ninguna forma, o si está justo cruzando el hueco: ahí ya no tiene que entrar por ningún sitio (`lat`).
   function porLaPuerta(b, id, ax, c) {
     const s = Math.sign(b.x), opciones = [];
     for (const hueco of [-1.15, -0.9, -0.6, -0.35, 0.45, 0.74, 1.05]) for (const dentro of [4.3, 3.7, 3, 2, 0.5, -1.5, -3.5]) {
       // La recta por el hueco tiene que acabar en el otro campo. Primero se calcula sin el roce del aire, que es casi gratis.
-      const x = s * dentro, k = (x - b.x) / (s * C.MX - b.x), z = b.z + (id * hueco - b.z) * k, largo = -z * id;
+      const x = s * dentro * K, k = (x - b.x) / (s * C.MX - b.x), z = b.z + (id * hueco - b.z) * k, largo = -z * id;
       if (largo < 0.5 || largo > 8.4) continue;
       for (const vel of b.z * id > 0 ? [12 + 9 * c, 9 + 3 * c, 6.8, 5.2] : [7 + 3 * c, 6.8, 5.2, 4]) {
         const t = Math.hypot(x - b.x, z - b.z) / vel, vy = (C.R - b.y) / t + 0.5 * C.G * t, alto = (u) => b.y + vy * u - 0.5 * C.G * u * u;
@@ -172,7 +174,7 @@
     // Y luego se comprueba de verdad, de la mejor a la peor.
     for (const o of opciones.sort((p, q) => q.nota - p.nota).slice(0, 6)) {
       const v = resolverTiro(b, o, { t: o.t, margen: -9 });
-      if (v.libra > 0.14 && v.lat.y < C.PUERTA_ALTO) return { ...o, cruce: v.lat };
+      if (v.lat && v.libra > 0.14 && v.lat.y < C.PUERTA_ALTO) return { ...o, cruce: v.lat };
     }
     return null;
   }
@@ -184,6 +186,7 @@
     // remotos: quiénes juegan desde otro ordenador (en línea). Su entrada se pone desde fuera, en `todos[n].entrada`.
     // entreno: null | 'remate' | 'bandeja' | 'vibora' | 'globo' | 'dejada' | 'cristal' | 'contrapared' | 'puerta': un rival lanza siempre la misma clase de bola y no se cuentan puntos.
     constructor({ nivel = 'normal', formato = 'rapido', puesto = 'drive', demo = false, modo = 'una', solos = false, rasgos = [], remotos = [], entreno = null, azar = Math.random, marcador, energias, datos } = {}) {
+      medir(solos);
       Object.assign(this, { nivel, demo, modo, solos, entreno, azar, t: 0, resto: 0, eventos: [], nEv: 0, faltas: 0, golpes: 0 }); // nEv: cuántas cosas han pasado, para que quien mira desde lejos sepa si la bola ha cambiado
       this.mandos = demo ? [] : { una: [0], juntos: [0, 1], contra: [0, 2] }[modo]; this.remotos = remotos; this.rasgos = rasgos;
       this.marcador = Object.assign(new Marcador(formato), marcador);
@@ -210,7 +213,7 @@
       return { n, id, puesto, px: id * (puesto === 'drive' ? 1 : -1), humano, remoto: this.remotos.includes(n), entrada: QUIETO, suelta: null, mano, r: this.#piernas({ vel, pot, error, gasto }, humano), energia: 1, aliento: 1, corre: false, cal: this.#listo({ ...NIVELES[socio && !humano && this.nivel === 'facil' ? 'normal' : this.nivel], ...cal }), x: 0, z: id * 7.5, vx: 0, vz: 0, tipo: null, prep: 0, fuerza: 0, plan: null,
         desdeGolpe: 9, contacto: null, bloqueado: false, buffer: 0, dir: { x: 0, z: 0 }, pegada: 0.6, ia: { espera: 0, dejar: false, reflejo: true }, tPeligro: 0, peligro: null };
     }
-    #piernas(r, humano) { return this.solos ? { ...r, vel: r.vel * (humano ? SOLOS.persona : SOLOS.ia[this.nivel]), gasto: r.gasto * SOLOS.gasto } : r; }
+    #piernas(r, humano) { return this.solos ? { ...r, vel: r.vel * (humano ? 1 : SOLOS.ia[this.nivel]), gasto: r.gasto * SOLOS.gasto } : r; }
     #listo(cal) { if (this.solos) cal.reaccion *= SOLOS.reaccion; return cal; }
     // Jugando uno contra uno no hay compañero: undefined.
     companero(j) { return this.parejas[j.id].find((o) => o !== j); }
@@ -230,6 +233,7 @@
     // Lado que cubre ahora mismo: el suyo, salvo que se hayan cruzado durante el punto.
     #cubre(j) { const o = this.companero(j); return o && (j.x - o.x) * j.px < -0.8 ? -j.px : j.px; }
 
+    medir() { medir(this.solos); }
     get n() { return NIVELES[this.nivel]; }
     gauss() { return (this.azar() + this.azar() + this.azar() + this.azar() - 2) * Math.sqrt(3); }
     emitir(tipo, datos) { this.nEv++; this.eventos.push({ tipo, ...datos }); }
@@ -238,7 +242,7 @@
     // entrada: { x, z } de -1 a 1 vista por cada uno (x > 0 es su derecha y z < 0, hacia la red), corre: true | false y golpe: null | 'plano' | 'remate' | 'dejada' | 'globo'.
     // Con dos personas, una lista con la de cada una.
     actualizar(dt, entrada) {
-      const lista = [entrada].flat(); this.personas.forEach((j, i) => { j.entrada = lista[i] || QUIETO; });
+      this.medir(); const lista = [entrada].flat(); this.personas.forEach((j, i) => { j.entrada = lista[i] || QUIETO; });
       this.resto = Math.min(this.resto + dt, 0.1);
       while (this.resto >= C.DT) { this.resto -= C.DT; this.#tic(C.DT); }
       const ev = this.eventos; this.eventos = [];
@@ -327,7 +331,7 @@
         if (lejosDe(b, j.x, j.z)) continue;
         const cruce = alPasar(a, b, j.x, j.z);
         if (cruce.d > CUERPO.r + 0.2) continue;
-        const s = Math.abs(j.x) > 4.1 && Math.abs(j.x) < C.MX ? -Math.sign(j.x) * Math.sign(cruce.nx || 1) : cruce.s || j.px;
+        const s = Math.abs(j.x) > C.MX - 0.9 && Math.abs(j.x) < C.MX ? -Math.sign(j.x) * Math.sign(cruce.nx || 1) : cruce.s || j.px;
         return (j.peligro = { x: cruce.nx * s, z: cruce.nz * s, t: b.t });
       }
       return null;
@@ -380,8 +384,8 @@
     #destinos() {
       const m = this.marcador, s = m.saca, lado = m.ladoSaque;
       // "Derecha" depende de hacia dónde mira cada uno: +x para el jugador, -x para el rival.
-      const x = s * lado, cuadro = -x, enSaque = { x: x * 1.7, z: s * (C.SAQUE + 0.75) };
-      if (this.solos) { const [saca] = this.parejas[s], [resta] = this.parejas[-s]; saca.destino = enSaque; resta.destino = { x: cuadro * 2.2, z: -s * 8.3 }; return { s, saca, resta, cuadro }; }
+      const x = s * lado, cuadro = -x, enSaque = { x: x * 1.7 * K, z: s * (C.SAQUE + 0.75) };
+      if (this.solos) { const [saca] = this.parejas[s], [resta] = this.parejas[-s]; saca.destino = enSaque; resta.destino = { x: cuadro * 2.2 * K, z: -s * 8.3 }; return { s, saca, resta, cuadro }; }
       // Saca por turnos uno de la pareja, con el otro ya en la red. Resta siempre el que juega en el lado al que va el saque.
       const saca = this.parejas[s][m.turnoSaque], resta = this.parejas[-s].find((j) => j.px === cuadro), red = this.companero(saca), otro = this.companero(resta);
       saca.destino = enSaque; red.destino = { x: red.px * 2.3, z: s * RED };
@@ -426,7 +430,7 @@
       const j = this.sacador, c = this.carga;
       const error = (j.humano ? 0.14 : 0.2 + 0.3 * j.cal.error) * j.r.error * this.#cansado(j, TORPE);
       const d = destinoSaque(this.cuadro, this.apunta.x, c);
-      const obj = { x: d.x + this.gauss() * error, z: -j.id * (d.z + this.gauss() * error) };
+      const obj = { x: d.x + this.gauss() * error * K, z: -j.id * (d.z + this.gauss() * error) };
       const dist = Math.hypot(obj.x - this.bola.x, obj.z - this.bola.z);
       const v = resolverTiro(this.bola, obj, { t: dist / (8.5 + 11 * Math.min(c, SAQUE_BUENO[1])), margen: 0.16, ef: -0.3 });
       this.arb.saque(j.id, this.cuadro);
@@ -491,7 +495,7 @@
         if (contra && (q.volea || q.y > ALTO || q.y < 0.3 || q.z * j.id < CONTRA || q.z * j.id > 9.3 || (j.z - q.z) * j.id > (j.plan?.contra ? 0.9 : 0.4))) continue;
         const tq = q.t - this.t, alto = q.y > ALTO;
         for (const lado of [j.mano, -j.mano]) { // 1: la bola a su derecha
-          const x = limitar(q.x - lado * j.id * (!alto ? 0.65 : alLado ? 0.55 : detras ? 0 : 0.25), -4.6, 4.6);
+          const x = limitar(q.x - lado * j.id * (!alto ? 0.65 : alLado ? 0.55 : detras ? 0 : 0.25), -DENTRO, DENTRO);
           const z = j.id * limitar(q.z * j.id + (contra ? -0.3 : alto && detras ? 0.1 : 0.25), 0.6, 9.6);
           if (Math.hypot(q.x - x, q.z - z) > ALCANCE) continue;
           const holgura = tq - Math.max(0, distancia(j, x, z) - 0.25) / vel - 0.06;
@@ -694,7 +698,7 @@
       const rivalesAtras = this.parejas[-j.id].every((r) => Math.abs(r.z) > 5.5);
       this.base[j.id] = j.cal.gusto?.red || ['globo', 'bandeja', 'vibora'].includes(clase) || (Math.abs(j.z) < 5 && !b.fuera) || (rivalesAtras && this.azar() < 0.3) ? RED : ATRAS;
       if (especial) {
-        const s = sigma * (j.humano ? RIESGO : RIESGO_IA), obj = { x: especial.x + this.gauss() * s, z: especial.z + this.gauss() * s };
+        const s = sigma * (j.humano ? RIESGO : RIESGO_IA), obj = { x: especial.x + this.gauss() * s * K, z: especial.z + this.gauss() * s };
         const v = resolverTiro(b, obj, { t: especial.t, margen: -9, ef: EFECTO_BOLA });
         v.vy += this.gauss() * s * 0.3; v.gl = especial.gl;
         this.#soltar(j, v, EFECTO_BOLA, clase, especial.tipo);
@@ -709,12 +713,12 @@
         return;
       }
       if (clase === 'contrapared') {
-        const v = contraPared(b, { x: limitar(a.x * 3 + this.gauss() * sigma, -4.6, 4.6), z: -j.id * (tiro.z + this.gauss() * sigma * 1.3) }, tiro.t);
+        const v = contraPared(b, { x: limitar((a.x * 3 + this.gauss() * sigma) * K, -DENTRO, DENTRO), z: -j.id * (tiro.z + this.gauss() * sigma * 1.3) }, tiro.t);
         if (v) { v.vy += this.gauss() * sigma * 0.25; this.#soltar(j, v, 0, clase); return; }
         clase = 'globo'; Object.assign(tiro, { z: 7.6, t: 1.73, margen: 1.2 }); // demasiado baja o pegada al cristal: la levanta como puede
       }
       const obj = {
-        x: limitar(a.x * ANCHO_TIRO + this.gauss() * sigma, -5.4, 5.4),
+        x: limitar(a.x * ANCHO_TIRO + this.gauss() * sigma * K, -FUERA, FUERA),
         z: -j.id * Math.max(1.2, tiro.z - (a.corto || 0) + this.gauss() * sigma * 1.1),
       };
       const dist = Math.hypot(obj.x - b.x, obj.z - b.z);
@@ -831,7 +835,7 @@
 
       const viene = this.#viene(j); if (!viene) j.remates = null;
       const mia = viene && this.#repartir(j.id) === j, plan = viene ? j.plan : null;
-      j.vuelve = esFuera(j.x) || (j.vuelve && largo < 0.1 && Math.abs(j.x) > 3.2); // está fuera, o entrando todavía
+      j.vuelve = esFuera(j.x) || (j.vuelve && largo < 0.1 && Math.abs(j.x) > C.MX - 1.8); // está fuera, o entrando todavía
       const ritmo = this.#ritmo(j); let vx = dir.x * ritmo, vz = dir.z * j.id * ritmo;
       if (j.tipo && viene) {
         j.prep += dt; if (pulsa && j.plan) this.tiempo(j); if (pulsa) j.fuerza = Math.min(this.#cansado(j, -FLOJO), j.fuerza + dt / CARGA_MAX);
@@ -841,10 +845,10 @@
         if (this.#intentarGolpe(j, j.tipo, j.dir)) return;
       } else if (this.n.solo && plan && mia && largo < 0.1 && !this.prediccion().sale) {
         this.#irA(j, plan.x, plan.z, dt, plan.fuera ? this.#fuera(j) : plan.corriendo ? Math.max(ritmo, 3.2) : ritmo); vx = null; // en fácil va él solo, y trota si hace falta
-      } else if (plan?.fuera && dir.x * plan.x > 0.3 && j.x * plan.x > 0 && Math.abs(j.x) > 3 && !esFuera(j.x) && Math.abs(j.z) < 3.5) {
+      } else if (plan?.fuera && dir.x * plan.x > 0.3 && j.x * plan.x > 0 && Math.abs(j.x) > C.MX - 2 && !esFuera(j.x) && Math.abs(j.z) < 3.5) {
         this.#irA(j, Math.sign(plan.x) * (FUERA + 0.1), j.id * PASO, dt, this.#fuera(j)); vx = null; // empujar hacia la puerta la cruza
       } else if (!plan?.fuera && (esFuera(j.x) ? largo < 0.1 || dir.x * j.x < -0.3 : j.vuelve && largo < 0.1)) {
-        this.#irA(j, Math.sign(j.x) * 3, j.id * 3.5, dt, this.#corriendo(j)); vx = null; // y vuelve a entrar por ella
+        this.#irA(j, Math.sign(j.x) * (C.MX - 2), j.id * 3.5, dt, this.#corriendo(j)); vx = null; // y vuelve a entrar por ella
       } else if (largo < 0.1 && this.fase === 'juego' && (!mia || this.prediccion().sale)) {
         const p = this.#peligro(j); if (p) { this.#esquivar(j, p, dt); vx = null; } // si está quieto y la bola no es suya, se aparta él solo
       }
@@ -1041,5 +1045,6 @@
     }
   }
 
-  Object.assign(P, { Partido, NIVELES, SAQUE_BUENO, ALTO, CARGA_MAX, PUERTA_X: FUERA, PUERTA_Z: PASO, BOLA_SAQUE, BOTE_SAQUE, buscarEfecto, porLaPuerta, claseDe });
+  Object.defineProperty(P, 'PUERTA_X', { get: () => FUERA, configurable: true });
+  Object.assign(P, { Partido, NIVELES, SAQUE_BUENO, ALTO, CARGA_MAX, PUERTA_Z: PASO, BOLA_SAQUE, BOTE_SAQUE, buscarEfecto, porLaPuerta, claseDe });
 })((globalThis.Padel ??= {}));

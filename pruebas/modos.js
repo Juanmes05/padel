@@ -148,3 +148,23 @@ test('uno contra uno: solo juegan dos, sacan y pegan los dos, y se puede guardar
   assert.deepEqual([q.marcador.puntos, q.marcador.juegos], [g.marcador.puntos, g.marcador.juegos]); assert.ok(q.solos); q.actualizar(1 / 60, [{ x: 0, z: 0 }]);
   const dos = new Partido({ nivel: 'normal', formato: 'rapido', modo: 'contra', solos: true, azar: semilla(8) }); assert.deepEqual(dos.personas, [dos.todos[0], dos.todos[2]]);
 });
+
+test('uno contra uno se juega en una pista de 6 m de ancho y dobles sigue en la de 10', () => {
+  const { C } = globalThis.Padel, mide = (solos) => {
+    const p = new Partido({ nivel: 'normal', formato: 'partido', demo: true, solos, azar: semilla(5) }), r = { ancho: C.MX * 2, puntos: 0, bota: 0, dentro: 0, pared: 0, golpes: 0 };
+    for (let t = 0; t < 300; t += 1 / 30) {
+      for (const e of p.actualizar(1 / 30, [])) { if (e.tipo === 'suelo' && !e.fuera) r.bota = Math.max(r.bota, Math.abs(e.x)); if (['cristal', 'malla'].includes(e.tipo) && e.eje === 'x') r.pared = Math.max(r.pared, Math.abs(e.x)); if (e.tipo === 'punto') { r.puntos++; r.golpes += e.golpes; } }
+      for (const j of p.todos) if (!j.ausente && Math.abs(j.x) < C.MX) r.dentro = Math.max(r.dentro, Math.abs(j.x));
+    }
+    return r;
+  };
+  const uno = mide(true), dos = mide(false); assert.equal(uno.ancho, 6); assert.equal(dos.ancho, 10);
+  assert.ok(uno.bota <= 3 && uno.bota > 2.3, `bota a ${uno.bota}`); assert.ok(Math.abs(uno.pared - 3) < 0.05, `la pared está a ${uno.pared}`); assert.ok(uno.dentro <= 2.99, `llega a ${uno.dentro}`); assert.ok(dos.bota > 4 && Math.abs(dos.pared - 5) < 0.05);
+  assert.ok(uno.puntos > 10 && uno.golpes / uno.puntos > 5, JSON.stringify(uno));
+  // Dos partidos a la vez, cada uno en la suya.
+  const a = new Partido({ solos: true, demo: true, azar: semilla(1) }), b = new Partido({ demo: true, azar: semilla(2) }); a.actualizar(1 / 60, []); assert.equal(C.MX, 3); b.actualizar(1 / 60, []); assert.equal(C.MX, 5);
+});
+
+test('pegarle desde fuera a una bola que está cruzando la puerta no rompe el partido', () => {
+  const { C, porLaPuerta, ensanchar } = globalThis.Padel; for (const solos of [true, false]) { ensanchar(solos); for (const d of [0.001, 0.02]) for (let z = -1.3; z < 1.4; z += 0.1) for (const y of [0.4, 1, 1.6]) for (const ax of [-1, 0, 1]) for (const s of [1, -1]) assert.doesNotThrow(() => porLaPuerta({ x: s * (C.MX - d), y, z }, 1, ax, 0.6)); } ensanchar(false);
+});

@@ -64,7 +64,7 @@
 
     // ---- Lo que se ve --------------------------------------------------------------------------
     actualizar(dt, entrada) {
-      const e = [entrada].flat()[0] || QUIETO, l = this.fotos; if (!l.length) return [];
+      this.medir(); const e = [entrada].flat()[0] || QUIETO, l = this.fotos; if (!l.length) return [];
       this.#marchar(dt);
       while (l.length > 2 && l[1].t <= this.t) l.shift();
       const a = l[0], b = l[1] && this.t >= a.t ? l[1] : a; this.#poner(a, b, b === a ? 0 : limitar((this.t - a.t) / (b.t - a.t), 0, 1));

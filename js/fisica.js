@@ -1,7 +1,8 @@
 // Física de la bola. Ejes: x = ancho, y = altura, z = largo (el jugador está en z > 0).
 (function (P) {
   const C = {
-    MX: 5, MZ: 10,                 // media pista: 10 x 20 m
+    MX: 5, MZ: 10,                 // media pista: 10 x 20 m. El ancho cambia con `ensanchar`: la de uno contra uno mide 6 x 20, y lo demás es igual
+    DOBLES: 5, SOLOS: 3,
     RED_CENTRO: 0.88, RED_POSTE: 0.92,
     SAQUE: 6.95,                   // línea de saque, medida desde la red
     R: 0.033,
@@ -12,6 +13,9 @@
     BOTE: 0.775,                   // la bola reglamentaria sube a ~1,4 m si cae de 2,54 m
     DT: 1 / 240,
   };
+
+  // Solo hay una pista a la vez. Cada partido pone la suya al empezar y en cada paso.
+  const ensanchar = (solos) => { C.MX = solos ? C.SOLOS : C.DOBLES; };
 
   const alturaRed = (x) => C.RED_CENTRO + (C.RED_POSTE - C.RED_CENTRO) * Math.min(1, Math.abs(x) / C.MX);
 
@@ -216,5 +220,5 @@
     return { fin: null };
   }
 
-  Object.assign(P, { C, alturaRed, paredLateral, paredFondo, paso, CUERPO, tocaCuerpo, rebotarCuerpo, volar, resolverTiro, contraPared, trasElBote });
+  Object.assign(P, { C, ensanchar, alturaRed, paredLateral, paredFondo, paso, CUERPO, tocaCuerpo, rebotarCuerpo, volar, resolverTiro, contraPared, trasElBote });
 })((globalThis.Padel ??= {}));

@@ -1,7 +1,7 @@
 // La sala de un partido en línea: quién hay, qué puesto ocupa cada uno y lo que se mandan mientras juegan. No sabe de pantallas ni de cómo se conectan.
 // Los puestos son 0 y 1 (drive y revés de una pareja) y 2 y 3 (los de la otra). Uno contra uno (`solos`) solo se usan el 0 y el 2. Los que queden libres los juega el ordenador.
 (function (P) {
-  const VERSION = 10, CASA = 'casa', CADA = 1 / 40, GOLPES = [null, 'plano', 'dejada', 'globo', 'remate'], CON_CUENTA = ['punto', 'listo', 'falta', 'let', 'final'];
+  const VERSION = 11, CASA = 'casa', CADA = 1 / 40, GOLPES = [null, 'plano', 'dejada', 'globo', 'remate'], CON_CUENTA = ['punto', 'listo', 'falta', 'let', 'final'];
   const BOTS = ['Bruno', 'Marta', 'Iván', 'Dani']; // cómo se llama el ordenador en cada puesto
   const ordenDe = (n) => [n, n ^ 1, ...(n < 2 ? [2, 3] : [0, 1])], num = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0), entero = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
 

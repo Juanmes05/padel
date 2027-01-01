@@ -227,7 +227,7 @@
       const { t, e } = ultimo, id = e.quien, s = e.x > 0 ? -1 : 1, fin = cinta.t[(cinta.n - 1) % CUADROS], sale = cinta.eventos.slice(i).find(({ e }) => e.tipo === 'fuera' || e.tipo === 'entra');
       rep = { t: Math.max(cinta.t[cinta.n > CUADROS ? cinta.n % CUADROS : 0], t - 0.75), hasta: Math.min(fin, t + 3.2), claves: [t, sale?.t ?? -9], eventos: cinta.eventos.slice() };
       // Cámara baja, por detrás de quien pega y hacia el centro; si le pegó desde fuera, desde dentro de la pista, para ver entrar la bola.
-      if (e.fuera) camaraLenta.ojo.set(-s * 1.4, 2.5, limitar(e.z + id * 4.5, -9, 9)); else camaraLenta.ojo.set(limitar(e.x + s * 2.3, -4.2, 4.2), 1.75, limitar(e.z + id * 4.4, -9.3, 9.3));
+      if (e.fuera) camaraLenta.ojo.set(-s * 1.4, 2.5, limitar(e.z + id * 4.5, -9, 9)); else camaraLenta.ojo.set(limitar(e.x + s * 2.3, 0.8 - P.C.MX, P.C.MX - 0.8), 1.75, limitar(e.z + id * 4.4, -9.3, 9.3));
       camaraLenta.foco.set(e.x, 1.4, e.z); rastro.length = 0; rep.id = id;
       return true;
     }
@@ -253,7 +253,7 @@
     function moverBola(b, dt) {
       bola.position.set(b.x, Math.max(BOLA, b.y), b.z);
       bola.rotation.x -= b.vz * dt * 5 + (b.ef || 0) * dt * 12; bola.rotation.z += b.vx * dt * 5;
-      const enSuelo = Math.abs(b.x) < 5.2 && Math.abs(b.z) < 10.2;
+      const enSuelo = Math.abs(b.x) < P.C.MX + 0.2 && Math.abs(b.z) < 10.2;
       sombra.position.set(b.x, enSuelo ? 0.012 : -0.01, b.z); sombra.scale.setScalar(1 + b.y * 0.22); sombra.material.opacity = 0.55 / (1 + b.y * 0.35);
       rastro.unshift(bola.position.clone()); rastro.length = Math.min(rastro.length, 18);
       // La estela dice lo rápido que va: corta y pálida en una dejada, larga y naranja en un remate.
@@ -349,20 +349,21 @@
     const fondo = (h) => { document.body.dataset.hora = h; }; fondo(hora); // lo que se ve detrás mientras la imagen se funde: de noche, oscuro
     try { const g = JSON.parse(localStorage.getItem('padel-grafica')); if (g?.v === 2 && g.grafica === grafica && Date.now() - g.cuando < 864e5) Object.assign(cedido, { tarde: g.cedido.tarde | 0, noche: g.cedido.noche | 0 }); } catch {}
     dejar(cedido[hora]);
-    // Cambia la hora, o las parejas de lado, sin tirones: la imagen se funde, se preparan los programas de la otra luz (la primera vez tarda) y vuelve. Mientras, `cambiando` avisa de que no se dibuje.
-    let cambio = null; const quiere = { hora, giro }, espera = (ms) => new Promise((r) => setTimeout(r, ms)), falta = () => quiere.hora !== hora || quiere.giro !== giro;
+    // Cambia la hora, la pista o las parejas de lado, sin tirones: la imagen se funde, se preparan los programas de la otra luz (la primera vez tarda) y vuelve. Mientras, `cambiando` avisa de que no se dibuje.
+    let cambio = null, solos = false; const quiere = { hora, giro, solos }, espera = (ms) => new Promise((r) => setTimeout(r, ms)), falta = () => quiere.hora !== hora || quiere.giro !== giro || quiere.solos !== solos;
     function cambiar(que) {
       Object.assign(quiere, que); if (cambio || !falta()) return cambio;
       cambio = (async () => {
         while (falta()) {
           const otra = quiere.hora !== hora; fondo(quiere.hora); lienzo.classList.add('cambia'); await espera(calma ? 0 : 260);
           if (otra) { hora = quiere.hora; entorno.ponerHora(hora); await Promise.race([render.compileAsync(escena, camara).catch(() => {}), espera(8000)]); efectos.hora(hora === 'noche'); dejar(cedido[hora]); }
+          if (quiere.solos !== solos) { solos = quiere.solos; entorno.ponerPista(solos); efectos.ensanchar(solos); }
           giro = quiere.giro; entorno.ponerLado(giro); sombras.rehacer(); efectos.ladear(giro); efectos.retratar();
         }
         cambio = null; lienzo.classList.remove('cambia');
       })(); return cambio;
     }
-    const cambiarHora = (h) => cambiar({ hora: h }), ponerLado = (l) => cambiar({ giro: l ? -1 : 1 });
-    return { cambiarHora, ponerLado, get cambiando() { return !!cambio; }, get hora() { return hora; }, get fija() { return fija; }, ponerCalidad, ponerCamara, dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra, toca, aliviar, volver, efectos };
+    const cambiarHora = (h) => cambiar({ hora: h }), ponerLado = (l) => cambiar({ giro: l ? -1 : 1 }), ponerPista = (s) => cambiar({ solos: !!s }); // s: uno contra uno
+    return { cambiarHora, ponerLado, ponerPista, get cambiando() { return !!cambio; }, get hora() { return hora; }, get fija() { return fija; }, ponerCalidad, ponerCamara, dibujar, evento, vestir, repetir, dibujarRepeticion, dejarRepeticion, render, camara, sobra, toca, aliviar, volver, efectos };
   };
 })((globalThis.Padel ??= {}));

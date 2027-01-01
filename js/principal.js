@@ -339,7 +339,7 @@
           if (!repite && luego && reloj >= luego.en) { const { hacer } = luego; luego = null; hacer(); }
         }
       }
-      escena.ponerLado(ladoQueToca()); sonido.ambiente(partido, estado === 'juego');
+      escena.ponerLado(ladoQueToca()); escena.ponerPista(partido.solos); sonido.ambiente(partido, estado === 'juego');
       if (!cambia) escena.dibujar(retrato ? pose : partido, activo ? dt : 0.0001, reloj, { real: dt, demo: enMenu, ayudas: !enMenu, retrato, hueco: $('menu').offsetWidth / innerWidth });
     };
     requestAnimationFrame(cuadro);

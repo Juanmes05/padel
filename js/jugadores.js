@@ -493,7 +493,7 @@
         grupo.add(o); lotes.push([o, lista, pie]);
       };
       formas.forEach((g, i) => lote(g, personas.filter((p) => p.forma === i), false)); deFiesta.forEach((g, i) => lote(g, personas.filter((p) => p.fiesta === i), true));
-      lote(posar(cuerpos[0], postura(cuerpos[0].medidas, POSTURAS[1])), [{ ...silla, juez: true, fiesta: -1, talla: 1, f: 0, k: 1, colores: ['#c28a66', '#2a1c14', '#12304a', '#d6cfc0'].map((c) => new THREE.Color(c)) }], false);
+      lote(posar(cuerpos[0], postura(cuerpos[0].medidas, POSTURAS[1])), [Object.assign(silla, { juez: true, fiesta: -1, talla: 1, f: 0, k: 1, colores: ['#c28a66', '#2a1c14', '#12304a', '#d6cfc0'].map((c) => new THREE.Color(c)) })], false); // es la misma `silla`: cambia de sitio con la pista
       const e = new THREE.Euler(), q = new THREE.Quaternion(), donde = V(), tam = V();
       // s: -1 si las parejas han cambiado de lado; la grada se pasa al otro fondo con su gente.
       function mover(t, alegria, { x, z }, s = 1) {
