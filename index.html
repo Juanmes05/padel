@@ -145,6 +145,8 @@ h2{margin:0;font-size:40px}
 #amplia,#amplia-ayuda{display:none;position:fixed;z-index:2;top:max(14px,var(--alto));right:max(14px,env(safe-area-inset-right));background:var(--cal);box-shadow:0 3px 14px #0e2a4633}[data-estado=menu] #amplia,[data-estado=menu] #amplia-ayuda{display:block}
 #amplia{min-height:44px;padding:0 14px;font-size:15px}#amplia-ayuda{margin:52px 0 0;padding:12px 14px;width:min(300px,calc(100vw - 28px));border-radius:9px;font-size:15px;line-height:1.35}@media(min-width:761px){#amplia-ayuda{width:min(300px,calc(36vw - 28px))}} /* siempre en lo que deja libre el menú */
 #botonera button{min-height:44px;padding:0 14px;font-size:15px;background:var(--cal);box-shadow:0 3px 14px #0e2a4633}
+/* Parar y seguir, en el mismo botón: dos barras jugando y un triángulo en la pausa, por encima de lo oscurecido. */
+#botonera #pausar{display:grid;place-items:center;width:50px;height:50px;padding:0}#pausar svg{width:26px;height:26px;fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}#pausar .sigue,[data-estado=pausa] #pausar .para{display:none}[data-estado=pausa] #pausar .sigue{display:inline}[data-estado=pausa] #botonera{z-index:3}
 #aviso{position:fixed;left:50%;top:21%;transform:translate(-50%,-8px);display:grid;justify-items:center;width:max-content;max-width:calc(100vw - 32px);padding:12px 26px 14px;text-align:center;background:var(--tinta);color:#fff;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
 #aviso.ver{opacity:1;transform:translate(-50%,0)}
 #aviso.bien{background:var(--bola);color:var(--tinta)}
@@ -391,7 +393,7 @@ h2{margin:0;font-size:40px}
     <div id="extra"></div>
   </div>
   <div id="practica" hidden><b></b><span></span></div>
-  <div id="botonera"><button id="pausar">Pausa</button></div>
+  <div id="botonera"><button id="pausar" aria-label="Pausa"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="para" d="M6.5 4h3.6v16H6.5zM13.9 4h3.6v16h-3.6z"/><path class="sigue" d="M7 3.6 20 12 7 20.4z"/></svg></button></div>
   <div id="aviso" role="status"><strong></strong><span></span></div>
   <div class="indica" data-de="0"><div class="pista" hidden></div>
     <div class="alta elige" hidden><u class="con"></u><span data-alta="bandeja">Poco: bandeja</span><span data-alta="vibora">Más: víbora</span></div>

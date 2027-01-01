@@ -127,7 +127,7 @@
   const posando = () => { const p = deFondo(); p.fase = 'fin'; p.pausa = Infinity; Object.assign(p.yo, { x: 0, z: 5.2, vx: 0, vz: 0 }); Object.assign(p.bola, { x: 0, y: 1.5, z: -4, vx: 0, vy: 0, vz: 0 }); return p; };
   const pose = posando(); partido = deFondo();
 
-  const poner = (nuevo) => { estado = nuevo; llegada = performance.now(); document.body.dataset.estado = nuevo; entrada.soltar(); if (nuevo !== 'juego' && nuevo !== 'repeticion') sonido.callar(); };
+  const poner = (nuevo) => { estado = nuevo; llegada = performance.now(); document.body.dataset.estado = nuevo; $('pausar').setAttribute('aria-label', nuevo === 'pausa' ? 'Reanudar' : 'Pausa'); entrada.soltar(); if (nuevo !== 'juego' && nuevo !== 'repeticion') sonido.callar(); };
   // tipo: 'partido', 'torneo' o 'entreno'. `resto`: marcador, energías y datos, si se sigue uno guardado.
   function empezar(c, resto = {}) {
     const rasgos = [P.rasgosDe(datos.yo), {}, ...(c.rival ? P.rasgosPareja(c.rival, c.nivel, c.ronda) : [])];
@@ -210,8 +210,9 @@
   $('revancha').addEventListener('click', () => { sonido.abrir(); if (cfg.tipo === 'online') enlinea.pulsar(); else if (cfg.tipo !== 'torneo') empezar(cfg); else if (datos.torneo.fin) salir('torneo-curso'); else empezar(deTorneo()); });
   $('seguir').addEventListener('click', () => { sonido.abrir(); seguir(); });
   for (const id of ['jugar', 'continuar', 'revancha', 'seguir']) $(id).addEventListener('click', () => { if (estado !== 'menu') pantalla.alJugar(); }); // lo que solo cambia de vista en el menú no es jugar
-  $('pausar').addEventListener('click', () => pausar());
-  $('pausar').addEventListener('pointerup', (e) => { if (!e.isPrimary) pausar(); }); // con otro dedo en la palanca, el móvil no lo da por pulsado
+  let tocado = 0; const alternar = () => { const t = performance.now(); if (t - tocado < 350) return; tocado = t; if (estado === 'pausa') $('seguir').click(); else pausar(); }; // para y sigue; un mismo toque no cuenta dos veces
+  $('pausar').addEventListener('click', alternar);
+  $('pausar').addEventListener('pointerup', (e) => { if (!e.isPrimary) alternar(); }); // con otro dedo en la palanca, el móvil no lo da por pulsado
   document.querySelectorAll('.salir').forEach((b) => b.addEventListener('click', () => { const s = enRed(); if (s && !s.casa) { enlinea.dejar(); return; } salir(); s?.volver(); }));
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => sonido.abrir(), { once: true }); // quien entra por un enlace no pulsa «Jugar», y sin un gesto suyo el navegador no deja sonar nada
   $('botonera').addEventListener('click', () => { if (estado === 'juego') $('lienzo').focus({ preventScroll: true }); });
