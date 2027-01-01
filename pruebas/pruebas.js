@@ -118,6 +118,7 @@ test('con la B sola se remata siempre: de un toque se queda en el otro campo y, 
   };
   // Metros hasta la red de quien remata y si se la trae con un toque, manteniendo un poco y a tope.
   for (const [z, ...trae] of [[2.4, 0, 1, 1], [4, 0, 1, 1], [6, 0, 0, 1], [8.4, 0, 0, 0]]) assert.deepEqual([z > 8 ? 0.3 : 0.05, 0.3, 1].map((seg) => remata(z, seg).join()), trae.map((si) => 'remate,' + (si ? 'vuelve' : '')), `a ${z} m de la red`);
+  assert.deepEqual([[3, 0.21], [5, 0.34], [7, 0.55]].map(([z, seg]) => remata(z, seg)[1]), ['vuelve', 'vuelve', 'vuelve'], 'a la persona le cuenta algo más la fuerza para traérsela');
   const t = performance.now(); for (let i = 0; i < 200; i++) buscarEfecto({ x: 0.5, y: 2.5, z: 8 }, 'vuelve', 0, 0.6, [1, -1]); assert.ok(performance.now() - t < 100, 'si no tiene fuerza para volver, no se pierde el tiempo buscándolo');
 });
 

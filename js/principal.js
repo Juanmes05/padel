@@ -238,10 +238,14 @@
   // ---- Bucle ---------------------------------------------------------------------------------------
   const AYUDA = { remate: (r) => `Mantén ${r.remate}: ${r.tactil ? 'sin deslizar te la traes, si estás cerca de la red; deslizando a un lado, por 3, y arriba,' : 'sin apuntar te la traes, si estás cerca de la red; a un lado por 3 y arriba'} por 4`, bandeja: (r) => `Aprieta ${r.plano} tarde y suelta al cerrarse el aro: al fondo y sin fuerza`, vibora: (r) => `Mantén ${r.plano} hasta que se encienda «víbora» y suelta al cerrarse el aro`, globo: () => 'Prepara un globo: cuanto más mantienes, más alto y más hondo. En rojo, se va', dejada: () => 'Prepara una dejada: que bote pegada a la red',
     cristal: (r) => `Déjala pasar y prepara el golpe con ${r.plano}: le pega a la vuelta`, contrapared: (r) => `Corre hacia atrás y mantén ${r.plano} ${r.tactil ? 'deslizando hacia abajo' : 'con abajo pulsado'}`, puerta: (r) => `Mantén ${r.plano}: sales solo a por ella` };
-  const pon = (n, texto) => { if (n.textContent !== texto) n.textContent = texto; n.hidden = !texto; };
+  const pon = (n, texto, dibujo) => { if (n.textContent !== texto) { n.textContent = texto; if (texto && dibujo) n.insertAdjacentHTML('afterbegin', `<svg class="ficha" aria-hidden="true"><use href="#d-${dibujo}"/></svg>`); } n.hidden = !texto; };
+  let llevaba = 0; const TOCA = { remate: 'remate', globo: 'globo', dejada: 'dejada' }; // con qué botón se entrena cada cosa; las demás, con Plano
   function indicaciones(j, i) {
     const p = partido, panel = avisos[i], q = (c) => panel.querySelector(c), r = entrada.rotulos(i), sacas = p.sacador === j, saque = sacas && ['saque', 'cargando'].includes(p.fase), viene = p.vieneAlHumano(j), facil = p.nivel !== 'dificil';
-    panel.classList.toggle('flechas', r.flechas); q('.fuerza').hidden = !saque; if (r.tactil) $('golpes').classList.toggle('alta', !!(viene && j.plan?.alto)); // Remate se enciende con la bola alta
+    panel.classList.toggle('flechas', r.flechas); q('.fuerza').hidden = !saque; if (r.tactil) { // Remate se enciende con la bola alta, y el aro del dedo que pega se llena con la fuerza
+      $('golpes').classList.toggle('alta', !!(viene && j.plan?.alto));
+      const lleva = Math.round(50 * (saque ? p.carga : j.tipo ? j.fuerza : 0)) / 50; if (lleva !== llevaba) $('mira').style.setProperty('--carga', (llevaba = lleva));
+    }
     if (saque) q('.aguja').style.left = p.carga * 100 + '%';
     if (!p.entreno) { for (const c of ['.pista', '.alta', '.remate', '.vuelta']) q(c).hidden = true; return; } // en un partido no sale nada escrito: solo la barra del saque
     let t = '';
@@ -249,7 +253,7 @@
     else if (viene && facil && p.arb.botes === 0 && p.prediccion().sale) t = '¡Déjala, va fuera!';
     else if (viene && j.plan?.fuera && j.plan.llega) t = `${Math.abs(j.x) > P.C.MX ? '¡Devuélvela!' : '¡Sal por la puerta!'} Mantén ${r.plano}`;
     else if (viene && facil && j.plan?.corriendo && !j.corre) t = `¡Corre! ${r.corre}`;
-    pon(q('.pista'), t);
+    pon(q('.pista'), t, r.tactil && (TOCA[p.entreno] || 'plano')); // los botones del móvil no llevan nombre: aquí se dice cuál es
     pon(q('.alta .con'), r.plano); pon(q('.remate .con'), r.remate);
     // Con la bola alta, qué golpe va a salir según lo que mantengas. Qué remates salen desde donde estás: encendidos los posibles, resaltado el que apuntas. Y si hay que devolverla desde fuera, por dónde puede entrar.
     for (const [caja, v, campo] of [[q('.alta'), viene ? p.porAlto(j) : null, 'alta'], [q('.remate'), viene ? p.remates(j) : null, 'efecto'], [q('.vuelta'), p.vueltas(j), 'via']]) {

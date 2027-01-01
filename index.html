@@ -130,23 +130,23 @@ h2{margin:0;font-size:40px}
 #repeticion span{position:absolute;z-index:1;bottom:0;right:max(20px,env(safe-area-inset-right));height:9vh;display:flex;align-items:center;font-size:16px}
 @media(orientation:portrait){.icono-iphone #repeticion b{top:auto;bottom:0}} /* arriba está la hora */
 #hud.contra::before{content:"";position:fixed;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;background:var(--cal)}
-#marcador{position:fixed;top:max(14px,var(--alto));left:max(14px,env(safe-area-inset-left));background:var(--cal);border-radius:9px;overflow:hidden;box-shadow:0 3px 14px #0e2a4640}
-.fila{display:grid;grid-template-columns:16px minmax(78px,1fr) 0 34px 48px;align-items:center;height:36px;padding-left:10px;font-weight:600}
-.con-sets .fila{grid-template-columns:16px minmax(78px,1fr) 30px 34px 48px}
+#marcador{position:fixed;top:max(14px,var(--alto));left:max(14px,env(safe-area-inset-left));background:var(--cal);border-radius:7px;overflow:hidden;box-shadow:0 2px 10px #0e2a4640}
+.fila{display:grid;grid-template-columns:12px minmax(58px,1fr) 0 24px 34px;align-items:center;height:27px;padding-left:8px;font-weight:600;font-size:14px}
+.con-sets .fila{grid-template-columns:12px minmax(58px,1fr) 20px 24px 34px}
 .fila+.fila{border-top:1.5px solid var(--linea)}
-.fila span:nth-child(2){padding-right:10px;white-space:nowrap}
-.fila i{width:9px;height:9px;border-radius:50%}
+.fila span:nth-child(2){padding-right:7px;white-space:nowrap}
+.fila i{width:7px;height:7px;border-radius:50%}
 .saca i{background:#a9be00;box-shadow:0 0 0 2px var(--bola)}
-.sets,.juegos,.puntos{font-size:23px;text-align:center;font-variant-numeric:tabular-nums;overflow:hidden}
+.sets,.juegos,.puntos{font-size:17px;text-align:center;font-variant-numeric:tabular-nums;overflow:hidden}
 .sets{color:var(--suave)}
 .puntos{align-self:stretch;display:grid;place-items:center;background:var(--azul);color:#fff}
-#extra:not(:empty){padding:5px 10px;background:var(--bola);font-weight:600;font-size:14px;text-align:center}
+#extra:not(:empty){padding:3px 8px;background:var(--bola);font-weight:600;font-size:12px;text-align:center}
 #botonera{position:fixed;top:max(14px,var(--alto));right:max(14px,env(safe-area-inset-right));display:flex;gap:8px}
 #amplia,#amplia-ayuda{display:none;position:fixed;z-index:2;top:max(14px,var(--alto));right:max(14px,env(safe-area-inset-right));background:var(--cal);box-shadow:0 3px 14px #0e2a4633}[data-estado=menu] #amplia,[data-estado=menu] #amplia-ayuda{display:block}
 #amplia{min-height:44px;padding:0 14px;font-size:15px}#amplia-ayuda{margin:52px 0 0;padding:12px 14px;width:min(300px,calc(100vw - 28px));border-radius:9px;font-size:15px;line-height:1.35}@media(min-width:761px){#amplia-ayuda{width:min(300px,calc(36vw - 28px))}} /* siempre en lo que deja libre el menú */
 #botonera button{min-height:44px;padding:0 14px;font-size:15px;background:var(--cal);box-shadow:0 3px 14px #0e2a4633}
 /* Parar y seguir, en el mismo botón: dos barras jugando y un triángulo en la pausa, por encima de lo oscurecido. */
-#botonera #pausar{display:grid;place-items:center;width:50px;height:50px;padding:0}#pausar svg{width:26px;height:26px;fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}#pausar .sigue,[data-estado=pausa] #pausar .para{display:none}[data-estado=pausa] #pausar .sigue{display:inline}[data-estado=pausa] #botonera{z-index:3}
+#botonera #pausar{position:relative;display:grid;place-items:center;width:36px;height:36px;min-height:0;padding:0}#pausar::before{content:"";position:absolute;inset:-9px}/* se ve pequeño, pero se acierta igual de bien con el dedo */#pausar svg{width:19px;height:19px;fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}#pausar .sigue,[data-estado=pausa] #pausar .para{display:none}[data-estado=pausa] #pausar .sigue{display:inline}[data-estado=pausa] #botonera{z-index:3}
 #aviso{position:fixed;left:50%;top:21%;transform:translate(-50%,-8px);display:grid;justify-items:center;width:max-content;max-width:calc(100vw - 32px);padding:12px 26px 14px;text-align:center;background:var(--tinta);color:#fff;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
 #aviso.ver{opacity:1;transform:translate(-50%,0)}
 #aviso.bien{background:var(--bola);color:var(--tinta)}
@@ -173,29 +173,31 @@ h2{margin:0;font-size:40px}
 .aguja{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--tinta)}
 #tactil{display:none}
 [data-estado=juego].tactil #tactil{display:block}
-#palanca{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#fdf4e659;box-shadow:inset 0 0 0 2px #fdf4e6cc;pointer-events:none;opacity:.6}#palanca.cogida{opacity:1}#palanca.cogida #pomo{opacity:.75}#mover{display:none;position:fixed;inset:0}[data-estado=juego].tactil #mover{display:block}
+#palanca{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#0e2a4666;box-shadow:inset 0 0 0 2px #ffffffb3;pointer-events:none;opacity:.7}#palanca.cogida{opacity:1}#palanca.cogida #pomo{opacity:.75}#mover{display:none;position:fixed;inset:0}[data-estado=juego].tactil #mover{display:block}
 #palanca.corre{box-shadow:inset 0 0 0 4px var(--bola)}#palanca.corre #pomo{background:var(--bola)}
-#pomo{position:absolute;inset:36px;border-radius:50%;background:var(--cal);pointer-events:none}
+#pomo{position:absolute;inset:36px;border-radius:50%;background:#ffffffd9;pointer-events:none}
 /* Plano, grande, donde cae el pulgar, y los demás en arco a su alrededor, todos a la misma distancia. */
 #golpes{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(30px,calc(env(safe-area-inset-bottom) + 6px));width:192px;height:192px}
-#golpes button{position:absolute;width:70px;height:70px;padding:0;border-radius:50%;font-size:15px;background:var(--cal);touch-action:none}
-#golpes button:active{transform:scale(.94)}
-#golpes [data-golpe=plano]{right:0;bottom:0;width:104px;height:104px;font-size:19px;background:var(--teja);color:#fff}
-#golpes [data-golpe=remate]{right:32px;bottom:121px;opacity:.6;transition:opacity .12s,background-color .12s}#golpes.alta [data-golpe=remate],#golpes [data-golpe=remate]:active{opacity:1;background:#ffab2e}#golpes.alta [data-golpe=remate]{box-shadow:0 0 0 4px #ffab2e66}
+#golpes button{position:absolute;display:grid;place-items:center;width:70px;height:70px;padding:0;border-radius:50%;background:#0e2a468c;color:#fff;box-shadow:inset 0 0 0 2px #ffffffb3,0 3px 12px #0e2a464d;touch-action:none;transition:transform .07s}/* De cristal: dejan ver la pista. Lo de detrás no se difumina, que costaría en cada fotograma. */
+#golpes button:active{transform:scale(.9);background:#0e2a46cc}
+.dibujo,.ficha{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.b{fill:var(--bola);stroke:none}.dibujo{width:44px;height:44px;pointer-events:none}[data-golpe=plano] .dibujo{width:66px;height:66px}
+.ficha{flex:none;width:30px;height:30px;padding:4px;border-radius:50%;background:var(--tinta);color:#fff}dt:has(.ficha){align-items:center;gap:8px;align-self:start}.pista .ficha{vertical-align:middle;margin:-3px 8px -3px -6px}
+#golpes [data-golpe=plano]{right:0;bottom:0;width:104px;height:104px;background:#bd4420bf}#golpes [data-golpe=plano]:active{background:#a63a1ae6}
+#golpes [data-golpe=remate]{right:32px;bottom:121px;opacity:.6;transition:transform .07s,opacity .12s,background-color .12s}#golpes.alta [data-golpe=remate],#golpes [data-golpe=remate]:active{opacity:1;background:#f58f12d9}#golpes.alta [data-golpe=remate]{box-shadow:inset 0 0 0 2px #fff,0 0 0 5px #ffab2e66}
 #golpes [data-golpe=globo]{right:101px;bottom:80px}#golpes [data-golpe=dejada]{right:121px;bottom:2px}
 @media(max-width:380px){#golpes{scale:.88;transform-origin:100% 100%}}@media(max-width:340px){#golpes{scale:.8}#palanca{left:14px;width:112px;height:112px}#pomo{inset:31px}}
-/* Alrededor del dedo que pega, hacia dónde apunta: una punta que gira por fuera, para que el dedo no la tape. */
-#mira{position:fixed;left:-58px;top:-58px;width:116px;height:116px;border-radius:50%;box-shadow:inset 0 0 0 2px #fdf4e6b3;pointer-events:none;display:none}#mira.sale{display:block}
+/* Alrededor del dedo que pega: un aro que se llena con la fuerza y, por fuera, para que el dedo no la tape, una punta que dice hacia dónde apunta. */
+#mira{position:fixed;left:-58px;top:-58px;width:116px;height:116px;pointer-events:none;display:none}#mira.sale{display:block}#mira svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke:#ffffff73;stroke-width:6}#mira .lleva{stroke:var(--bola);stroke-dasharray:100;stroke-dashoffset:calc(100 - 100*var(--carga,0))}
 #mira i{position:absolute;inset:0;transform:rotate(var(--giro,0rad));display:none}#mira.apunta i{display:block}#mira i::before{content:"";position:absolute;left:50%;top:-13px;margin-left:-13px;border:13px solid transparent;border-top:0;border-bottom:19px solid var(--bola);filter:drop-shadow(0 1px 2px #0e2a4680)}
-@media(max-width:900px) and (min-height:481px){.indica{top:calc(max(14px,var(--alto)) + 86px)}#aviso{top:30%}}
+@media(max-width:900px) and (min-height:481px){.indica{top:calc(max(14px,var(--alto)) + 69px)}#aviso{top:30%}}
 /* Dos personas: juntas comparten vista, cada una con sus avisos a un lado; en contra, media pantalla cada una. */
 .dos .indica{width:min(350px,36vw)}.dos .pista{border-left:7px solid var(--bola)}.dos .indica[data-de="1"] .pista{border-left-color:#ff8fcf}
 .juntos .indica{left:36%}.juntos .indica[data-de="1"]{left:66%}
-.contra .indica{left:25%;top:max(86px,13vh)}.contra .indica[data-de="1"]{left:75%}
+.contra .indica{left:25%;top:max(72px,13vh)}.contra .indica[data-de="1"]{left:75%}
 .contra #marcador:has(#extra:not(:empty))~.indica{margin:0}.contra #aviso{top:34%}
 @media(max-width:1100px){.dos .indica{top:calc(max(14px,var(--alto)) + 150px)}}
 /* En pantallas estrechas la barra va bajo el botón de pausa, a la derecha del marcador. */
-@media(max-width:760px) and (min-height:481px){#marcador:has(#extra:not(:empty))~.indica{margin-top:31px}}
+@media(max-width:760px) and (min-height:481px){#marcador:has(#extra:not(:empty))~.indica{margin-top:24px}}
 @media(max-height:480px){#amplia-ayuda{width:min(300px,calc(26vw - 28px));font-size:14px}.indica{width:min(340px,calc(100vw - 412px - 2*max(14px,env(safe-area-inset-left))))}#aviso{top:30%}.pista{font-size:14px;line-height:1.25;padding:6px 12px}[data-estado=menu] #menu{grid-template-columns:auto minmax(0,1fr);width:min(700px,74vw)}h1{font-size:32px;margin-bottom:6px}#hojas button{font-size:21px;min-height:42px}#titulo{font-size:26px}.opcion{min-height:70px;padding:10px 16px}#cabeza{margin-bottom:8px}#practica{padding:6px 12px 8px}}
 .con-dedos{display:none}.tactil .con-dedos{display:block}.tactil .dedos-no{display:none!important}
 @media(max-width:760px){
@@ -206,13 +208,20 @@ h2{margin:0;font-size:40px}
   h1{font-size:36px;margin-bottom:8px;padding:0}.opciones.cuatro{grid-template-columns:1fr 1fr}
   #practica{top:calc(max(14px,var(--alto)) + 50px)}
   #botonera button{padding:0 11px}
-  .fila{grid-template-columns:14px minmax(68px,1fr) 0 26px 40px}.con-sets .fila{grid-template-columns:14px minmax(68px,1fr) 22px 26px 40px}
+  .fila{grid-template-columns:12px minmax(54px,1fr) 0 21px 31px}.con-sets .fila{grid-template-columns:12px minmax(54px,1fr) 18px 21px 31px}
 }
 @media(max-width:760px) and (min-height:481px){.entreno .indica{top:calc(max(14px,var(--alto)) + 134px)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body data-estado="menu" data-abierto="no">
+<!-- El dibujo de cada golpe: lo usan los botones del móvil y las explicaciones. -->
+<svg style="display:none"><defs>
+  <symbol id="d-plano" viewBox="0 0 24 24"><path d="M2.5 8.5h7M1.5 12h7.5M2.5 15.5h7"/><circle class="b" cx="16.5" cy="12" r="4.6"/></symbol>
+  <symbol id="d-globo" viewBox="0 0 24 24"><path d="M3 20.5C5 2 15.5 0 18.8 12"/><circle class="b" cx="19.4" cy="17" r="3.3"/></symbol>
+  <symbol id="d-dejada" viewBox="0 0 24 24"><path d="M2 21.5h20M12 21.5V12"/><path d="M4 12.5C6 5 15 4 17 12.5" stroke-dasharray=".1 3.6" stroke-width="2.6"/><circle class="b" cx="17.6" cy="16.8" r="3.2"/></symbol>
+  <symbol id="d-remate" viewBox="0 0 24 24"><circle class="b" cx="5.2" cy="4.8" r="3.3"/><path d="M7.6 8.6l4.9 9.4 6.5-12M20.3 11l-.5-5.5-5 1.9M5 21.5h15"/></symbol>
+</defs></svg>
 <canvas id="lienzo" tabindex="-1" aria-label="Pista de pádel en 3D"></canvas>
 
 <section id="menu" class="panel">
@@ -321,10 +330,10 @@ h2{margin:0;font-size:40px}
       <section class="con-dedos ancho"><h3>En la pantalla</h3><dl>
         <dt>Palanca</dt><dd>Solo mueve, y sale donde pongas el dedo. Corres cuando hace falta para llegar; si sacas el dedo bien fuera de la palanca, corres siempre, pero te quedas sin aire. Parado lo recuperas</dd>
         <dt>Apuntar</dt><dd>Con el dedo que pega: aprietas el golpe, lo deslizas hacia donde quieres tirar y sueltas. Sin deslizar va al centro</dd>
-        <dt>Plano</dt><dd>Cuanto más lo mantienes, más fuerte. Con la bola alta: poco rato, bandeja; más, víbora</dd>
-        <dt>Remate</dt><dd>Se enciende cuando viene la bola alta. Sin deslizar, te la traes a tu campo si lo mantienes cerca de la red; a un lado, por 3; hacia arriba, por 4</dd>
-        <dt>Dejada</dt><dd>Corta, junto a la red. Deslizando hacia arriba, cortada al fondo</dd>
-        <dt>Globo</dt><dd>Cuanto más lo mantienes, más alto y más hondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
+        <dt><svg class="ficha" aria-hidden="true"><use href="#d-plano"/></svg>Plano</dt><dd>Cuanto más lo mantienes, más fuerte: el aro del dedo se va llenando. Con la bola alta: poco rato, bandeja; más, víbora</dd>
+        <dt><svg class="ficha" aria-hidden="true"><use href="#d-remate"/></svg>Remate</dt><dd>Se enciende cuando viene la bola alta. Sin deslizar, te la traes a tu campo si lo mantienes cerca de la red; a un lado, por 3; hacia arriba, por 4</dd>
+        <dt><svg class="ficha" aria-hidden="true"><use href="#d-dejada"/></svg>Dejada</dt><dd>Corta, junto a la red. Deslizando hacia arriba, cortada al fondo</dd>
+        <dt><svg class="ficha" aria-hidden="true"><use href="#d-globo"/></svg>Globo</dt><dd>Cuanto más lo mantienes, más alto y más hondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
         <dt>Saque</dt><dd>Mantén Plano, desliza a un lado y suelta en la zona verde</dd>
         <dt>Contrapared</dt><dd>Con la bola ya botada, Plano deslizando hacia abajo: contra tu propio cristal</dd>
         <dt>Por la puerta</dt><dd>Si la bola se sale por el lateral, mantén Plano y corres a buscarla. Desde fuera, deslizando hacia arriba va por encima de la pared y hacia abajo, por la puerta</dd>
@@ -401,7 +410,7 @@ h2{margin:0;font-size:40px}
     <div class="vuelta elige" hidden><span data-via="encima"><kbd>W</kbd><i>↑</i>Por encima</span><span data-via="puerta"><kbd>S</kbd><i>↓</i>Por la puerta</span></div>
     <div class="fuerza" hidden><div class="zona"></div><div class="pasada"></div><div class="aguja"></div></div></div>
   <div id="tactil"><div id="palanca"><div id="pomo"></div></div>
-    <div id="golpes"><button data-golpe="remate">Remate</button><button data-golpe="plano">Plano</button><button data-golpe="globo">Globo</button><button data-golpe="dejada">Dejada</button></div><div id="mira"><i></i></div></div>
+    <div id="golpes"><button data-golpe="remate" aria-label="Remate"><svg class="dibujo" aria-hidden="true"><use href="#d-remate"/></svg></button><button data-golpe="plano" aria-label="Plano"><svg class="dibujo" aria-hidden="true"><use href="#d-plano"/></svg></button><button data-golpe="globo" aria-label="Globo"><svg class="dibujo" aria-hidden="true"><use href="#d-globo"/></svg></button><button data-golpe="dejada" aria-label="Dejada"><svg class="dibujo" aria-hidden="true"><use href="#d-dejada"/></svg></button></div><div id="mira"><svg viewBox="0 0 116 116"><circle cx="58" cy="58" r="54"/><circle class="lleva" cx="58" cy="58" r="54" pathLength="100"/></svg><i></i></div></div>
 </div>
 
 <button id="repeticion" aria-label="Saltar la repetición"><b>Repetición</b><span>Pulsa para saltarla</span></button>
