@@ -235,12 +235,12 @@
   }
 
   // ---- Bucle ---------------------------------------------------------------------------------------
-  const AYUDA = { remate: (r) => `Mantén ${r.remate}: sin apuntar te la traes, si estás cerca de la red; a un lado por 3 y arriba por 4`, bandeja: (r) => `Aprieta ${r.plano} tarde y suelta al cerrarse el aro: al fondo y sin fuerza`, vibora: (r) => `Mantén ${r.plano} hasta que se encienda «víbora» y suelta al cerrarse el aro`, globo: () => 'Prepara un globo: cuanto más mantienes, más alto y más hondo. En rojo, se va', dejada: () => 'Prepara una dejada: que bote pegada a la red',
-    cristal: (r) => `Déjala pasar y prepara el golpe con ${r.plano}: le pega a la vuelta`, contrapared: (r) => `Corre hacia atrás y mantén ${r.plano} con abajo pulsado`, puerta: (r) => `Mantén ${r.plano}: sales solo a por ella` };
+  const AYUDA = { remate: (r) => `Mantén ${r.remate}: ${r.tactil ? 'sin deslizar te la traes, si estás cerca de la red; deslizando a un lado, por 3, y arriba,' : 'sin apuntar te la traes, si estás cerca de la red; a un lado por 3 y arriba'} por 4`, bandeja: (r) => `Aprieta ${r.plano} tarde y suelta al cerrarse el aro: al fondo y sin fuerza`, vibora: (r) => `Mantén ${r.plano} hasta que se encienda «víbora» y suelta al cerrarse el aro`, globo: () => 'Prepara un globo: cuanto más mantienes, más alto y más hondo. En rojo, se va', dejada: () => 'Prepara una dejada: que bote pegada a la red',
+    cristal: (r) => `Déjala pasar y prepara el golpe con ${r.plano}: le pega a la vuelta`, contrapared: (r) => `Corre hacia atrás y mantén ${r.plano} ${r.tactil ? 'deslizando hacia abajo' : 'con abajo pulsado'}`, puerta: (r) => `Mantén ${r.plano}: sales solo a por ella` };
   const pon = (n, texto) => { if (n.textContent !== texto) n.textContent = texto; n.hidden = !texto; };
   function indicaciones(j, i) {
     const p = partido, panel = avisos[i], q = (c) => panel.querySelector(c), r = entrada.rotulos(i), sacas = p.sacador === j, saque = sacas && ['saque', 'cargando'].includes(p.fase), viene = p.vieneAlHumano(j), facil = p.nivel !== 'dificil';
-    panel.classList.toggle('flechas', r.flechas); q('.fuerza').hidden = !saque;
+    panel.classList.toggle('flechas', r.flechas); q('.fuerza').hidden = !saque; if (r.tactil) $('golpes').classList.toggle('alta', !!(viene && j.plan?.alto)); // Remate se enciende con la bola alta
     if (saque) q('.aguja').style.left = p.carga * 100 + '%';
     if (!p.entreno) { for (const c of ['.pista', '.alta', '.remate', '.vuelta']) q(c).hidden = true; return; } // en un partido no sale nada escrito: solo la barra del saque
     let t = '';
@@ -267,7 +267,7 @@
   // Un paso del partido, sea de este ordenador o de una sala.
   function avanzar(dt) {
     if (estado === 'menu') return partido.actualizar(dt, []);
-    const e = entrada.leer(), s = enRed(); if (!s) return partido.actualizar(dt, e);
+    const e = entrada.leer(), s = enRed(); if (e[0].mira) e[0].corre ||= partido.conviene(partido.yo, e[0]); if (!s) return partido.actualizar(dt, e);
     if (!s.casa) { s.mandar(e[0]); return partido.actualizar(dt, e); }
     s.atender(); const ev = partido.actualizar(dt, e); s.difundir(ev); return ev;
   }

@@ -135,10 +135,10 @@
     // La barra del saque corre aquí; al soltar se manda cuánto llevaba.
     #sacarYo(e, dt, sirvo) {
       const j = this.yo; if (!e.golpe) j.bloqueado = false; j.vx = j.vz = 0;
-      const largo = Math.hypot(e.x, e.z), k = largo > 1 ? 1 / largo : 1; j.dir = { x: e.x * k * j.id, z: e.z * k }; j.corre = false; j.tipo = null;
+      j.dir = this.hacia(j, e.mira || e); j.corre = false; j.tipo = null;
       const q = this.saque;
       if (!q) { if (e.golpe && !j.bloqueado) this.saque = { t: 0, carga: 0 }; if (this.saque) { this.fase = 'cargando'; this.carga = 0; } return; }
-      if (!q.suelto) { q.t += dt; const u = (q.t / 0.95) % 2; q.carga = u < 1 ? u : 2 - u; if (!e.golpe) { q.suelto = true; this.alSoltar({ carga: r3(q.carga), x: r3(e.x * k), z: r3(e.z * k) }); } }
+      if (!q.suelto) { q.t += dt; const u = (q.t / 0.95) % 2; q.carga = u < 1 ? u : 2 - u; if (!e.golpe) { q.suelto = true; this.alSoltar({ carga: r3(q.carga), x: r3(j.dir.x * j.id), z: r3(j.dir.z) }); } }
       if (q.suelto && !['saque', 'cargando'].includes(this.fase)) { this.saque = null; j.bloqueado = true; return; } // ya la ha echado a botar
       if (['saque', 'cargando'].includes(this.fase)) { this.fase = 'cargando'; this.carga = q.carga; }
     }

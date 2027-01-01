@@ -534,6 +534,31 @@ test('soltar el botón en su momento afina el golpe; pronto o tarde, sale más f
   assert.equal(pega(0.035, 'facil').como, 'justo'); assert.equal(pega(0.035, 'dificil').como, 'bien'); assert.equal(new Partido({ nivel: 'normal', azar: semilla(1) }).tiempo(), null);
 });
 
+test('con los dedos, la palanca solo mueve y apunta el dedo que pega; con teclas, la misma dirección vale para las dos cosas', () => {
+  // Bola cómoda al fondo; la palanca empuja a la derecha y el dedo que pega se desliza hacia `mira`. Devuelve dónde bota.
+  const pega = (mira, x = 1) => {
+    const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: 4.6 }, { t: 1.1, margen: 0.4 }), aprieta = dedo(p, 0.4);
+    p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x: 1.2, z: 7.4, bloqueado: false });
+    let ya = false; for (let i = 0; i < 240; i++) { const a = aprieta(); ya ||= a; if (mira && !a && !p.yo.tipo) assert.deepEqual(p.yo.dir, { x: 0, z: 0 }, 'sin golpe no apunta a nada');
+      for (const e of p.actualizar(1 / 60, { x: ya ? x : 0, z: 0, golpe: a ? 'plano' : null, ...(mira && { mira }) })) if (e.tipo === 'golpe') { const b = { ...p.bola }, ev = []; while (!ev.length) paso(b, C.DT, ev); return b.x; } }
+  };
+  assert.ok(pega({ x: -1, z: 0 }) < -1.5); assert.ok(pega({ x: 1, z: 0 }, -1) > 1.5); assert.ok(Math.abs(pega({ x: 0, z: 0 })) < 0.6, 'sin deslizar, al centro'); assert.ok(pega(null) > 1.5, 'con teclas, hacia donde se pulsa');
+  // El saque también: se suelta con el dedo deslizado a un lado.
+  const saca = (x) => { const p = new Partido({ nivel: 'normal', azar: () => 0.5 }); p.sacador = p.yo; for (let i = 0; i < 900; i++) for (const e of p.actualizar(1 / 60, { x: 0, z: 0, mira: { x, z: 0 }, golpe: p.fase === 'saque' || (p.fase === 'cargando' && p.carga < 0.6) ? 'plano' : null })) if (e.tipo === 'golpe' && e.n === 0) return p.bola.vx; };
+  assert.ok(saca(1) > saca(-1) + 1, `${saca(-1)} y ${saca(1)}`);
+});
+
+test('con los dedos corre solo: si andando no llega, o al subir a la red; con la bola cerca, anda', () => {
+  const pon = (x, z) => { const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 2.4, z: 4.6 }, { t: 1.1, margen: 0.4 }); p.fase = 'juego'; p.arb.golpe(-1); Object.assign(p.bola, { x: 0, y: 1, z: -8, ...v, ef: 0 }); Object.assign(p.yo, { x, z, bloqueado: false }); p.todos[1].x = -4.4; p.actualizar(1 / 60, { x: 0, z: 0 }); return p; };
+  const lejos = pon(-1.6, 7.6), cerca = pon(1.9, 7.3); assert.ok(lejos.vieneAlHumano() && cerca.vieneAlHumano());
+  assert.ok(lejos.conviene(lejos.yo, { x: 0.6, z: 0 })); assert.ok(!lejos.conviene(lejos.yo, { x: 0, z: 0 }), 'si no empuja, no se mueve'); assert.ok(!lejos.conviene(lejos.yo, { x: -1, z: 0 }), 'ni si va hacia el otro lado'); assert.ok(!cerca.conviene(cerca.yo, { x: 0.6, z: 0 }));
+  // Corriendo solo llega a una que andando se le va.
+  const juega = (solo) => { const p = pon(-1.6, 7.6), aprieta = dedo(p, 0.3); for (let i = 0; i < 200; i++) { const q = p.yo.plan, e = { x: q ? Math.sign(q.x - p.yo.x) : 0, z: 0, mira: { x: 0, z: 0 }, golpe: aprieta() ? 'plano' : null }; if (solo) e.corre = p.conviene(p.yo, e); for (const k of p.actualizar(1 / 60, e)) if (k.tipo === 'golpe' && k.n === 0) return true; else if (k.tipo === 'punto') return false; } };
+  assert.ok(juega(true)); assert.ok(!juega(false));
+  // Con la bola en el otro campo, al subir o volver atrás; ya en su sitio, no.
+  const p = pon(1.9, 7.3); p.arb.golpe(1); p.pred = null; p.va[1] = null; p.va[-1] = null; const sube = { x: 0, z: -1 }; assert.ok(p.conviene(p.yo, sube)); p.yo.z = 3.2; assert.ok(!p.conviene(p.yo, sube)); assert.ok(p.conviene(p.yo, { x: 0, z: 1 })); assert.ok(!p.conviene(p.yo, { x: 0, z: 0.4 }));
+});
+
 test('la víbora lleva efecto de lado: al dar en el cristal se abre hacia donde iba', () => {
   const pega = (x) => {
     const p = new Partido({ nivel: 'normal', azar: () => 0.5 }), v = resolverTiro({ x: 0, y: 1, z: -8 }, { x: 0.3, z: 5.4 }, { t: 1.8, margen: 1.4 }), aprieta = dedo(p, 0.45); let ya = false;

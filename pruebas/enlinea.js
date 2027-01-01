@@ -106,6 +106,14 @@ test('soltar el botón en su momento vale igual para quien juega lejos, aunque l
   }
 });
 
+test('quien juega lejos con los dedos apunta con el que pega, y la palanca no desvía el golpe ni el saque', () => {
+  const m = montar({ n: 1, asientos: [0, 2], ida: 0.06, baile: 0.03, pierde: 0.05, sem: 9 }); m.empezar(); const f = m.juegan.p1, lado = []; let n = 0;
+  // Apunta siempre a su izquierda con el dedo que pega, mientras la palanca va a la derecha.
+  m.juegan.p1 = (p) => { const e = f(p), q = p.tiempo(); if (e.golpe && q && p.fase === 'juego' && (q.falta <= 0 || q.falta > 0.5)) e.golpe = null; return { ...e, ...(e.golpe && { x: 0.8 }), mira: { x: -1, z: 0 } }; };
+  m.cada = () => { const l = m.eventos.casa; for (; n < l.length; n++) if (l[n].tipo === 'golpe' && l[n].n === 2 && ['plano', 'volea'].includes(l[n].clase)) lado.push(m.salas.casa.juego.prediccion().bote?.x ?? 0); };
+  m.jugar(150); assert.ok(lado.length > 8, String(lado.length)); assert.ok(lado.filter((x) => x > 1).length >= lado.length * 0.85, lado.map((x) => x.toFixed(1)).join()); // dónde botan; visto desde la otra mitad, su izquierda es x > 0
+});
+
 test('si alguien se va sigue el ordenador, y puede volver a su puesto', () => {
   const m = montar({ n: 1, asientos: [0, 2] }); m.empezar(); m.jugar(6); const { casa } = m.salas, real = casa.juego;
   casa.sale('p1'); delete m.salas.p1; assert.equal(real.todos[2].humano, false); assert.match(m.avisos.at(-1)[1], /p1 se ha ido/);

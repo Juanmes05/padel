@@ -174,10 +174,17 @@ h2{margin:0;font-size:40px}
 #palanca{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#fdf4e659;box-shadow:inset 0 0 0 2px #fdf4e6cc;pointer-events:none;opacity:.6}#palanca.cogida{opacity:1}#palanca.cogida #pomo{opacity:.75}#mover{display:none;position:fixed;inset:0}[data-estado=juego].tactil #mover{display:block}
 #palanca.corre{box-shadow:inset 0 0 0 4px var(--bola)}#palanca.corre #pomo{background:var(--bola)}
 #pomo{position:absolute;inset:36px;border-radius:50%;background:var(--cal);pointer-events:none}
-#golpes{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:grid;grid-template-columns:72px 84px;gap:10px;place-items:center}
-#golpes button{width:72px;height:72px;padding:0;border-radius:50%;font-size:15px;background:var(--cal);touch-action:none}
+/* Plano, grande, donde cae el pulgar, y los demás en arco a su alrededor, todos a la misma distancia. */
+#golpes{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(30px,calc(env(safe-area-inset-bottom) + 6px));width:192px;height:192px}
+#golpes button{position:absolute;width:70px;height:70px;padding:0;border-radius:50%;font-size:15px;background:var(--cal);touch-action:none}
 #golpes button:active{transform:scale(.94)}
-#golpes [data-golpe=plano]{background:var(--teja);color:#fff;width:84px;height:84px}#golpes [data-golpe=remate]{background:#ffab2e}
+#golpes [data-golpe=plano]{right:0;bottom:0;width:104px;height:104px;font-size:19px;background:var(--teja);color:#fff}
+#golpes [data-golpe=remate]{right:32px;bottom:121px;opacity:.6;transition:opacity .12s,background-color .12s}#golpes.alta [data-golpe=remate],#golpes [data-golpe=remate]:active{opacity:1;background:#ffab2e}#golpes.alta [data-golpe=remate]{box-shadow:0 0 0 4px #ffab2e66}
+#golpes [data-golpe=globo]{right:101px;bottom:80px}#golpes [data-golpe=dejada]{right:121px;bottom:2px}
+@media(max-width:380px){#golpes{scale:.88;transform-origin:100% 100%}}@media(max-width:340px){#golpes{scale:.8}#palanca{left:14px;width:112px;height:112px}#pomo{inset:31px}}
+/* Alrededor del dedo que pega, hacia dónde apunta: una punta que gira por fuera, para que el dedo no la tape. */
+#mira{position:fixed;left:-58px;top:-58px;width:116px;height:116px;border-radius:50%;box-shadow:inset 0 0 0 2px #fdf4e6b3;pointer-events:none;display:none}#mira.sale{display:block}
+#mira i{position:absolute;inset:0;transform:rotate(var(--giro,0rad));display:none}#mira.apunta i{display:block}#mira i::before{content:"";position:absolute;left:50%;top:-13px;margin-left:-13px;border:13px solid transparent;border-top:0;border-bottom:19px solid var(--bola);filter:drop-shadow(0 1px 2px #0e2a4680)}
 @media(max-width:900px) and (min-height:481px){.indica{top:calc(max(14px,var(--alto)) + 86px)}#aviso{top:30%}}
 /* Dos personas: juntas comparten vista, cada una con sus avisos a un lado; en contra, media pantalla cada una. */
 .dos .indica{width:min(350px,36vw)}.dos .pista{border-left:7px solid var(--bola)}.dos .indica[data-de="1"] .pista{border-left-color:#ff8fcf}
@@ -310,14 +317,15 @@ h2{margin:0;font-size:40px}
 
     <div data-en="controles" id="controles">
       <section class="con-dedos ancho"><h3>En la pantalla</h3><dl>
-        <dt>Palanca</dt><dd>Sale donde pongas el dedo. Un poco, andas y apuntas; hasta el borde, corres, pero te quedas sin aire; parado lo recuperas</dd>
+        <dt>Palanca</dt><dd>Solo mueve, y sale donde pongas el dedo. Corres cuando hace falta para llegar; si sacas el dedo bien fuera de la palanca, corres siempre, pero te quedas sin aire. Parado lo recuperas</dd>
+        <dt>Apuntar</dt><dd>Con el dedo que pega: aprietas el golpe, lo deslizas hacia donde quieres tirar y sueltas. Sin deslizar va al centro</dd>
         <dt>Plano</dt><dd>Cuanto más lo mantienes, más fuerte. Con la bola alta: poco rato, bandeja; más, víbora</dd>
-        <dt>Remate</dt><dd>Con la bola alta: sin apuntar, te la traes a tu campo si lo mantienes cerca de la red; a un lado, por 3; hacia arriba, por 4</dd>
-        <dt>Dejada</dt><dd>Corta, junto a la red. Hacia arriba, cortada al fondo</dd>
+        <dt>Remate</dt><dd>Se enciende cuando viene la bola alta. Sin deslizar, te la traes a tu campo si lo mantienes cerca de la red; a un lado, por 3; hacia arriba, por 4</dd>
+        <dt>Dejada</dt><dd>Corta, junto a la red. Deslizando hacia arriba, cortada al fondo</dd>
         <dt>Globo</dt><dd>Cuanto más lo mantienes, más alto y más hondo. Con mucha fuerza y cerca de la red se te va: la marca se pone roja</dd>
-        <dt>Saque</dt><dd>Mantén Plano y suelta en la zona verde, apuntando a un lado</dd>
-        <dt>Contrapared</dt><dd>Con la bola ya botada, hacia abajo y Plano: contra tu propio cristal</dd>
-        <dt>Por la puerta</dt><dd>Si la bola se sale por el lateral, mantén Plano y corres a buscarla. Desde fuera, hacia arriba va por encima de la pared y hacia abajo, por la puerta</dd>
+        <dt>Saque</dt><dd>Mantén Plano, desliza a un lado y suelta en la zona verde</dd>
+        <dt>Contrapared</dt><dd>Con la bola ya botada, Plano deslizando hacia abajo: contra tu propio cristal</dd>
+        <dt>Por la puerta</dt><dd>Si la bola se sale por el lateral, mantén Plano y corres a buscarla. Desde fuera, deslizando hacia arriba va por encima de la pared y hacia abajo, por la puerta</dd>
       </dl></section>
       <section class="dedos-no ancho"><h3>Teclado</h3><dl>
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar y apuntar</dd>
@@ -391,7 +399,7 @@ h2{margin:0;font-size:40px}
     <div class="vuelta elige" hidden><span data-via="encima"><kbd>W</kbd><i>↑</i>Por encima</span><span data-via="puerta"><kbd>S</kbd><i>↓</i>Por la puerta</span></div>
     <div class="fuerza" hidden><div class="zona"></div><div class="pasada"></div><div class="aguja"></div></div></div>
   <div id="tactil"><div id="palanca"><div id="pomo"></div></div>
-    <div id="golpes"><button data-golpe="remate">Remate</button><button data-golpe="plano">Plano</button><button data-golpe="globo">Globo</button><button data-golpe="dejada">Dejada</button></div></div>
+    <div id="golpes"><button data-golpe="remate">Remate</button><button data-golpe="plano">Plano</button><button data-golpe="globo">Globo</button><button data-golpe="dejada">Dejada</button></div><div id="mira"><i></i></div></div>
 </div>
 
 <button id="repeticion" aria-label="Saltar la repetición"><b>Repetición</b><span>Pulsa para saltarla</span></button>

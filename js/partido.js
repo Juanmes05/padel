@@ -786,9 +786,23 @@
     }
 
     // ---- Jugador humano ----------------------------------------------------------------------
+    // Con los dedos se apunta aparte: `mira` es hacia dónde se desliza el que pega, y la palanca solo mueve. Con teclas o mando, la misma dirección vale para las dos cosas.
+    hacia(j, { x, z }) { const k = 1 / Math.max(1, Math.hypot(x, z)); return { x: x * k * j.id, z: z * k }; } // x, de la pista; z < 0, hacia la red sea cual sea su lado
+    // Con los dedos también corre solo: si andando no llega a su bola, o si va a subir a la red o a volver atrás mientras la tienen los otros.
+    conviene(j, e) {
+      const largo = Math.hypot(e.x, e.z), dir = this.hacia(j, e), antes = j.trota; j.trota = false; if (this.fase !== 'juego') return false;
+      if (this.vieneAlHumano(j)) {
+        const q = j.plan; if (!q || q.fuera || this.prediccion().sale) return false;
+        const dx = q.x - j.x, dz = q.z - j.z, d = Math.hypot(dx, dz), va = dir.x * dx + dir.z * j.id * dz > 0.3 * d * largo; if (!j.tipo && (largo < 0.1 || !va)) return false;
+        return (j.trota = d > 0.3 && (d - 0.2) / Math.max(0.05, q.t - this.t - 0.15) > ANDAR * (antes ? 0.9 : 1.05));
+      }
+      const falta = ((dir.z < 0 ? RED : ATRAS) - Math.abs(j.z)) * Math.sign(dir.z); // hasta dónde le queda por ir hacia donde empuja
+      return (j.trota = this.arb.golpeador === j.id && largo > 0.9 && Math.abs(dir.z) > 0.5 && falta > (antes ? 1.5 : 3));
+    }
+
     #humano(j, e, dt) {
-      const largo = Math.hypot(e.x, e.z), k = largo > 1 ? 1 / largo : 1, dir = { x: e.x * k * j.id, z: e.z * k }; // x, de la pista; z < 0, hacia la red sea cual sea su lado
-      j.dir = dir; j.corre = !!e.corre;
+      const largo = Math.hypot(e.x, e.z), dir = this.hacia(j, e);
+      j.dir = !e.mira ? dir : e.golpe || j.tipo || this.fase === 'cargando' ? this.hacia(j, e.mira) : { x: 0, z: 0 }; j.corre = !!e.corre;
 
       if (this.sacador === j && ['saque', 'cargando', 'bota'].includes(this.fase)) {
         this.#empujar(j, 0, 0, dt);
@@ -798,7 +812,7 @@
         else if (this.fase === 'cargando') {
           const u = (this.tFase / 0.95) % 2;
           this.carga = u < 1 ? u : 2 - u;
-          if (!e.golpe && !j.remoto) this.#botar(dir);
+          if (!e.golpe && !j.remoto) this.#botar(j.dir);
         }
         return;
       }
@@ -822,7 +836,7 @@
         // Al preparar el golpe, las flechas apuntan y los pies se ajustan solos si la bola está cerca: andando, o corriendo con Shift.
         // Si la bola se ha salido, corre él solo a buscarla por la puerta.
         if (plan && mia && (plan.fuera || Math.hypot(plan.x - j.x, plan.z - j.z) <= this.n.ayuda)) { this.#irA(j, plan.x, plan.z, dt, plan.fuera ? this.#fuera(j) : ritmo); vx = null; }
-        if (this.#intentarGolpe(j, j.tipo, dir)) return;
+        if (this.#intentarGolpe(j, j.tipo, j.dir)) return;
       } else if (this.n.solo && plan && mia && largo < 0.1 && !this.prediccion().sale) {
         this.#irA(j, plan.x, plan.z, dt, plan.fuera ? this.#fuera(j) : plan.corriendo ? Math.max(ritmo, 3.2) : ritmo); vx = null; // en fácil va él solo, y trota si hace falta
       } else if (plan?.fuera && dir.x * plan.x > 0.3 && j.x * plan.x > 0 && Math.abs(j.x) > 3 && !esFuera(j.x) && Math.abs(j.z) < 3.5) {

@@ -1,7 +1,7 @@
 // La sala de un partido en línea: quién hay, qué puesto ocupa cada uno y lo que se mandan mientras juegan. No sabe de pantallas ni de cómo se conectan.
 // Los puestos son 0 y 1 (drive y revés de una pareja) y 2 y 3 (los de la otra). Uno contra uno (`solos`) solo se usan el 0 y el 2. Los que queden libres los juega el ordenador.
 (function (P) {
-  const VERSION = 9, CASA = 'casa', CADA = 1 / 40, GOLPES = [null, 'plano', 'dejada', 'globo', 'remate'], CON_CUENTA = ['punto', 'listo', 'falta', 'let', 'final'];
+  const VERSION = 10, CASA = 'casa', CADA = 1 / 40, GOLPES = [null, 'plano', 'dejada', 'globo', 'remate'], CON_CUENTA = ['punto', 'listo', 'falta', 'let', 'final'];
   const BOTS = ['Bruno', 'Marta', 'Iván', 'Dani']; // cómo se llama el ordenador en cada puesto
   const ordenDe = (n) => [n, n ^ 1, ...(n < 2 ? [2, 3] : [0, 1])], num = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0), entero = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
 
@@ -52,7 +52,7 @@
       for (const g of this.gente) {
         if (g.id === CASA) continue; const j = this.partido.todos[this.#indice(g.asiento)], e = g.entrada; if (!e || ahora - e.en > 1) { j.entrada = { x: 0, z: 0, corre: false, golpe: null }; continue; }
         let golpe = e.golpe; if (g.pulsos !== null && e.pulsos !== g.pulsos) golpe ||= e.pulso; g.pulsos = e.pulsos; // un toque tan corto que no ha llegado a verse pulsado
-        j.entrada = { x: e.x, z: e.z, corre: e.corre, golpe, toque: e.toque }; g.visto = e.s;
+        j.entrada = { x: e.x, z: e.z, corre: e.corre, golpe, toque: e.toque, mira: e.mira }; g.visto = e.s;
       }
     }
     // Y después: cuenta lo que ha pasado y manda cómo va todo.
@@ -68,7 +68,7 @@
       const t = this.teclas; if (e.golpe && e.golpe !== t.antes) { t.pulsos++; t.tipo = e.golpe; } t.antes = e.golpe;
       const ahora = this.reloj(); if (ahora - this.ultima < CADA - 0.003) return; this.ultima = ahora;
       const r = (v) => Math.round(v * 100) / 100, m = (v) => Math.round(v * 1000) / 1000, yo = this.partido.yo, q = !e.golpe && yo.tipo && yo.toque; // q: si ya ha soltado el golpe, cuánto se ha adelantado o retrasado y con qué fuerza
-      this.canal.rapido(this.idCasa, JSON.stringify([this.partido.numerar(), r(e.x), r(e.z), e.corre ? 1 : 0, GOLPES.indexOf(e.golpe), t.pulsos, GOLPES.indexOf(t.tipo), q ? [m(q.d), m(yo.fuerza)] : 0]));
+      this.canal.rapido(this.idCasa, JSON.stringify([this.partido.numerar(), r(e.x), r(e.z), e.corre ? 1 : 0, GOLPES.indexOf(e.golpe), t.pulsos, GOLPES.indexOf(t.tipo), q ? [m(q.d), m(yo.fuerza)] : 0, e.mira ? [r(e.mira.x), r(e.mira.z)] : 0])); // lo último, hacia dónde apunta quien juega con los dedos
     }
     // Pausa, repetición y vuelta a la sala: las decide la casa; los demás las piden.
     pausar(quien) { if (this.casa) this.#aTodos({ k: 'pausa', q: (this.parado = quien || this.nombre(this.mio.asiento)) }); else this.canal.enviar(this.idCasa, { k: 'pausa' }); }
@@ -128,7 +128,7 @@
     rapido(id, d) {
       if (this.casa) {
         const g = this.gente.find((o) => o.id === id); if (!g || !Array.isArray(d) || !Number.isInteger(d[0]) || d[0] <= (g.entrada?.s || 0)) return;
-        g.entrada = { s: d[0], x: num(d[1]), z: num(d[2]), corre: !!d[3], golpe: GOLPES[d[4]] || null, pulsos: d[5], pulso: GOLPES[d[6]] || null, toque: Array.isArray(d[7]) ? [num(d[7][0]), Math.max(0, num(d[7][1]))] : null, en: this.reloj() };
+        g.entrada = { s: d[0], x: num(d[1]), z: num(d[2]), corre: !!d[3], golpe: GOLPES[d[4]] || null, pulsos: d[5], pulso: GOLPES[d[6]] || null, toque: Array.isArray(d[7]) ? [num(d[7][0]), Math.max(0, num(d[7][1]))] : null, mira: Array.isArray(d[8]) ? { x: num(d[8][0]), z: num(d[8][1]) } : null, en: this.reloj() };
       } else if (id === this.idCasa && this.partido && d?.j?.length === 4) this.partido.recibir(d);
     }
   }
